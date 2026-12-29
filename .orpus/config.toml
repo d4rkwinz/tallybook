@@ -3,7 +3,6 @@ version = 1
 [gate]
 mode = "advisory"
 reviewers = ["d4rkwinz"]
-allow_no_ci = true          # remove once CI checks run on pull requests
 status_source = "local"
 
 [team.roles.dev]
