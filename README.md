@@ -2,7 +2,9 @@
 
 A personal spending ledger with a monthly budget, analysis and recurring fees. “Tally” means adding up expenses. “Book” refers to the ledger that keeps each entry.
 
-**Design handoff only.** The owner approved [Lam Đêm (Midnight Navy)](prototype/lam-dem.html) on 2026-12-29. Open the file locally in a browser. The two synchronized views start on Ledger and Recurring in one app. Reload to restore fictional examples. There is no installable app or verified device behavior here.
+**Implementation handoff · documentation and prototype only.** React Native, Android v1 first, iOS later. Start with the [technology choices](TECHSTACK.md), [architecture](ARCHITECTURE.md) and [data model](DATA_MODEL.md). Resolve M1 decisions in the [decision log](docs/context.md), then follow the [first slice](docs/delivery.md).
+
+The owner approved [Lam Đêm (Midnight Navy)](prototype/lam-dem.html) on 2026-12-29. Open the file locally in a browser. The two synchronized views start on Ledger and Recurring in one app. Reload to restore fictional examples. There is no installable app or verified device behavior here.
 
 | Question | Canonical document |
 | --- | --- |
