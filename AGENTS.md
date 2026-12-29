@@ -7,3 +7,7 @@ Preserve the approved HTML byte for byte. For a newly approved revision, add a s
 Before handoff check relative links, compare `shasum -a 256 prototype/lam-dem.html` with the README, inspect the staged file list and verify the committed bytes. Report untested behavior explicitly. This documentation task grants no release authority.
 
 Follow the [architecture](ARCHITECTURE.md) and [data model](DATA_MODEL.md). Keep device APIs behind adapters, money rules pure and write invariants in repository transactions. Preserve Android-first delivery and both locales. Record deviations from recommended tooling in the decision log. Keep implementation and release actions within the assigned scope.
+
+## dev-workflow
+
+Project context and conventions: @.dev/project.md

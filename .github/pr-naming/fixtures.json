@@ -1,0 +1,14 @@
+{
+  "branch": {
+    "pass": ["feat/add-search", "fix/timeout", "docs/intro", "refactor/cache", "perf/render", "ci/tests", "release/v1.3.0", "build/node-22", "test/api", "chore/deps", "revert/cache"],
+    "fail": ["", "main", "feature/name", "user/topic", "feat/", "fix/a b", "docs/a/b", "feat/-bad", "fix/a..b", "feat/a.lock", "release/next", "release/v1.3", "revert-12-cache", "bot/update"]
+  },
+  "title": {
+    "pass": ["feat: add search", "fix(api): handle timeout", "chore(release): prepare v1.3.0", "refactor(core, ui-kit)!: change API", "ci: run tests", "revert: restore defaults", "perf(ui): cache output"],
+    "fail": ["", "Add search", "feat:", "feat: ", "fix:missing space", "feat(): empty", "fix( ): blank", "Feat: case", "unknown: change", "docs: two\nlines", "feat:  padded"]
+  },
+  "pair": {
+    "pass": [["release/v1.3.0", "chore(release): prepare v1.3.0"], ["revert/cache", "revert: undo cache"]],
+    "fail": [["release/v1.3.0", "chore(release): prepare v1.3.1"], ["release/v1.3.0", "feat: release"]]
+  }
+}

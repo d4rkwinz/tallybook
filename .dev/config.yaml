@@ -1,0 +1,13 @@
+# .dev/config.yaml — Machine-readable workflow settings
+#
+# This file stores configurable values for dev-workflow hooks.
+# Keep prose context in project.md; use this for values hooks can parse.
+
+# Confidence threshold for the spec gate
+thresholds:
+  spec-validation: 80       # minimum spec score (0-100); format errors fail at any score
+
+# Who may set a proposal's Status to approved: user (default), lead-delegation
+# (a team-ops lead under .team/delegation.md, audited) or off (warn and log).
+# Only the user changes this line, in an editor; the hook denies model writes.
+# approval_guard: user
