@@ -1,4 +1,30 @@
 {
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "'/opt/homebrew/bin/orpus' hook claude",
+            "timeout": 60,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "'/opt/homebrew/bin/orpus' hook claude",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "compact|resume"
+      }
+    ]
+  },
   "permissions": {
     "allow": [
       "Edit(/**/.dev/changes/**)"
