@@ -13,6 +13,6 @@ Deliver one offline-first React Native application on Android for v1. Plan iOS s
 
 ## Proposed boundaries
 
-Start empty, with no required account, permission or tutorial. Prioritize offline entry for one person. Offer a monthly limit independent of income. Include bills, other repeat expenses, trials and annual payments in the initial validation. Defer bank connections, exchange, automatic payment, provider cancellation, shared ledgers, personalized advice and cloud sync. These boundaries and the [behavioral details](spec.md) await confirmation.
+Start empty, with no required account, permission or tutorial. Prioritize offline entry for one person. Offer a monthly limit independent of income. Include bills, other repeat expenses, trials and annual payments in the initial validation. Defer bank connections, exchange, automatic payment, provider cancellation, shared ledgers, personalized advice and cloud sync. The owner has settled VND only and device-only storage without backup, so losing the device loses the data. The other boundaries and the [behavioral details](spec.md) await confirmation.
 
 A useful first session ends when someone can explain their remaining budget after entering a purchase and can resolve a bill already recorded without entering it twice. Observe this with invented data in each language. Record confusion about forecast amounts, cancellation or duplicate entry before expanding scope. No usability result is available yet.
