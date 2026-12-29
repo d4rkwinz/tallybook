@@ -1,0 +1,38 @@
+version = 1
+
+[gate]
+mode = "advisory"
+reviewers = ["d4rkwinz"]
+allow_no_ci = true          # remove once CI checks run on pull requests
+status_source = "local"
+
+[team.roles.dev]
+kind = "dev"
+overlay.required_plugins = ["dev-workflow@claudex"]
+
+[team.roles.tester]
+kind = "reviewer"
+overlay.required_plugins = ["dev-workflow@claudex"]
+
+[team.roles.reviewer]
+kind = "reviewer"
+
+[team.roles.lead]
+kind = "lead"
+
+[chain]
+mode = "note"
+owner_review = ["prototype/", ".dev/config.yaml", "docs/spec.md", "docs/prd.md", "docs/context.md", "docs/delivery.md"]
+owner_review_since = "2026-12-29T00:00:00Z"
+trust_core = ["prototype/", ".dev/config.yaml"]
+
+[[chain.light]]
+paths = ["docs/"]
+max_lines = 400
+
+[factory]
+agent_merge = "chain-ok"
+max_eval_rounds = 3
+
+[hooks]
+report_paths = [".orpus/reports/"]
