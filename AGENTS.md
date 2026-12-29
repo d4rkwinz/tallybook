@@ -1,4 +1,4 @@
-# Tallytide repository instructions
+# Tallybook repository instructions
 
 Apply within this tree. Follow the [document map](README.md). Keep engineering prose in English and review both product locales together. Use fictional records only. Exclude personal paths, review material, credentials and private evaluation data.
 

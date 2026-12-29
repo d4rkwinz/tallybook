@@ -7,7 +7,7 @@ One person recording everyday purchases needs to answer “What have I spent, ho
 1. Open Ledger, capture an expense or income and check the result in dated history.
 2. Compare monthly expenses with a limit. Inspect spending by category and return to the transactions that explain it.
 3. Track recurring fees including subscriptions. Review scheduled costs separately, set a reminder and confirm what actually happened.
-4. Support Vietnamese and English throughout v1. Display Sổ Kỳ in Vietnamese and Tallytide in English.
+4. Support Vietnamese and English throughout v1. Display Sổ Kỳ in Vietnamese and Tallybook in English.
 
 ## Proposed boundaries
 

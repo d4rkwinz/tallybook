@@ -1,6 +1,6 @@
-# Tallytide · Sổ Kỳ
+# Tallybook · Sổ Kỳ
 
-A personal spending ledger with a monthly budget, analysis and recurring fees. “Tally” evokes recording expenses and “tide” their recurring rhythm.
+A personal spending ledger with a monthly budget, analysis and recurring fees. “Tally” means adding up expenses. “Book” refers to the ledger that keeps each entry.
 
 **Design handoff only.** The owner approved [Lam Đêm (Midnight Navy)](prototype/lam-dem.html) on 2026-12-29. Open the file locally in a browser. The two synchronized views start on Ledger and Recurring in one app. Reload to restore fictional examples. There is no installable app or verified device behavior here.
 

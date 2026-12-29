@@ -1,4 +1,4 @@
-# Roadmap and builder handoff
+# Tallybook roadmap and builder handoff
 
 Proposed v1 sequence. No dates, platform or build are committed. Each milestone requires every mapped check to pass in both locales on the agreed profiles. Repeat earlier checks at each exit. Keep deferred scope in the [PRD](prd.md) outside these gates.
 
@@ -21,7 +21,7 @@ After v1, review observed friction before prioritizing extra cycles, plan search
 
 ## Candidate review
 
-Engineering supplies commit ID, artifact SHA-256, version, install and upgrade steps, fixture revision and known limitations. QA verifies the digest and records device model, OS, locale, font scale, permissions, starting state and timestamp with zone. Distinguish logical screen, state (such as empty or overdue) and device layout. If Android is chosen, run TalkBack and keyboard checks on physical Android hardware including narrow width and 200% text. Simulators alone cannot qualify notifications or accessibility.
+Engineering supplies commit ID, artifact SHA-256, version, install and upgrade steps, fixture revision and known limitations. QA checks that the display name switches between Tallybook in English and Sổ Kỳ in Vietnamese. QA verifies the digest and records device model, OS, locale, font scale, permissions, starting state and timestamp with zone. Distinguish logical screen, state (such as empty or overdue) and device layout. If Android is chosen, run TalkBack and keyboard checks on physical Android hardware including narrow width and 200% text. Simulators alone cannot qualify notifications or accessibility.
 
 Schedule one result per AC revision, build, profile and starting context. Attach retries to the same case. Reconcile the schedule to met, not met, cannot check yet, unrun and unfinished. Report missing prerequisites explicitly. Return failures to engineering with minimal fictional reproduction, expected and observed behavior, affected state and safe next action. QA reruns the affected flow and dependencies. Product reviews unresolved risks before release.
 
