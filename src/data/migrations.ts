@@ -15,7 +15,7 @@ export const MIGRATION_1: readonly string[] = [
   amount INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount BETWEEN 1 AND 9007199254740991),
   currency TEXT NOT NULL,
   categoryCode TEXT NOT NULL,
-  localDate TEXT NOT NULL,
+  localDate TEXT NOT NULL CHECK (localDate GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]' AND date(localDate) IS localDate AND localDate >= '0001'),
   description TEXT NOT NULL,
   createdAt INTEGER NOT NULL,
   revision INTEGER NOT NULL CHECK (typeof(revision) = 'integer' AND revision >= 1)
@@ -57,6 +57,15 @@ async function readTables(driver: SqlDriver): Promise<string[]> {
   return rows.map((row) => row.name);
 }
 
+export const OLD_VERSION_1 = 'version 1 made before the date check';
+
+async function hasDateCheck(driver: SqlDriver): Promise<boolean> {
+  const row = await driver.get<{ found: unknown }>(
+    "SELECT instr(sql, 'date(localDate)') > 0 AS found FROM sqlite_master WHERE type = 'table' AND name = 'entry'",
+  );
+  return row?.found === 1;
+}
+
 /** Reads the version and the table list; writes nothing. */
 export async function checkSchema(driver: SqlDriver): Promise<SchemaState> {
   const version = await readVersion(driver);
@@ -70,11 +79,30 @@ export async function checkSchema(driver: SqlDriver): Promise<SchemaState> {
   }
   if (version === SCHEMA_VERSION) {
     const missing = REQUIRED_TABLES.filter((name) => !tables.includes(name));
-    return missing.length === 0
-      ? { kind: 'ready' }
-      : { kind: 'failed', reason: `version 1 without ${missing.join(', ')}` };
+    if (missing.length > 0) return { kind: 'failed', reason: `version 1 without ${missing.join(', ')}` };
+    return (await hasDateCheck(driver)) ? { kind: 'ready' } : { kind: 'failed', reason: OLD_VERSION_1 };
   }
   return { kind: 'failed', reason: `user_version ${version}` };
+}
+
+const REQUIRED_INDEXES = ['entry_month_order'] as const;
+
+async function readBack(driver: SqlDriver): Promise<void> {
+  const version = await readVersion(driver);
+  if (version !== SCHEMA_VERSION) {
+    throw new MigrationError(`user_version reads ${String(version)} after migration 1`);
+  }
+  const tables = await readTables(driver);
+  const indexes = (
+    await driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index'")
+  ).map((row) => row.name);
+  const missing = [
+    ...REQUIRED_TABLES.filter((name) => !tables.includes(name)),
+    ...REQUIRED_INDEXES.filter((name) => !indexes.includes(name)),
+  ];
+  if (missing.length > 0) {
+    throw new MigrationError(`migration 1 did not create ${missing.join(', ')}`);
+  }
 }
 
 /** Migration 1 and its checks in one write job, on a database checkSchema found new. */
@@ -91,6 +119,7 @@ export async function migrate(driver: SqlDriver, hooks?: WriteHooks): Promise<Wr
       for (const statement of MIGRATION_1) {
         await d.exec(statement);
       }
+      await readBack(d);
       const integrity = await d.all('PRAGMA quick_check');
       if (integrity.length !== 1 || integrity[0]?.quick_check !== 'ok') {
         throw new MigrationError('quick_check did not return ok');

@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 
 import { runDeviceSuite, SUITE_MARKER } from './deviceSuite';
 import { driverOnHandle, openNodeDatabase } from './nodeDriver';
+import { GUARD_CASES } from './storageGuardCases';
 import { DEVICE_ONLY_CASES, FIXED_DIGEST, SHARED_CASES, type SuiteEnvironment } from './storageSuite';
 import { makeTempDir, type TempDir } from './tempDir';
 
@@ -48,7 +49,16 @@ async function waitFor(lines: string[], line: string): Promise<void> {
 
 const marked = (line: string) => `${SUITE_MARKER} ${line}`;
 
-it('runs every case in three phases across two kills', async () => {
+function sqliteVersion(): string {
+  const db = new DatabaseSync(':memory:');
+  try {
+    return String((db.prepare('SELECT sqlite_version() AS version').get() as { version: string }).version);
+  } finally {
+    db.close();
+  }
+}
+
+it('runs every case in five phases across four kills', async () => {
   const first: string[] = [];
   const one = launch(first);
   await waitFor(first, marked('PAUSE before-commit'));
@@ -58,6 +68,18 @@ it('runs every case in three phases across two kills', async () => {
   }
   expect(first).toContain(marked(`digest-literal ${FIXED_DIGEST}`));
   expect(first.filter((line) => line.includes(' fail '))).toEqual([]);
+  expect(first).toEqual([
+    marked('start'),
+    marked('phase 1'),
+    marked(`sqlite ${sqliteVersion()}`),
+    ...SHARED_CASES.map((c) => marked(`pass ${c.name}`)),
+    ...GUARD_CASES.map((c) => marked(`pass ${c.name}`)),
+    expect.stringMatching(new RegExp(`^${SUITE_MARKER} operation-id-uuid-v4 [0-9a-f-]{36} [0-9a-f-]{36}$`)),
+    marked('pass operation-id-uuid-v4'),
+    marked(`digest-literal ${FIXED_DIGEST}`),
+    marked('pass digest-literal'),
+    marked('PAUSE before-commit'),
+  ]);
   expect(statSync(tmp.file('storage-suite-kill-before.db-journal')).size).toBeGreaterThan(0);
   one.kill();
 
@@ -75,12 +97,43 @@ it('runs every case in three phases across two kills', async () => {
   two.kill();
 
   const third: string[] = [];
-  await launch(third).run;
-  const total = SHARED_CASES.length + DEVICE_ONLY_CASES.length;
+  const three = launch(third);
+  await waitFor(third, marked('PAUSE inside-migration-1'));
   expect(third).toEqual([
     marked('start'),
     marked('phase 3'),
     marked('pass kill-after-commit'),
+    marked('PAUSE inside-migration-1'),
+  ]);
+  expect(statSync(tmp.file('storage-suite-kill-migration.db-journal')).size).toBeGreaterThan(0);
+  three.kill();
+
+  const fourth: string[] = [];
+  const four = launch(fourth);
+  await waitFor(fourth, marked('pass kill-inside-migration-1'));
+  const spillPause = new RegExp(`^${SUITE_MARKER} PAUSE before-commit-spilled grow-past=(\\d+) file=storage-suite-kill-spilled\\.db$`);
+  for (let i = 0; i < 20_000 && !fourth.some((line) => spillPause.test(line)); i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  expect(fourth).toEqual([
+    marked('start'),
+    marked('phase 4'),
+    marked('pass kill-inside-migration-1'),
+    expect.stringMatching(spillPause),
+  ]);
+  const growPast = Number(spillPause.exec(fourth[3] ?? '')?.[1]);
+  expect(growPast).toBeGreaterThan(0);
+  expect(statSync(tmp.file('storage-suite-kill-spilled.db')).size).toBeGreaterThan(growPast);
+  expect(statSync(tmp.file('storage-suite-kill-spilled.db-journal')).size).toBeGreaterThan(0);
+  four.kill();
+
+  const fifth: string[] = [];
+  await launch(fifth).run;
+  const total = SHARED_CASES.length + GUARD_CASES.length + DEVICE_ONLY_CASES.length;
+  expect(fifth).toEqual([
+    marked('start'),
+    marked('phase 5'),
+    marked('pass kill-before-commit-spilled'),
     marked(`summary: ${total} passed, 0 failed`),
   ]);
 

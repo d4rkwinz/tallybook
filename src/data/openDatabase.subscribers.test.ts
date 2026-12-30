@@ -52,7 +52,7 @@ it('a subscriber that throws changes neither the result of a save nor the state 
   const { subscriberError, after } = subscribers(opener, () => true);
 
   // COMMIT resolves, then inTransaction still reports an open transaction: the save is unknown and the connection broken.
-  factory.drivers[0]?.inTransactionFault(true, 1);
+  factory.drivers[0]?.inTransactionFault(true, 2);
   const operationId = randomUUID();
   await expect(opener.repository.createEntry({ operationId, ...FIXED_COMMAND })).resolves.toEqual({ status: 'unknown' });
 

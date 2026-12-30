@@ -19,9 +19,15 @@ type StatementFault = { match: Matcher; mode: FaultMode; left: number; error?: (
 type InTransactionFault = { answer: 'throw' | boolean; left: number };
 type Answer = { match: Matcher; row: SqlRow };
 
+export type FiredFault =
+  | { kind: 'statement'; match: Matcher; mode: FaultMode; sql: string }
+  | { kind: 'inTransaction'; answer: 'throw' | boolean }
+  | { kind: 'close' };
+
 export type FaultDriver = SqlDriver & {
   readonly calls: string[];
   readonly closed: boolean;
+  readonly fired: FiredFault[];
   /**
    * Fails the next `times` statements that match (all of them by default),
    * with InjectedFault or with the error that `error` returns.
@@ -31,6 +37,7 @@ export type FaultDriver = SqlDriver & {
   inTransactionFault(answer: 'throw' | boolean, times?: number): void;
   /** Makes get() return `row` for a matching statement, without running it. */
   answer(match: Matcher, row: SqlRow): void;
+  failClose(times?: number): void;
   clearFaults(): void;
 };
 
@@ -43,15 +50,18 @@ function matches(match: Matcher, sql: string): boolean {
 
 export function withFaults(inner: SqlDriver): FaultDriver {
   const calls: string[] = [];
+  const fired: FiredFault[] = [];
   let statementFaults: StatementFault[] = [];
   let inTransactionFaults: InTransactionFault[] = [];
   let answers: Answer[] = [];
+  let failingCloses = 0;
   let closed = false;
 
   const takeStatementFault = (sql: string): StatementFault | null => {
     const fault = statementFaults.find((f) => f.left > 0 && matches(f.match, sql));
     if (!fault) return null;
     fault.left -= 1;
+    fired.push({ kind: 'statement', match: fault.match, mode: fault.mode, sql: normalize(sql) });
     return fault;
   };
 
@@ -70,6 +80,7 @@ export function withFaults(inner: SqlDriver): FaultDriver {
 
   return {
     calls,
+    fired,
     get closed() {
       return closed;
     },
@@ -90,6 +101,7 @@ export function withFaults(inner: SqlDriver): FaultDriver {
       const fault = inTransactionFaults.find((f) => f.left > 0);
       if (fault) {
         fault.left -= 1;
+        fired.push({ kind: 'inTransaction', answer: fault.answer });
         if (fault.answer === 'throw') throw new InjectedFault('inTransaction');
         return fault.answer;
       }
@@ -99,6 +111,11 @@ export function withFaults(inner: SqlDriver): FaultDriver {
       calls.push('close');
       closed = true;
       await inner.close();
+      if (failingCloses > 0) {
+        failingCloses -= 1;
+        fired.push({ kind: 'close' });
+        throw new InjectedFault('close');
+      }
     },
     failOn(match, mode = 'before', times = Infinity, error) {
       statementFaults.push({ match, mode, left: times, error });
@@ -109,10 +126,14 @@ export function withFaults(inner: SqlDriver): FaultDriver {
     answer(match, row) {
       answers.push({ match, row });
     },
+    failClose(times = 1) {
+      failingCloses += times;
+    },
     clearFaults() {
       statementFaults = [];
       inTransactionFaults = [];
       answers = [];
+      failingCloses = 0;
     },
   };
 }
@@ -121,6 +142,7 @@ export type FaultFactory = {
   open: () => Promise<FaultDriver>;
   /** Every driver opened so far, oldest first. */
   readonly drivers: FaultDriver[];
+  readonly failedOpens: number;
   /** Makes the next `times` opens throw before opening anything. */
   failOpens(times?: number): void;
   /** Called with each new driver before it is returned, to arm faults on it. */
@@ -130,12 +152,17 @@ export type FaultFactory = {
 export function createFaultFactory(open: OpenDriver): FaultFactory {
   const drivers: FaultDriver[] = [];
   let failingOpens = 0;
+  let failedOpens = 0;
   let arm: ((driver: FaultDriver, index: number) => void) | null = null;
   return {
     drivers,
+    get failedOpens() {
+      return failedOpens;
+    },
     async open() {
       if (failingOpens > 0) {
         failingOpens -= 1;
+        failedOpens += 1;
         throw new InjectedFault('open');
       }
       const driver = withFaults(await open());
