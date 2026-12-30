@@ -77,6 +77,26 @@ export async function checkSchema(driver: SqlDriver): Promise<SchemaState> {
   return { kind: 'failed', reason: `user_version ${version}` };
 }
 
+const REQUIRED_INDEXES = ['entry_month_order'] as const;
+
+async function readBack(driver: SqlDriver): Promise<void> {
+  const version = await readVersion(driver);
+  if (version !== SCHEMA_VERSION) {
+    throw new MigrationError(`user_version reads ${String(version)} after migration 1`);
+  }
+  const tables = await readTables(driver);
+  const indexes = (
+    await driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index'")
+  ).map((row) => row.name);
+  const missing = [
+    ...REQUIRED_TABLES.filter((name) => !tables.includes(name)),
+    ...REQUIRED_INDEXES.filter((name) => !indexes.includes(name)),
+  ];
+  if (missing.length > 0) {
+    throw new MigrationError(`migration 1 did not create ${missing.join(', ')}`);
+  }
+}
+
 /** Migration 1 and its checks in one write job, on a database checkSchema found new. */
 export async function migrate(driver: SqlDriver, hooks?: WriteHooks): Promise<WriteResult<void>> {
   return writeJob(
@@ -91,6 +111,7 @@ export async function migrate(driver: SqlDriver, hooks?: WriteHooks): Promise<Wr
       for (const statement of MIGRATION_1) {
         await d.exec(statement);
       }
+      await readBack(d);
       const integrity = await d.all('PRAGMA quick_check');
       if (integrity.length !== 1 || integrity[0]?.quick_check !== 'ok') {
         throw new MigrationError('quick_check did not return ok');
