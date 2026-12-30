@@ -15,11 +15,11 @@
 
 ## 3. Today
 
-- [ ] 3.1 A hook test with a date moved back, and a whole-App test on the real hook with a 20 s limit · Test: `src/platform/useLocalToday.back.test.tsx`, `src/app/App.today.test.tsx`
+- [ ] 3.1 A hook test with a date moved back, and a whole-App test on the real hook with a 20 s limit (replaced: expo-localization, the database opener, the safe-area mock, the fake system clock and the AppState spy; nothing else) · Test: `src/platform/useLocalToday.back.test.tsx`, `src/app/App.today.test.tsx`
 
 ## 4. Docs
 
-- [ ] 4.1 `docs/context.md` rows (the five lead defaults of the proposal and the PR 11 rows of F6); `docs/setup.md` (Ledger state messages are draft copy); `.dev/project.md`; prototype digest · Check: criterion `docs`
+- [ ] 4.1 `docs/context.md` rows (the five lead defaults of the proposal and the PR 11 rows of F6); `docs/setup.md` (Ledger state messages are draft copy); `.dev/project.md`; the swipe-away words and the TalkBack announcements recorded as not proven on a device in this change (the `pidof` step and the TalkBack check belong to record-entry-form); prototype digest · Check: criterion `docs`
 
 ---
 
@@ -27,5 +27,6 @@
 
 - Node 24.24.0; Jest with one worker (`npx jest -w 1`).
 - No existing test file is edited. `refresh` defaults to 0, so PR 11's callers and tests stay as they are.
-- `existing-tests-unchanged` fetches `origin/main` and compares with `--no-renames --diff-filter=MD`; it only makes sense on a head that has merged main after PR 11 lands there as one squash commit.
+- `existing-tests-unchanged` compares each test file of 53e086e on the head with its content at 53e086e or on `origin/main`, so it holds before and after PR 11 is squashed into main; 53e086e stays an ancestor of this branch.
+- The stall timer is checked by its effect, not by `jest.getTimerCount()` equal to 0: React and the test library keep timers of their own.
 - The swipe-away words are proven on the device in record-entry-form (its `pidof` step).
