@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [3/18]
+## Progress: [4/18]
 
 ## 0. Contract
 
@@ -13,7 +13,7 @@
 
 ## 2. Migration 1 (F3, S2, S6, M1)
 
-- [ ] 2.1 Write `src/data/migrations.dateCheck.test.ts`, then add the date `CHECK` with `localDate >= '0001'` to `localDate` in `MIGRATION_1` (`src/data/migrations.ts`) · Test: `src/data/migrations.dateCheck.test.ts`
+- [x] 2.1 Write `src/data/migrations.dateCheck.test.ts`, then add the date `CHECK` with `localDate >= '0001'` to `localDate` in `MIGRATION_1` (`src/data/migrations.ts`) · Test: `src/data/migrations.dateCheck.test.ts`
 - [ ] 2.2 Write `src/data/migrations.silentStatements.test.ts` (one run each for a silent `BEGIN IMMEDIATE`, `CREATE TABLE mutation`, `CREATE INDEX entry_month_order` and `PRAGMA user_version = 1`), then let `migrate` read back `user_version` 1, both tables and the index before `COMMIT` and throw `MigrationError` when one is missing · Test: `src/data/migrations.silentStatements.test.ts`, `src/data/migrations.test.ts` unedited
 - [ ] 2.3 Write `src/data/migrations.oldSchema.test.ts` (a file made with the `MIGRATION_1` text of `main`, written as a literal in the test, plus a row dated `19/05/2027`; bytes compared before and after), then let `checkSchema` read `instr(sql, 'date(localDate)')` of `entry` for version 1 and return `failed` with `version 1 made before the date check` · Test: `src/data/migrations.oldSchema.test.ts`; `src/data/openDatabase.test.ts` and `src/data/kill.node.test.ts` pass unedited
 
@@ -62,4 +62,11 @@
 - Review: external (the Orpus tester and reviewer judge the PR against contract storage-guards rev 3)
 - Divergence: task 1.2 leaves the runner header comment as it is: it stays true with the check, and the comment rule of dev-workflow forbids rewording a comment.
 - Task 1.2: the seeded run of 150 runs measured 194 silent `BEGIN`, 67 silent `COMMIT`, 162 silent `ROLLBACK`, 168 throwing `inTransaction()`, 145 failed opens, 138 failed closes, 198 entries, 128 IDs committed later; it took 26 s on a machine with load average 82 and is I/O bound (`synchronous = EXTRA`), so the 30 s limit of the criterion is tight only on a loaded machine.
+- Probe 2.1: `src/data/migrations.ts:18`: removed `AND date(localDate) IS localDate` -> `migration 1 stores only a real calendar date in YYYY-MM-DD from year 0001` fails
+### Reconciliation: Phase 1 (2026-12-30)
+**Planned tasks**: 2
+**Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: the seeded run is I/O bound and near its 30 s limit on a heavily loaded machine
+**Plan adjustments**: None
 - Contract storage-guards rev 3 was accepted by the tester (28 criteria, digest 7db776c699e173a53b1da0e2f05fdac1b36c2346f32c36a448e3d5a06edb6f84).

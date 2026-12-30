@@ -15,7 +15,7 @@ export const MIGRATION_1: readonly string[] = [
   amount INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount BETWEEN 1 AND 9007199254740991),
   currency TEXT NOT NULL,
   categoryCode TEXT NOT NULL,
-  localDate TEXT NOT NULL,
+  localDate TEXT NOT NULL CHECK (localDate GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]' AND date(localDate) IS localDate AND localDate >= '0001'),
   description TEXT NOT NULL,
   createdAt INTEGER NOT NULL,
   revision INTEGER NOT NULL CHECK (typeof(revision) = 'integer' AND revision >= 1)
