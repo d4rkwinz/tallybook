@@ -1,6 +1,6 @@
 # Tasks: standalone-test-build
 
-## Progress: [8/11]
+## Progress: [10/11]
 
 ## 0. Contract (before any code)
 
@@ -27,8 +27,8 @@
 
 ## 5. CI and tester checks
 
-- [ ] 5.1 CI is the first release build: run no local Gradle build. Push and read the head run's log with `gh run view <run-id> --log`: the checkout SHA equals the PR head, both verified lines and both SHA-256 values are printed. Check: criterion `job-log-shows-head-sha-digests-and-verified-lines`
-- [ ] 5.2 Open the PR and record the `android-debug-build` duration of the head run in the PR body next to the 5 min 38 s baseline and the 9 to 12 min estimate. Check: the PR body has the measured duration
+- [x] 5.1 CI is the first release build: run no local Gradle build. Push and read the head run's log with `gh run view <run-id> --log`: the checkout SHA equals the PR head, both verified lines and both SHA-256 values are printed. Check: criterion `job-log-shows-head-sha-digests-and-verified-lines`
+- [x] 5.2 Open the PR and record the `android-debug-build` duration of the head run in the PR body next to the 5 min 38 s baseline and the 9 to 12 min estimate. Check: the PR body has the measured duration
 - [ ] 5.3 The tester does one local build of the exact PR head with the commands of `docs/setup.md` in the machine slot, and uses it for `release-apk-standalone-and-template-signed`, `backup-rules-in-both-built-apks` and, on Pixel_API_36, `release-apk-opens-without-metro`. The dev starts no build and no emulator. Check: the tester's evaluation of those three criteria
 
 ---
@@ -37,5 +37,6 @@
 
 - Brief scope items 5 (time zone, slow App test), 6 (LogBox warning) and 7 (setup-java, `.dev/project.md` sentence, npm audit) moved to other changes on 2026-12-30.
 - 2026-12-30, coordinator: CI uploads no APK; publishing a test APK waits for the owner's decision. CI is the first release build, so task 5.1 uses the CI log instead of a local Gradle build, and the local build and emulator checks of task 5.3 belong to the tester.
+- 2026-12-30, CI run on head 2c65ec4 (tasks 5.1 and 5.2): `android-debug-build` checked out 2c65ec4 itself, while `typecheck-and-test` checked out the merge commit. It printed `verified com.kobiqx.tallybook (debug)` and `(release)`, the head SHA and both SHA-256 values. `validateSigningRelease` ran; the log does not show the certificate, so the tester checks it on the local build of task 5.3. The job took 8 min 46 s (Gradle 7 min 58 s), against the 5 min 38 s baseline and the 9 to 12 min estimate.
 - bash 3.2.57 is the only bash on the shared Mac: the script and its tests must pass on it.
 - Tests that are in the suite but not contract criteria (here-strings, manifest attributes, `app.json` entry) still run in `typecheck-and-test`.
