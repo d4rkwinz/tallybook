@@ -1,6 +1,6 @@
 # Tasks: lam-dem-components
 
-## Progress: [7/15]
+## Progress: [8/15]
 
 ## 1. Tokens and the Ledger move
 
@@ -14,7 +14,7 @@
 ## 2. Copy, text styles, button and input
 
 - [x] 2.1 Add `src/shared/i18n/entryCopy.ts` with the seven category names and the kind words in both languages · Test: `src/shared/i18n/entryCopy.test.ts`
-- [ ] 2.2 Add `src/shared/ui/textStyles.ts` and `src/shared/ui/Button.tsx` (variants; pressed scale; focus outline with gap; disabled at 0.38; busy with a spinner before the label, label kept, opacity 1 (decision 7); role, name and state) · Test: `src/shared/ui/Button.test.tsx`
+- [x] 2.2 Add `src/shared/ui/textStyles.ts` and `src/shared/ui/Button.tsx` (variants; pressed scale; focus outline with gap; disabled at 0.38; busy with a spinner before the label, label kept, opacity 1 (decision 7); role, name and state) · Test: `src/shared/ui/Button.test.tsx`
 - [ ] 2.3 Add `src/shared/ui/LabelledInput.tsx` (label as name, focus border, error message as hint, an always-mounted polite live region that holds only the message (change H), disabled, amount emphasis) · Test: `src/shared/ui/LabelledInput.test.tsx`
 
 ## 3. Transaction row and touch targets
@@ -55,3 +55,4 @@
 **Risks identified**: None
 **Plan adjustments**: None
 - Probe 2.1: `src/shared/i18n/entryCopy.ts:17`: Sinh hoạt -> Sinh hoat -> `holds the category and kind names in Vietnamese and English` fails
+- Probe 2.2: `src/shared/ui/Button.tsx:34`: disabled={disabled || busy} -> disabled={disabled} -> `reports role, label and state, ignores presses while disabled or busy, and styles each state from the tokens` fails
