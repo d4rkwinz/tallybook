@@ -67,6 +67,7 @@ describe('TransactionRow', () => {
     await renderRow(entry('expense', 'food', 'Phở', 45000), 'vi');
     const expense = screen.getByText('\u221245.000 ₫');
     expect(styleOf(expense).color).not.toBe('#12684F');
+    expect(styleOf(expense).color).toBe('#162235');
     const unit = screen.getByText('₫');
     expect(styleOf(unit).fontSize as number).toBeLessThan(styleOf(expense).fontSize as number);
 
@@ -91,6 +92,7 @@ describe('TransactionRow', () => {
       [1.15, 'row'],
       [1.29, 'row'],
       [1.3, 'column'],
+      [Math.fround(1.3), 'column'],
       [2, 'column'],
     ] as const) {
       setFontScale(fontScale);
@@ -100,6 +102,9 @@ describe('TransactionRow', () => {
       const title = screen.getByText(longText);
       expect(title.props.numberOfLines).toBeUndefined();
       expect(styleOf(title).flexShrink).toBe(1);
+      if (direction === 'row') {
+        expect(styleOf(title.parent as { props: Record<string, unknown> })).toMatchObject({ flex: 1, flexShrink: 1 });
+      }
       const amount = screen.getByText('\u22129.999.999.999 ₫');
       expect(amount.props.numberOfLines).toBeUndefined();
       expect(styleOf(amount).flexShrink).toBe(0);
@@ -121,6 +126,9 @@ describe('TransactionRow', () => {
       [entry('expense', 'food', 'Lunch', 45000), 'en', 'Lunch, Food, Expense 45,000 ₫'],
       [entry('income', 'income', 'Lương', 900000), 'vi', 'Lương, Thu nhập, Thu 900.000 ₫'],
       [entry('income', 'income', '', 900000), 'vi', 'Thu nhập, Thu 900.000 ₫'],
+      [entry('income', 'income', 'Income', 900000), 'en', 'Income 900,000 ₫'],
+      [entry('expense', 'food', 'Expense', 45000), 'en', 'Food, Expense 45,000 ₫'],
+      [entry('income', 'income', 'Thu', 900000), 'vi', 'Thu nhập, Thu 900.000 ₫'],
       [entry('expense', 'food', 'Food', 45000), 'en', 'Food, Expense 45,000 ₫'],
     ];
     for (const [item, language, name] of names) {

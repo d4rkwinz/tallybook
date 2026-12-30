@@ -32,7 +32,7 @@ export function accessibleRowName(entry: TransactionEntry, language: Language, c
   const categoryName = copy.categories[entry.category];
   const kindWord = entry.kind === 'income' ? copy.income : copy.expense;
   const parts = [
-    entry.description,
+    entry.description === kindWord ? '' : entry.description,
     categoryName === entry.description || categoryName === kindWord ? '' : categoryName,
     `${kindWord} ${formatAmountDigits(entry.amount, language)} ${UNIT}`,
   ];
@@ -42,7 +42,7 @@ export function accessibleRowName(entry: TransactionEntry, language: Language, c
 export function TransactionRow({ entry, language, copy, onPress, testID = 'transaction-row' }: TransactionRowProps) {
   const { fontScale } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
-  const stacked = fontScale >= STACKING_FONT_SCALE;
+  const stacked = Math.round(fontScale * 100) / 100 >= STACKING_FONT_SCALE;
   const categoryName = copy.categories[entry.category];
   const title = entry.description === '' ? categoryName : entry.description;
   const isIncome = entry.kind === 'income';
