@@ -21,4 +21,34 @@ describe('localToday', () => {
     expect(localToday(new Date(2027, 4, 21, 23, 30), 'Mars/Olympus_Mons')).toBe('2027-05-21');
     expect(localToday(new Date(2027, 4, 21, 0, 30), 'Mars/Olympus_Mons')).toBe('2027-05-21');
   });
+
+  it('falls back to the local getters when Intl gives no usable date', () => {
+    const readings: Intl.DateTimeFormatPart[][] = [
+      [],
+      [
+        { type: 'month', value: '05' },
+        { type: 'day', value: '21' },
+      ],
+      [
+        { type: 'year', value: '2027' },
+        { type: 'month', value: '13' },
+        { type: 'day', value: '21' },
+      ],
+      [
+        { type: 'year', value: '٢٠٢٧' },
+        { type: 'month', value: '05' },
+        { type: 'day', value: '21' },
+      ],
+    ];
+    const spy = jest.spyOn(Intl, 'DateTimeFormat');
+    try {
+      for (const parts of readings) {
+        spy.mockImplementation(() => ({ formatToParts: () => parts }) as unknown as Intl.DateTimeFormat);
+        expect(localToday(new Date(2027, 4, 21, 23, 30), 'Asia/Ho_Chi_Minh')).toBe('2027-05-21');
+        expect(localToday(new Date(2027, 4, 21, 0, 30))).toBe('2027-05-21');
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

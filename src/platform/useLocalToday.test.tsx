@@ -110,4 +110,19 @@ describe('useLocalToday', () => {
     expect(removeSubscription).toHaveBeenCalledTimes(1);
     expect(jest.getTimerCount()).toBe(0);
   });
+
+  it('keeps the minute timer running after a reading fails', async () => {
+    jest.setSystemTime(hoChiMinhTime(2027, 5, 21, 12, 0, 10));
+    const { result } = await renderHook(() => useLocalToday());
+    expect(result.current).toBe('2027-05-21');
+
+    jest.mocked(deviceTimeZone).mockImplementationOnce(() => {
+      throw new Error('zone read failed');
+    });
+    await expect(advance(60_000)).rejects.toThrow('zone read failed');
+
+    jest.setSystemTime(Date.now() + 2 * DAY);
+    await advance(60_000);
+    expect(result.current).toBe('2027-05-23');
+  });
 });

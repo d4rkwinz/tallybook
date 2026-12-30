@@ -20,13 +20,21 @@ function getterDateKey(now: Date): string {
   return `${pad(now.getFullYear(), 4)}-${pad(now.getMonth() + 1, 2)}-${pad(now.getDate(), 2)}`;
 }
 
-export function localToday(now: Date = new Date(), timeZone?: string): LocalDate {
-  let text: string;
+function intlDate(now: Date, timeZone: string | undefined): LocalDate | undefined {
   try {
-    text = intlDateKey(now, timeZone);
+    const result = parseLocalDate(intlDateKey(now, timeZone));
+    return result.ok ? result.value : undefined;
   } catch {
-    text = getterDateKey(now);
+    return undefined;
   }
+}
+
+export function localToday(now: Date = new Date(), timeZone?: string): LocalDate {
+  const fromIntl = intlDate(now, timeZone);
+  if (fromIntl !== undefined) {
+    return fromIntl;
+  }
+  const text = getterDateKey(now);
   const result = parseLocalDate(text);
   if (!result.ok) {
     throw new RangeError(`the local clock gives no supported date: ${text}`);

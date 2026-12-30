@@ -23,8 +23,8 @@ export function useLocalToday(): LocalDate {
     };
     const scheduleNextMinute = () => {
       timeout = setTimeout(() => {
-        refresh();
         scheduleNextMinute();
+        refresh();
       }, MINUTE - (Date.now() % MINUTE));
     };
 
