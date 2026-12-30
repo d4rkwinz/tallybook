@@ -124,7 +124,7 @@ The two command criteria were run with `/bin/sh` on probe commits built without 
 | New test files only | pass | pass |
 | An existing test edited, or removed | fail | pass |
 | A new test with `it.skip`, `it.only`, `test.todo`, `describe.skip`, `xit`, `fdescribe` or `it.failing` | pass | fail |
-| `package.json` or `app.json` changed; no test file added | pass | fail |
+| `package.json` changed; no test file added | pass | fail |
 | A name such as `it.skipper` in a new test | pass | pass |
 | Main moved on with another PR's test edit; the branch not merged, merged, or with its own test edit | pass, pass, fail | pass |
 | Before the merges (main without ledger-refresh-and-kit) | fail (`App.today.test.tsx` missing at the merge base) | pass |
@@ -139,7 +139,7 @@ Each device step names what is measured and what a line or delay that the platfo
 
 | Claim | What is measured | Platform effects |
 |---|---|---|
-| No `FATAL EXCEPTION`, fatal signal, ANR, `ReactNativeJS` error or SQLite error | The logcat file (`-b main,system,crash,events`) streamed from before the first launch; the ANR line in the whole file (ActivityManager writes it under the system uid), the rest in the lines of the app's uid, shown as N or `u0_a<N minus 10000>` | The database uses `journal_mode` delete (`src/data/sqlite/connection.ts`), so a kill during a write gives the notice (539), a rollback journal recovered. A SQLite line whose code modulo 256 is 27 (notice) or 28 (warning) is recorded, not failed; any other SQLite code fails. Every other E line of the uid is recorded with a judgement |
+| No `FATAL EXCEPTION`, fatal signal, ANR, `ReactNativeJS` error or SQLite error | The logcat files (`-b main,system,crash,events`) streamed from before the first launch and again after any emulator restart; the ANR line in all the files (ActivityManager writes it under the system uid), the rest in the lines of the app's uid, shown as N or `u0_a<N minus 10000>` | The database uses `journal_mode` delete (`src/data/sqlite/connection.ts`), so a kill during a write gives the notice (539), a rollback journal recovered. A SQLite line whose code modulo 256 is 27 (notice) or 28 (warning) is recorded, not failed; any other SQLite code fails. Every other E line of the uid is recorded with a judgement |
 | The Ledger is hidden while Add shows | A `uiautomator dump` taken with Add shown and the form untouched, against the Ledger dump taken just before | Absent: the month title and the two totals exactly as the Ledger dump shows them, "Đã chi", "Đã thu", and the notes cafe-sang and luong-thang (ASCII, because `adb input text` types ASCII only). Expected: the tab labels, the category names of the picker and the date line. 'could not get idle state' is repeated up to 3 times |
 | No reading message after a save | The screenshots taken after each save | Only what a screenshot shows is claimed; a message shorter than the gap between screenshots is not |
 | One tap on Lưu saves with the keyboard open | Any one of `mInputShown=true`, the InputMethod window visible in `dumpsys window windows`, or a screenshot with the soft keyboard (the screenshot decides); the row count after the tap | `show_ime_with_hard_keyboard` 1 first; then `hw.keyboard=no` in the AVD's `config.ini`, after a backup of that file, because the AVD is shared with another project on this Mac; the file is restored byte for byte at the end of the session |
