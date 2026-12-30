@@ -1,6 +1,6 @@
 # Proposal: Close the storage gaps before a screen saves real entries
 
-**Status**: draft
+**Status**: approved
 
 ## Summary
 
