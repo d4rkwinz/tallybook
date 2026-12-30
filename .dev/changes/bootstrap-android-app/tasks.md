@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [5/15]
+## Progress: [6/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -15,7 +15,7 @@
 
 - [x] 2.1 Write the failing tests for `resolveLanguage`: [vi-VN] → vi, [en-US] → en, [fr-FR, vi-VN] → vi, [fr-FR] → en, an entry with no code → en, and [] → en. Include a test named exactly "uses Vietnamese for a Vietnamese device and English for an English device", one named exactly "uses English for any other device language" (covering [fr-FR], a missing code and []), and one named exactly "resolves [fr-FR, vi-VN] to the language of the launcher name" (expects vi until task 4.1 records Android's launcher result). Then implement `src/app/i18n/language.ts` with `Language`, `FALLBACK_LANGUAGE = 'en'` (owner decision, 2026-12-30) and `resolveLanguage` · Test: `src/app/i18n/language.test.ts`
 - [x] 2.2 Write the failing parity test named exactly "has the same non-empty keys in Vietnamese and English". Then implement `src/app/i18n/strings.ts` typed `Record<Language, Strings>` with `monthLabel`, `spent`, `emptyHistory` and `appName`, and a comment marking the English copy as a draft. Confirm that deleting a key fails `npm run typecheck` · Test: `src/app/i18n/strings.test.ts`
-- [ ] 2.3 Write the failing tests: 2026-12 → "Tháng 12, 2026" and "December 2026", 2027-05 → "Tháng 5, 2027" and "May 2027", plus January. Then implement `src/app/i18n/formatMonth.ts` from tables, without `Intl` · Test: `src/app/i18n/formatMonth.test.ts`
+- [x] 2.3 Write the failing tests: 2026-12 → "Tháng 12, 2026" and "December 2026", 2027-05 → "Tháng 5, 2027" and "May 2027", plus January. Then implement `src/app/i18n/formatMonth.ts` from tables, without `Intl` · Test: `src/app/i18n/formatMonth.test.ts`
 - [ ] 2.4 Write the failing config test. `app.json` must have `android.package` com.kobiqx.tallybook, `android.allowBackup` false, `name` equal to `strings.en.appName` and `locales.vi` pointing to `locales/vi.json`, whose `android.app_name` equals `strings.vi.appName`. The `expo-localization` plugin entry must have `supportedLocales.android` equal to ["en", "vi"]. The backup and plugin assertions are in one test named exactly "turns OS backup off and configures expo-localization for en and vi". Then add `locales/vi.json` and the `locales` key · Test: `src/app/appConfig.test.ts`
 
 ## 3. Screen and wiring (tests first)
@@ -81,3 +81,4 @@
 **Plan adjustments**: `npx expo install … -- --save-dev` put jest, jest-expo and @types/jest under dependencies; they were moved to devDependencies by hand. `npx tsc --showConfig` errors with TS18003 until the first TypeScript file exists (task 2.1).
 - Probe 2.2: `src/app/i18n/strings.ts:17`: 'Spent' -> 'Spend' -> `holds the empty Ledger copy for each language` fails
 - Divergence: `Strings` has the keys `appName`, `spent` and `emptyHistory`. The month label comes from `formatMonth` (task 2.3), so the planned `monthLabel` key is not needed. Deleting a vi key fails `npm run typecheck` with TS2741 at `src/app/i18n/strings.ts:10` (checked by hand).
+- Probe 2.3: `src/app/i18n/formatMonth.ts:28`: dropped the comma after the Vietnamese month -> `formats December 2026 in each language` fails
