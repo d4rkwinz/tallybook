@@ -10,10 +10,15 @@
     "android:build": "cd android && ./gradlew assembleDebug assembleRelease",
     "android:verify": "scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "posttest": "node scripts/jest-time-zones.cjs"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "\\.zones\\.test\\.tsx?$"
+    ]
   },
   "dependencies": {
     "expo": "~57.0.34",

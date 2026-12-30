@@ -1,10 +1,8 @@
-export const LANGUAGES = ['vi', 'en'] as const;
-
-export type Language = (typeof LANGUAGES)[number];
+import type { DeviceLanguageCode } from '../../platform/locale';
+import { LANGUAGES } from '../../shared/rules/language';
+import type { Language } from '../../shared/rules/language';
 
 export const FALLBACK_LANGUAGE: Language = 'en';
-
-export type DeviceLanguageCode = string | null | undefined;
 
 function asLanguage(code: DeviceLanguageCode): Language | undefined {
   const normalized = code?.toLowerCase();

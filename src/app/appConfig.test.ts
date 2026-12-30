@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { FALLBACK_LANGUAGE } from './i18n/language';
-import { strings } from './i18n/strings';
+import { strings } from '../shared/i18n/strings';
 
 const repositoryRoot = join(__dirname, '..', '..');
 

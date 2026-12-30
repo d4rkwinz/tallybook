@@ -4,7 +4,7 @@ Android is first in the v1 sequence. The first usable build is M1 + M2. M3 and M
 
 | Phase and outcome | Dependency | Exit and checks from the [spec](spec.md) |
 | --- | --- | --- |
-| M1 · Record money reliably | Confirm the Android device matrix and the amount bound for limit, plan and payment fields | AC-01 through AC-04. Restart, invalid paste, edit across months and retry leave zero duplicate or lost entries. No schedules yet. |
+| M1 · Record money reliably | The provisional device matrix and the amount bound for limit, plan and payment fields are recorded as [defaults](context.md); the owner can overrule them | AC-01 through AC-04. Restart, invalid paste, edit across months and retry leave zero duplicate or lost entries. No schedules yet. |
 | M2 · Understand the month | M1 and approved limit rules | AC-05 and AC-06. Reconcile each category to rows and each limit state to Ledger with zero discrepancy. Exclude forecasts. |
 | M3 · Resolve recurring costs | M2 and confirmed cycle and undo rules | AC-07 through AC-12. Verify each transition against the checklist below, including cross-month settlement and no duplicate expense. Inspect alert eligibility here and test OS delivery in M4. |
 | M4 · Use reminders and retain control | M3, approved permission, recovery and device matrix | AC-13 through AC-16 plus full regression. Demonstrate real alert delivery, denial recovery, offline upgrade recovery and accessible entry in each locale. No unresolved data loss or duplicate postings. |

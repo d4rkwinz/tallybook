@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { Strings } from '../../app/i18n/strings';
+import type { Strings } from '../../shared/i18n/strings';
 
 const colors = {
   canvas: '#FFFFFF',

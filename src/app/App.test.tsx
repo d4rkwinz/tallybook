@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import { render, screen } from '@testing-library/react-native';
 import { useLocales, type Locale } from 'expo-localization';
 
-import { currentLocalMonth } from '../platform/clock';
+import { useLocalToday } from '../platform/useLocalToday';
+import type { LocalDate } from '../shared/rules/localDate';
 import App from './App';
 
 jest.mock('expo-localization', () => ({ useLocales: jest.fn() }));
-jest.mock('../platform/clock', () => ({ currentLocalMonth: jest.fn() }));
+jest.mock('../platform/useLocalToday', () => ({ useLocalToday: jest.fn() }));
 jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
@@ -22,7 +23,7 @@ function deviceLanguages(...codes: (string | null)[]): void {
 }
 
 function localMonth(year: number, month: number): void {
-  jest.mocked(currentLocalMonth).mockReturnValue({ year, month });
+  jest.mocked(useLocalToday).mockReturnValue(`${year}-${String(month).padStart(2, '0')}-15` as LocalDate);
 }
 
 function expectVietnameseLedger(monthLabel: string): void {
