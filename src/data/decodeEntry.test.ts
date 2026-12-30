@@ -53,3 +53,11 @@ it('reports a guarded or non-integer amount instead of a number', () => {
   // The select list guards every integer column in SQL.
   expect(ENTRY_COLUMNS).toContain("CASE WHEN typeof(amount) = 'integer' AND amount BETWEEN 1 AND 9007199254740991 THEN amount END AS amount");
 });
+
+it('reports a guarded or non-integer seq instead of a number', () => {
+  // The guarded CASE read gives null for a seq out of range or of another type.
+  for (const seq of [null, 0, -1, 1.5, '1', 9007199254740992, undefined]) {
+    expect({ seq, decoded: decodeEntry({ ...row, seq }) }).toEqual({ seq, decoded: { ok: false, id: row.id } });
+  }
+  expect(ENTRY_COLUMNS).toContain("CASE WHEN typeof(seq) = 'integer' AND seq BETWEEN 1 AND 9007199254740991 THEN seq END AS seq");
+});

@@ -532,6 +532,31 @@ export const SHARED_CASES: StorageCase[] = [
     },
   },
   {
+    name: 'a save is refused when the stored seq or the next one is not a safe integer',
+    async run({ env, open }) {
+      for (const [id, seq] of [
+        ['top-seq', '9007199254740991'],
+        ['huge-seq', '9007199254740992'],
+      ] as const) {
+        const store = await open();
+        await sql(store, `INSERT INTO entry VALUES ('${id}', ${seq}, 'expense', 45000, 'VND', 'food', '2027-04-10', '', 0, 1);`);
+        // counts, not snapshot: a raw read of a seq above 2^53 - 1 throws on node:sqlite.
+        checkEqual(
+          await store.repository.createEntry(command(env.newId())),
+          { status: 'not-committed', reason: 'stored-value-problem', ids: [id] },
+          `a save after seq ${seq}`,
+        );
+        checkEqual(await counts(store), { entries: 1, receipts: 0 }, `nothing written after seq ${seq}`);
+        const listed = await store.repository.listMonth(month('2027-04'));
+        if (id === 'huge-seq') {
+          checkEqual(listed, { ok: false, reason: 'stored-value-problem', ids: [id] }, 'a seq above 2^53 - 1 is reported');
+        } else {
+          check(listed.ok && listed.entries[0]?.seq === Number.MAX_SAFE_INTEGER, `seq 2^53 - 1 reads back: ${canonical(listed)}`);
+        }
+      }
+    },
+  },
+  {
     name: 'the suite opener refuses names outside its prefix',
     async run({ env }) {
       const opened: string[] = [];

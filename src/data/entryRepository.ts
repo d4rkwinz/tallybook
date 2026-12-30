@@ -107,6 +107,23 @@ async function readOutcome(driver: SqlDriver, id: string): Promise<EntryOutcome>
   return decoded.ok ? { entry: decoded.entry } : { entry: null, reason: 'stored-value-problem' };
 }
 
+// The highest seq whose successor is still a safe integer.
+const LAST_SEQ = '9007199254740990';
+
+/**
+ * The next seq, read without the engine's number conversion: a stored seq that
+ * is not a safe integer, or whose successor would not be one, refuses the save
+ * and names those entries.
+ */
+async function nextSeq(driver: SqlDriver): Promise<number> {
+  const next = await driver.get<{ seq: number | null }>(
+    `SELECT CASE WHEN max(seq) IS NULL THEN 1 WHEN max(seq) BETWEEN 1 AND ${LAST_SEQ} THEN max(seq) + 1 END AS seq FROM entry`,
+  );
+  if (typeof next?.seq === 'number' && Number.isSafeInteger(next.seq)) return next.seq;
+  const rows = await driver.all<{ id: string }>(`SELECT id FROM entry WHERE seq > ${LAST_SEQ} OR seq < 1 ORDER BY id`);
+  throw refuse('stored-value-problem', rows.map((r) => String(r.id)));
+}
+
 type Receipt = { commandType: unknown; commandDigest: unknown; resultId: unknown };
 
 async function readReceipt(driver: SqlDriver, operationId: string): Promise<Receipt | null> {
@@ -198,8 +215,8 @@ export function createEntryRepository(jobs: JobRunner, deps: RepositoryDeps): En
 
         const id = device(deps.newId);
         const createdAt = device(deps.now);
-        const next = await driver.get<{ seq: number }>('SELECT coalesce(max(seq), 0) + 1 AS seq FROM entry');
-        const entry: StoredEntry = { id, seq: Number(next?.seq), ...valid, currency: 'VND', createdAt, revision: 1 };
+        const seq = await nextSeq(driver);
+        const entry: StoredEntry = { id, seq, ...valid, currency: 'VND', createdAt, revision: 1 };
         await driver.run(
           'INSERT INTO entry (id, seq, kind, amount, currency, categoryCode, localDate, description, createdAt, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [entry.id, entry.seq, entry.kind, entry.amount, entry.currency, entry.categoryCode, entry.localDate, entry.description, entry.createdAt, entry.revision],
