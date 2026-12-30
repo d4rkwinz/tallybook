@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [4/16]
+## Progress: [5/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -15,7 +15,7 @@
 
 - [x] 2.1 Write `src/shared/rules/amount.test.ts` from every row of the Vietnamese, English and numeric tables in `design.md`. Use one `it` per criterion that compares the whole result table with the expected table: "accepts plain and grouped digits, outer spaces and a trailing dong sign", "never reads the grouping of the other language as an amount", "rejects malformed input", "gives one reason in the documented order", "applies the default and a given ceiling" (parser and `checkAmount`) and "applies the reason order and blank forms" (the reason-order rows of `design.md`, with the inputs per language, and `checkAmount` for -1.5 and -Infinity). Run red, then implement `parseAmount` and `checkAmount` in `src/shared/rules/amount.ts` with the check order of `design.md` · Test: `src/shared/rules/amount.test.ts`
 - [x] 2.2 Write `src/shared/rules/checkedMath.test.ts` with "adds, subtracts and sums safe integers" and "reports overflow and unsafe operands without a partial total" and "reports an unsafe operand before an overflow" (the operand rows of `design.md`). Run red, then implement `src/shared/rules/checkedMath.ts` with the left fold · Test: `src/shared/rules/checkedMath.test.ts`
-- [ ] 2.3 Write `src/shared/rules/formatAmount.test.ts` with "groups digits per language and rejects an invalid value" and "round-trips in one language and is rejected in the other" (fixed values and 200 values from a seeded generator). Run red, then implement `src/shared/rules/formatAmount.ts` without `Intl` · Test: `src/shared/rules/formatAmount.test.ts`
+- [x] 2.3 Write `src/shared/rules/formatAmount.test.ts` with "groups digits per language and rejects an invalid value" and "round-trips in one language and is rejected in the other" (fixed values and 200 values from a seeded generator). Run red, then implement `src/shared/rules/formatAmount.ts` without `Intl` · Test: `src/shared/rules/formatAmount.test.ts`
 
 ## 3. Date rules (tests first)
 
@@ -78,3 +78,11 @@
 - Tests 2.1: the parser tables also hold the English analogues the criteria name ("the same with commas in en": `1,,234`, `045,000`, two trailing ₫, `VND`, a tab, a newline) and the reasons with outer spaces and a trailing ₫ (amount-reasons).
 - Probe 2.1: `src/shared/rules/amount.ts:64`: `digits > ceilingDigits` becomes `>=` -> `applies the default and a given ceiling` fails
 - Probe 2.2: `src/shared/rules/checkedMath.ts:6`: the operand check uses `Number.isFinite` -> `reports an unsafe operand before an overflow` fails
+- Probe 2.3: `src/shared/rules/formatAmount.ts:11`: groups of four digits instead of three -> `round-trips in one language and is rejected in the other` fails
+
+### Reconciliation: Phase 2 (2026-12-30)
+**Planned tasks**: 3
+**Completed**: 3
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
