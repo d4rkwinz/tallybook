@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import { checkSchema, migrate } from './migrations';
+import { createDatabaseOpener } from './openDatabase';
 import { openConnection } from './sqlite/connection';
 import type { SqlDriver } from './sqlite/driver';
+import { createCachedFactory } from './testing/cachedFactory';
 import { createFaultFactory, type FaultDriver } from './testing/faultDriver';
 import { openNodeDriver } from './testing/nodeDriver';
 import { makeTempDir, type TempDir } from './testing/tempDir';
@@ -76,6 +78,34 @@ describe('migration 1', () => {
     expect((await migrate(driver)).status).toBe('not-committed');
     expect(await userVersion(driver)).toBe(1);
     await driver.close();
+
+    // COMMIT and ROLLBACK of the migration both throw, through the opener on a
+    // factory that returns the same handle for a name that is still open.
+    const cachedFile = tmp.file('cached.db');
+    const cached = createCachedFactory();
+    const factory = createFaultFactory(() => cached.open(cachedFile));
+    factory.onOpen((d, index) => {
+      if (index === 0) {
+        d.failOn('COMMIT');
+        d.failOn('ROLLBACK');
+      }
+    });
+    const opener = createDatabaseOpener(factory.open);
+    await opener.settled();
+    expect(opener.getState().status).toBe('failed');
+    expect(factory.drivers[0].closed).toBe(true);
+    expect(cached.isOpen(cachedFile)).toBe(false);
+    const onDisk = new DatabaseSync(cachedFile, { readOnly: true });
+    expect(onDisk.prepare('PRAGMA user_version').get()).toEqual({ user_version: 0 });
+    expect(onDisk.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'").get()).toEqual({ n: 0 });
+    onDisk.close();
+
+    await opener.retry();
+    expect(factory.drivers).toHaveLength(2);
+    expect(factory.drivers[1].calls).toContain('PRAGMA user_version = 1');
+    expect(opener.getState().status).toBe('ready');
+    expect(await opener.read(userVersion)).toBe(1);
+    await opener.close();
   });
 
   it('refuses unknown schema versions without writing', async () => {
@@ -89,12 +119,23 @@ describe('migration 1', () => {
       const file = tmp.file(name);
       makeFile(file, sql);
       const before = readFileSync(file);
+
       const driver = await connect(file);
       const state = await checkSchema(driver);
       expect(state.kind).toBe(kind);
       if (state.kind === 'too-new') expect(state.version).toBe(2);
       await driver.close();
-      expect(driver.calls.filter((call) => /^(BEGIN|CREATE|INSERT|UPDATE|DELETE|DROP|ALTER)\b/.test(call))).toEqual([]);
+
+      // The same through the opener, which closes the connection itself.
+      const factory = createFaultFactory(() => openNodeDriver(file));
+      const opener = createDatabaseOpener(factory.open);
+      await opener.settled();
+      expect(opener.getState().status).toBe(kind);
+      expect(factory.drivers[0].closed).toBe(true);
+
+      for (const calls of [driver.calls, factory.drivers[0].calls]) {
+        expect(calls.filter((call) => /^(BEGIN|CREATE|INSERT|UPDATE|DELETE|DROP|ALTER)\b/.test(call))).toEqual([]);
+      }
       expect(readFileSync(file).equals(before)).toBe(true);
     }
   });

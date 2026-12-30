@@ -1,0 +1,145 @@
+import { checkSchema, migrate } from './migrations';
+import { openConnection } from './sqlite/connection';
+import type { OpenDriver, SqlDriver } from './sqlite/driver';
+import { createQueue } from './sqlite/queue';
+import { writeJob, type WriteHooks, type WriteResult } from './sqlite/runner';
+
+// The opener owns the one connection and its queue. It opens, checks the
+// schema and migrates in a queue slot, and every read, write and close after
+// it waits its turn in the same queue. It closes the connection before it
+// reports failed or too-new, retries only from failed, and never deletes or
+// recreates a file.
+
+export type OpenerState =
+  | { status: 'opening' }
+  | { status: 'ready' }
+  | { status: 'failed'; error: unknown }
+  | { status: 'too-new'; version: number }
+  | { status: 'closed' };
+
+export type OpenerOptions = {
+  /** Hooks for the migration's write job; for the kill cases only. */
+  migrationHooks?: WriteHooks;
+};
+
+export type DatabaseOpener = {
+  getState(): OpenerState;
+  subscribe(listener: (state: OpenerState) => void): () => void;
+  /** Opens again from failed; does nothing in any other state. */
+  retry(): Promise<void>;
+  /** Resolves with the state once every job queued so far has settled. */
+  settled(): Promise<OpenerState>;
+  /** A write job on the connection; not-committed when the opener is not ready. */
+  write<T>(work: (driver: SqlDriver) => Promise<T>, hooks?: WriteHooks): Promise<WriteResult<T>>;
+  /** A read outside any transaction; rejects when the opener is not ready. */
+  read<T>(work: (driver: SqlDriver) => Promise<T>): Promise<T>;
+  /** Closes the connection in its queue slot; the opener ends in closed. */
+  close(): Promise<void>;
+};
+
+export class OpenerNotReadyError extends Error {
+  constructor(state: OpenerState) {
+    super(`the database is not ready (${state.status})`);
+    this.name = 'OpenerNotReadyError';
+  }
+}
+
+async function closeQuietly(driver: SqlDriver): Promise<unknown> {
+  try {
+    await driver.close();
+    return undefined;
+  } catch (error) {
+    return error;
+  }
+}
+
+export function createDatabaseOpener(openDriver: OpenDriver, options: OpenerOptions = {}): DatabaseOpener {
+  const queue = createQueue();
+  const listeners = new Set<(state: OpenerState) => void>();
+  let state: OpenerState = { status: 'opening' };
+  let connection: SqlDriver | null = null;
+
+  const setState = (next: OpenerState) => {
+    state = next;
+    for (const listener of [...listeners]) listener(next);
+  };
+
+  /** Opens, checks and migrates; on any failure the connection is closed first. */
+  async function open(): Promise<void> {
+    let driver: SqlDriver;
+    try {
+      driver = await openConnection(openDriver);
+    } catch (error) {
+      setState({ status: 'failed', error });
+      return;
+    }
+    const refuse = async (next: OpenerState) => {
+      await closeQuietly(driver);
+      setState(next);
+    };
+    try {
+      let schema = await checkSchema(driver);
+      if (schema.kind === 'new') {
+        const migrated = await migrate(driver, options.migrationHooks);
+        if (migrated.status !== 'committed') {
+          await refuse({ status: 'failed', error: migrated.error });
+          return;
+        }
+        schema = await checkSchema(driver);
+      }
+      if (schema.kind === 'ready') {
+        connection = driver;
+        setState({ status: 'ready' });
+      } else if (schema.kind === 'too-new') {
+        await refuse({ status: 'too-new', version: schema.version });
+      } else {
+        await refuse({ status: 'failed', error: new Error(schema.kind === 'failed' ? schema.reason : 'not migrated') });
+      }
+    } catch (error) {
+      await refuse({ status: 'failed', error });
+    }
+  }
+
+  void queue.run(open);
+
+  return {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async retry() {
+      if (state.status !== 'failed') {
+        await queue.run(async () => undefined);
+        return;
+      }
+      setState({ status: 'opening' });
+      await queue.run(open);
+    },
+    settled: () => queue.run(async () => state),
+    write<T>(work: (driver: SqlDriver) => Promise<T>, hooks?: WriteHooks) {
+      return queue.run(async (): Promise<WriteResult<T>> => {
+        if (state.status !== 'ready' || !connection) {
+          return { status: 'not-committed', error: new OpenerNotReadyError(state), broken: false };
+        }
+        return writeJob(connection, work, hooks);
+      });
+    },
+    read<T>(work: (driver: SqlDriver) => Promise<T>) {
+      return queue.run(async () => {
+        if (state.status !== 'ready' || !connection) throw new OpenerNotReadyError(state);
+        return work(connection);
+      });
+    },
+    close() {
+      return queue.run(async () => {
+        const driver = connection;
+        connection = null;
+        if (driver) await closeQuietly(driver);
+        setState({ status: 'closed' });
+      });
+    },
+  };
+}
