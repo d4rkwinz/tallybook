@@ -215,8 +215,22 @@ describe('App on a real opener', () => {
     expect(screen.getByText('bad-row')).toBeOnTheScreen();
     expect(screen.queryByText(/₫/)).toBeNull();
     expect(screen.queryAllByTestId(/^transaction-row-/)).toHaveLength(0);
-    // (c) A row with a bad date is left out: on this base the repository does not report it by date
-    // (storage-guards adds that report), so the PR body records the case as not covered here.
+    await view.unmount();
+
+    // (c) A third file: a row with a bad date inside the month range, past the date CHECK of
+    // storage-guards. The repository on this base reports it as a stored value problem.
+    await restart();
+    tmp.remove();
+    tmp = makeTempDir();
+    mockDir = tmp.path;
+    await ledgerDatabase().settled();
+    await save('expense', 45000, 'food', '2027-05-19', 'Phở');
+    await seed(["'bad-date', 98, 'expense', 12000, 'VND', 'food', '2027-05-32', '', 0, 1"]);
+    await render(<App />);
+    expect(await screen.findByText(/Mã giao dịch:$/)).toBeOnTheScreen();
+    expect(screen.getByText('bad-date')).toBeOnTheScreen();
+    expect(screen.queryByText(/₫/)).toBeNull();
+    expect(screen.queryAllByTestId(/^transaction-row-/)).toHaveLength(0);
   });
 
   it('shows the empty Ledger of a new file in both languages', async () => {
