@@ -15,7 +15,7 @@
 ## 3. Form
 
 - [x] 3.1 `EntryForm`: header, fields, date as text, parsed amount, inline errors, focus by ref, opener state with one "Try again", keyboard-avoiding scroll view; copy in `src/shared/i18n/entryFormCopy.ts`, with the second sentence of the earlier-version notice from `design.md` · Test: `src/features/entry/EntryForm.validation.test.tsx`, `src/shared/i18n/entryFormCopy.test.ts`
-- [ ] 3.2 Guard and opener state at the press · Test: `src/features/entry/EntryForm.save.test.tsx`
+- [x] 3.2 Guard and opener state at the press · Test: `src/features/entry/EntryForm.save.test.tsx`
 - [ ] 3.3 Results on a fake port: refusals, retryable and its repeat, never settles, the resolve compare field by field, a resolve that never settles and timers cleared on settle · Test: `src/features/entry/EntryForm.results.test.tsx`
 
 ## 4. Whole App on a real opener (20 s limit each)
