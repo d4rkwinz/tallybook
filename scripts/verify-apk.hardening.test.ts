@@ -32,6 +32,7 @@ type Fixture = {
   files: Record<string, string>;
   zipEntries: string[];
   failing: string[];
+  secondApplicationAttributes?: string[];
 };
 type Run = { status: number | null; stdout: string; stderr: string };
 
@@ -132,6 +133,12 @@ function manifestTree(fixture: Fixture): string {
     ...fixture.applicationAttributes.map((attribute) => `        ${attribute}`),
     '          E: activity (line=30)',
     ...fixture.activityAttributes.map((attribute) => `            ${attribute}`),
+    ...(fixture.secondApplicationAttributes
+      ? [
+          '      E: application (line=40)',
+          ...fixture.secondApplicationAttributes.map((attribute) => `        ${attribute}`),
+        ]
+      : []),
   ].join('\n');
 }
 
@@ -352,6 +359,14 @@ describe('verify-apk.sh hardening', () => {
         dataExtraction([section('device-transfer'), section('cloud-backup')]),
         dataExtraction([section('cloud-backup', swapped()), section('device-transfer')]),
         dataExtraction([section('cloud-backup'), section('device-transfer', doubled())]),
+        dataExtraction([
+          section('cloud-backup', [
+            { tag: 'exclude', attrs: [['domain', 'root'], ['path', '.'], ['requireFlags', 'clientSideEncryption']] },
+            ...excludeAll().slice(1),
+          ]),
+          section('device-transfer'),
+        ]),
+        dataExtraction([section('cloud-backup', [exclude('root', '."/x'), ...excludeAll().slice(1)]), section('device-transfer')]),
       ];
       for (const rules of rulesCases) {
         expectRejected(verify(goodFixture('debug'), withRules(rules)), 'release', 'data_extraction_rules:layout');
@@ -374,15 +389,24 @@ describe('verify-apk.sh hardening', () => {
       ];
       expectRejected(verify(goodFixture('debug'), allowedOnApplication), 'release', 'allowBackup');
 
-      const rulesOnActivity = goodFixture('release');
-      const rulesAttribute = rulesOnActivity.applicationAttributes.find((attribute) =>
-        attribute.includes('dataExtractionRules'),
-      ) as string;
-      rulesOnActivity.applicationAttributes = rulesOnActivity.applicationAttributes.filter(
-        (attribute) => attribute !== rulesAttribute,
-      );
-      rulesOnActivity.activityAttributes = [...rulesOnActivity.activityAttributes, rulesAttribute];
-      expectRejected(verify(goodFixture('debug'), rulesOnActivity), 'release', 'dataExtractionRules');
+      const allowedOnFirstApplication = {
+        ...allowedOnApplication,
+        activityAttributes: goodFixture('release').activityAttributes,
+        secondApplicationAttributes: [`A: ${ANDROID}:allowBackup(0x01010280)=false`],
+      };
+      expectRejected(verify(goodFixture('debug'), allowedOnFirstApplication), 'release', 'application');
+
+      for (const attributeName of ['dataExtractionRules', 'fullBackupContent']) {
+        const rulesOnActivity = goodFixture('release');
+        const rulesAttribute = rulesOnActivity.applicationAttributes.find((attribute) =>
+          attribute.includes(attributeName),
+        ) as string;
+        rulesOnActivity.applicationAttributes = rulesOnActivity.applicationAttributes.filter(
+          (attribute) => attribute !== rulesAttribute,
+        );
+        rulesOnActivity.activityAttributes = [...rulesOnActivity.activityAttributes, rulesAttribute];
+        expectRejected(verify(goodFixture('debug'), rulesOnActivity), 'release', attributeName);
+      }
 
       const namespaced = {
         ...goodFixture('release'),

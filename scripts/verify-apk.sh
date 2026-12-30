@@ -176,12 +176,13 @@ rule_layout() {
         ;;
       'A: domain="'*)
         domain="${trimmed#A: domain=\"}"
-        domain="${domain%%\"*}"
+        domain="${domain%\" (Raw: *}"
         ;;
       'A: path="'*)
         path="${trimmed#A: path=\"}"
-        path="${path%%\"*}"
+        path="${path%\" (Raw: *}"
         ;;
+      "A: "*) pending="${pending} ${trimmed}" ;;
     esac
   done <<<"$1"
   if [[ -n "$pending" ]]; then
@@ -344,6 +345,9 @@ check_apk() {
   elif ! resources="$("$aapt2" dump resources "$apk")"; then
     mismatch "${variant}:resources" "aapt2 dump resources failed"
   else
+    if [[ "$(grep -cE '^ *E: application( |$)' <<<"$manifest")" != 1 ]]; then
+      mismatch "${variant}:application" "expected exactly one <application> element"
+    fi
     application="$(application_attributes "$manifest")"
     if ! grep -qE 'android:allowBackup\(0x01010280\)=false$' <<<"$application"; then
       mismatch "${variant}:allowBackup" "expected android:allowBackup(0x01010280)=false on <application>"
