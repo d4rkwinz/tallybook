@@ -4,7 +4,7 @@ This is a builder proposal for the [acceptance cases](docs/spec.md). Confirm [op
 
 ## SQLite schema outline
 
-Use TEXT for stable opaque IDs, codes, dates and labels. Use INTEGER for amounts, counters, revision numbers, minute offsets and UTC timestamps in milliseconds. Fields are required unless marked ?. Enable foreign keys and restrict deletion of referenced rows. Enumerations use CHECK constraints.
+Use TEXT for stable opaque IDs, codes, dates and labels. Use INTEGER for amounts, counters, revision numbers, minute offsets and UTC timestamps in milliseconds. Fields are required unless marked ?. Enable foreign keys and restrict deletion of referenced rows. Enumerations use CHECK constraints. Category codes are the exception: the rules in `src/shared/rules` and the repository check them, not a SQLite CHECK, so the [provisional category list](docs/context.md) can change without a table rebuild.
 
 | Table | Keys and columns |
 | --- | --- |
@@ -19,7 +19,7 @@ Use TEXT for stable opaque IDs, codes, dates and labels. Use INTEGER for amounts
 
 ## Money and time
 
-- VND only, as settled by the owner. Keep currency independent of language. Each entry is capped at 9,999,999,999 VND, as settled by the owner. The bound for limit, plan and payment fields remains open. Accept positive whole đồng. Validate the complete locale grouping grammar before stripping separators. Reject signs, fractions, exponent notation and malformed paste. Compare normalized digit length and lexical value to the ceiling before numeric conversion.
+- VND only, as settled by the owner. Keep currency independent of language. Each entry is capped at 9,999,999,999 VND, as settled by the owner. Limit, plan and payment fields use the same ceiling, a [provisional default](docs/context.md) that the owner can overrule. Accept positive whole đồng. Validate the complete locale grouping grammar before stripping separators. Reject signs, fractions, exponent notation and malformed paste. Compare normalized digit length and lexical value to the ceiling before numeric conversion.
 - Use integer minor units throughout. Require Number.isSafeInteger for inputs and results. Enforce SQLite CHECK(typeof(amount) = 'integer' AND amount BETWEEN 1 AND 9007199254740991) and analogous estimate checks. Inspect storage type and range before decoding imported or migrated values. [SQLite integers](https://www.sqlite.org/floatingpoint.html) can exceed the [JavaScript safe range](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER).
 - Fold amounts with checked addition and subtraction by currency. Preflight affected totals inside the write transaction, including forecasts. Reject overflow atomically. Avoid SQL floating totals and unchecked SUM conversions. Round only display percentages. For AC-02 save 1,234,567 VND, reopen, compare the stored integer 1234567 and formatted digits in both locales. Test maximum, maximum plus one and aggregate overflow.
 - Store valid Gregorian YYYY-MM-DD dates and YYYY-MM months. Never reinterpret them as UTC instants. Use device-local today for due status. Reject future-dated entries, as settled by the owner. Refresh on resume, midnight or zone change. For each slot derive the target month or year from the original anchor and clamp only that slot. Jan 31 → Feb 28 → Mar 31 in 2027. Feb 29 returns in 2032 after 2028. Use billing month or year as periodKey. Keep cycle and currency fixed per plan. Trials create one first paid slot at conversion without posting money.

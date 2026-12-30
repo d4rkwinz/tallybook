@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [12/16]
+## Progress: [13/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -35,7 +35,7 @@
 
 ## 6. Docs and handoff
 
-- [ ] 6.1 Docs.
+- [x] 6.1 Docs.
   - In `docs/context.md` add the coordinator-default entries of the `delivery-pipeline` spec, each marked "Default set by the coordinating agent, not an owner decision", and update Pending decisions.
   - Align `DATA_MODEL.md` (the open bound in Money and time; one sentence that category codes are checked in the rules and the repository, not in `CHECK`), `TECHSTACK.md` (every line that calls the device matrix or the bound open or not agreed, today lines 9, 13 and 24) and `docs/delivery.md` (the M1 dependency says the provisional defaults are recorded and the owner can overrule them).
   - In `docs/setup.md` add three sentences: `npm test` runs the zone runs after Jest; `npx jest <file>` runs one file without them; `--ignore-scripts` skips them.
@@ -122,3 +122,4 @@
 **Discovered tasks**: None
 **Risks identified**: The PR 4 tester shares this Mac, so Jest runs one file or one full run at a time with one worker; no test timed out.
 **Plan adjustments**: None. Typecheck and `npm test -- --maxWorkers=1` pass (55 tests and the three zone runs); no new TODO comment.
+- Docs 6.1: eight default rows in a new decision log section of `docs/context.md` dated 2026-12-30, each with the status "Default set by the coordinating agent, not an owner decision"; Pending decisions no longer asks to confirm the bound or the matrix. `TECHSTACK.md` lines 9, 13 and 24, `DATA_MODEL.md` (bound, and category codes checked in the rules and the repository, not in CHECK) and `docs/delivery.md:7` point to the recorded defaults. The `docs/setup.md` sentences were checked: `npm test --ignore-scripts -- <file>` and `npx jest <file>` run no zone run. Relative links: 67 checked, 0 missing. C27 prints `out-of-scope-untouched`.

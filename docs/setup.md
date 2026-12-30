@@ -55,7 +55,7 @@ npm run typecheck
 npm test
 ```
 
-`npm run typecheck` runs `tsc --noEmit` with `strict: true`. `npm test` runs Jest with the `jest-expo` preset.
+`npm run typecheck` runs `tsc --noEmit` with `strict: true`. `npm test` runs Jest with the `jest-expo` preset. After Jest passes, `npm test` runs the clock zone tests in `src/platform/clock.zones.test.ts` once each in Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati (`scripts/jest-time-zones.cjs`) and prints `zone runs passed: ...`. `npx jest <file>` runs one test file without the zone runs. `npm test --ignore-scripts` skips the zone runs, so it is not a full check.
 
 ## Build the debug APK
 
