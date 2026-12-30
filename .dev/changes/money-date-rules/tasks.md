@@ -1,0 +1,61 @@
+# Tasks: money-date-rules
+
+## Progress: [1/16]
+
+## 0. Probe and contract (before any code)
+
+- [x] 0.1 Run the device probe of `design.md` once on Pixel_API_36, with the existing debug APK and Metro from a scratch copy, and apply the row of "What each probe result changes" to the design, the `android-app` spec and C28. Check: the raw `TBPROBE` lines are in Notes, and `git status --short` shows no change outside `.dev/changes/money-date-rules/`
+- [ ] 0.2 Propose the contract now, on the current base, without waiting for standalone-test-build (lead decision, 2026-12-30). After standalone-test-build merges, merge `origin/main` into this branch (no rebase, no force-push) and recheck the `package.json`, `docs/setup.md`, `.dev/project.md` and `docs/context.md` hunks before `[PR ready]`. Propose the contract from `.dev/changes/money-date-rules/criteria.draft.json` with `orpus contract propose --id money-date-rules --branch feat/money-date-rules --file <criteria> --owner-review`; the PR edits the owner-review files `docs/context.md` and `docs/delivery.md` (`.orpus/config.toml:24`). Wait for the tester's ACCEPT, and propose a new rev after a CHANGES ack. Check: `orpus contract show money-date-rules` shows the ACCEPT ack
+
+## 1. Shared types and boundary (tests first)
+
+- [ ] 1.1 Write `src/shared/rules/boundary.test.ts` with "keeps rules pure and src/app imported by nobody" (scan files with `node:fs`, like `src/app/App.test.tsx:46-54`). Run red. Move `LANGUAGES` and `Language` to `src/shared/rules/language.ts`, `DeviceLanguageCode` to `src/platform/locale.ts`, and `Strings` with the tables and their test to `src/shared/i18n/strings.ts` and `src/shared/i18n/strings.test.ts` (`git mv`). Update every importer: `src/app/i18n/language.ts`, `src/app/i18n/language.test.ts`, `src/app/App.tsx`, `src/platform/locale.ts`, `src/platform/clock.ts`, `src/features/ledger/LedgerScreen.tsx`, `src/features/ledger/LedgerScreen.test.tsx`. Check: `npm run typecheck` exits 0 · Test: `src/shared/rules/boundary.test.ts`
+
+## 2. Amount rules (tests first)
+
+- [ ] 2.1 Write `src/shared/rules/amount.test.ts` from every row of the Vietnamese, English and numeric tables in `design.md`. Use one `it` per criterion that compares the whole result table with the expected table: "accepts plain and grouped digits, outer spaces and a trailing dong sign", "never reads the grouping of the other language as an amount", "rejects malformed input", "gives one reason in the documented order", "applies the default and a given ceiling" (parser and `checkAmount`) and "applies the reason order and blank forms" (the reason-order rows of `design.md`, with the inputs per language, and `checkAmount` for -1.5 and -Infinity). Run red, then implement `parseAmount` and `checkAmount` in `src/shared/rules/amount.ts` with the check order of `design.md` · Test: `src/shared/rules/amount.test.ts`
+- [ ] 2.2 Write `src/shared/rules/checkedMath.test.ts` with "adds, subtracts and sums safe integers" and "reports overflow and unsafe operands without a partial total" and "reports an unsafe operand before an overflow" (the operand rows of `design.md`). Run red, then implement `src/shared/rules/checkedMath.ts` with the left fold · Test: `src/shared/rules/checkedMath.test.ts`
+- [ ] 2.3 Write `src/shared/rules/formatAmount.test.ts` with "groups digits per language and rejects an invalid value" and "round-trips in one language and is rejected in the other" (fixed values and 200 values from a seeded generator). Run red, then implement `src/shared/rules/formatAmount.ts` without `Intl` · Test: `src/shared/rules/formatAmount.test.ts`
+
+## 3. Date rules (tests first)
+
+- [ ] 3.1 Write `src/shared/rules/localDate.test.ts` from the date tables in `design.md`, with "accepts Gregorian dates and gives a reason for the rest", "parses, orders and steps months" and "checks the future on create and on a date change only". Run red, then implement `src/shared/rules/localDate.ts` with no `Date` · Test: `src/shared/rules/localDate.test.ts`
+- [ ] 3.2 Move `src/app/i18n/formatMonth.ts` and its test to `src/shared/rules/formatMonth.ts` and `src/shared/rules/formatMonth.test.ts` (`git mv`), change the input to `LocalMonth`, and write "names all 12 months in both languages and rejects others". Run red on the new signature, then implement · Test: `src/shared/rules/formatMonth.test.ts`
+
+## 4. Entry rules (tests first)
+
+- [ ] 4.1 Write `src/shared/rules/entry.test.ts` with "accepts the two kinds and the seven category codes only", "pairs the income category with income entries only" and "limits a description to 100 code points after NFC without changing it". Run red, then implement `src/shared/rules/entry.ts` · Test: `src/shared/rules/entry.test.ts`
+
+## 5. Clock and App (tests first)
+
+- [ ] 5.1 Write `src/platform/clock.zones.test.ts`: a guard that compares the offsets of `new Date(2027, 0, 15)` and `new Date(2027, 6, 15)` with the expected pair for `EXPECTED_TZ` (Asia/Ho_Chi_Minh -420/-420, America/Los_Angeles 480/420, Pacific/Kiritimati -840/-840), and the local date at 00:30 and 23:30 local time through `localToday` with and without the zone argument. Update `src/platform/clock.test.ts` for `localToday` (machine zone, explicit zones, unknown zone falls back). Run red, then replace `currentLocalMonth` with `localToday(now, timeZone)` in `src/platform/clock.ts` and add `deviceTimeZone()` to `src/platform/locale.ts` · Test: `src/platform/clock.zones.test.ts`
+- [ ] 5.2 Write `scripts/jest-time-zones.cjs`. For each of Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati it runs `spawnSync(process.execPath, [<local jest/bin/jest.js>, 'src/platform/clock.zones.test.ts', '--ci', '--json', '--outputFile', <temp file>, '--testPathIgnorePatterns', '/node_modules/'])` with `TZ` and `EXPECTED_TZ` set only in the child's `env`, files first and the option last. It fails with the child's exit code, or with 1 and a message about the test count when the number of PASSED tests in the JSON (`numPassedTests`) differs from the expected count, so a skipped or missing test fails the run. On success it prints `zone runs passed: Asia/Ho_Chi_Minh, America/Los_Angeles, Pacific/Kiritimati`. In `package.json` add only `"posttest": "node scripts/jest-time-zones.cjs"` and the Jest option `"testPathIgnorePatterns": ["/node_modules/", "\\.zones\\.test\\.tsx?$"]`. Check: `npm test` prints the line and exits 0, the three steps of C20 and both steps of `zone-runs-count-and-guard` hold in a scratch copy, and `npm test -- --ci` prints the same line
+- [ ] 5.3 Write `src/platform/useLocalToday.test.tsx` with "refreshes today when the app returns to the foreground", "refreshes today at local midnight while open", "follows a clock or zone change within a minute while open" and "removes its listener and timer on unmount" (fake timers with a set system time, mocked `AppState` and a mocked `deviceTimeZone`). Run red, then implement `src/platform/useLocalToday.ts`: a refresh when the effect starts, a refresh on AppState `active`, and one self-renewing timeout of `60000 - (Date.now() % 60000)` · Test: `src/platform/useLocalToday.test.tsx`
+- [ ] 5.4 Write `src/app/App.month.test.tsx` with "updates the shown month when local today moves to the next month". Run red, then switch `src/app/App.tsx` to `useLocalToday`, `monthOf` and the moved `formatMonth`, and update the clock mock in `src/app/App.test.tsx`. The three tests "shows the empty Ledger in the device language", "shows the month of the local clock in each language" and "opens no database and renders no control" keep these exact names, because the contract names them · Test: `src/app/App.month.test.tsx`
+
+## 6. Docs and handoff
+
+- [ ] 6.1 Docs.
+  - In `docs/context.md` add the coordinator-default entries of the `delivery-pipeline` spec, each marked "Default set by the coordinating agent, not an owner decision", and update Pending decisions.
+  - Align `DATA_MODEL.md` (the open bound in Money and time; one sentence that category codes are checked in the rules and the repository, not in `CHECK`), `TECHSTACK.md` (every line that calls the device matrix or the bound open or not agreed, today lines 9, 13 and 24) and `docs/delivery.md` (the M1 dependency says the provisional defaults are recorded and the owner can overrule them).
+  - In `docs/setup.md` add three sentences: `npm test` runs the zone runs after Jest; `npx jest <file>` runs one file without them; `--ignore-scripts` skips them.
+  - In `.dev/project.md` update the Architecture paragraph (`shared/rules` and `shared/i18n` exist).
+  - Check: relative links resolve, and C27 prints `out-of-scope-untouched`
+- [ ] 6.2 Run on the head: the naming checks for the branch, the title and each commit subject, `shasum -a 256 prototype/lam-dem.html` against README, the dev-workflow `dev-spec.js validate`, `npm ci`, `npm run typecheck` and `npm test`; `npx tsc --showConfig`; and on Pixel_API_36, if the lead grants the emulator, `clock-refresh-on-device` and `clock-zone-change-foreground-on-device`. Check: every result recorded for `[PR ready]`; a gate that cannot run is reported as not run
+- [ ] 6.3 Commit with `type(scope): summary` subjects (for example `feat(rules): check VND amounts and local dates`), push `feat/money-date-rules`, open the PR with the body from `.orpus/templates/pr-body.md` marked owner-review, and send `[PR ready]`. Check: `orpus check <pr>`
+
+---
+
+## Notes
+
+- TDD: every task of phases 1 to 5 writes and runs its tests red before the code.
+- Test names contain no square brackets, and criteria run whole files, so no `-t` filter is needed.
+- Every row of the tables in `design.md` has a test in contract revision 1.
+- Probe 0.1, 2026-12-30: emulator from 05:37:32Z to 05:42:31Z, Pixel_API_36 (Android 16), debug APK built from main, Metro from a scratch copy outside the repository, zone changed with `adb shell cmd alarm set-timezone`. The app pid was 3876 before and after each step. Result: row A of the probe table; the design, the `android-app` spec and C28 stay as written. Raw lines from `adb logcat -s ReactNativeJS:V` (the logcat clock shows the device zone at write time):
+  - `12-30 12:41:01.582  3876  3922 I ReactNativeJS: TBPROBE {"tag":"tick","t":1798609261574,"app":"active","off":-420,"local":"2026-12-30-12-41","cal":"Asia/Ho_Chi_Minh","intlDefault":"Asia/Ho_Chi_Minh","intlCal":"12/30/2026, 12:41","nfc":true,"nfcLen":10,"hermes":"object"}`
+  - `12-29 21:41:11.627  3876  3922 I ReactNativeJS: TBPROBE {"tag":"tick","t":1798609271609,"app":"active","off":-420,"local":"2026-12-30-12-41","cal":"America/Los_Angeles","intlDefault":"America/Los_Angeles","intlCal":"12/29/2026, 21:41","nfc":true,"nfcLen":10,"hermes":"object"}`
+  - `12-29 21:41:36.277  3876  3922 I ReactNativeJS: TBPROBE {"tag":"appstate-background","t":1798609296271,"app":"background","off":-420,"local":"2026-12-30-12-41","cal":"America/Los_Angeles","intlDefault":"America/Los_Angeles","intlCal":"12/29/2026, 21:41","nfc":true,"nfcLen":10,"hermes":"object"}`
+  - `12-29 21:41:47.872  3876  3922 I ReactNativeJS: TBPROBE {"tag":"appstate-active","t":1798609307748,"app":"active","off":-420,"local":"2026-12-30-12-41","cal":"America/Los_Angeles","intlDefault":"America/Los_Angeles","intlCal":"12/29/2026, 21:41","nfc":true,"nfcLen":10,"hermes":"object"}`
+  - `12-29 21:41:57.788  3876  3922 I ReactNativeJS: TBPROBE {"tag":"tick","t":1798609317776,"app":"active","off":-420,"local":"2026-12-30-12-41","cal":"America/Los_Angeles","intlDefault":"America/Los_Angeles","intlCal":"12/29/2026, 21:41","nfc":true,"nfcLen":10,"hermes":"object"}`
+- Probe 0.1, debug banner: the warning behind "Open debugger to view warnings" is the Expo dev client's `Cannot connect to Expo CLI.` with `URL: 10.0.2.2:8081` and `Error: undefined`, logged at the return from the background while Metro ran with `CI=1`. Not fixed here.
+- Lead decision 0.2, 2026-12-30: the contract is proposed on base b5e6881 without waiting for standalone-test-build. When standalone-test-build merges, `origin/main` is merged into this branch and the `package.json`, `docs/setup.md`, `.dev/project.md` and `docs/context.md` hunks are rechecked before `[PR ready]`.
