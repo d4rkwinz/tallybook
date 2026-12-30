@@ -31,3 +31,26 @@ it.each([
 ])('index.ts fails the rule with %s added', (_form, line) => {
   expect(indexStorageImports(`${indexSource}\n${line}\n`)).not.toEqual(ALLOWED);
 });
+
+// The specifier alone does not show that the suite is gated: the require must
+// stand inside the block of this exact condition, so a release bundle built
+// with the variable set still holds no suite.
+const GATE = "if (__DEV__ && process.env.EXPO_PUBLIC_STORAGE_SUITE === '1') {";
+const SUITE_REQUIRE = "require('./src/data/testing/deviceSuiteEntry')";
+
+function requireInsideGate(source: string): boolean {
+  const start = source.indexOf(GATE);
+  const required = source.indexOf(SUITE_REQUIRE);
+  if (start === -1 || source.indexOf(GATE, start + 1) !== -1) return false;
+  if (required === -1 || source.indexOf(SUITE_REQUIRE, required + 1) !== -1) return false;
+  const end = source.indexOf('\n}', start);
+  return required > start && end !== -1 && required < end;
+}
+
+it('the require of the suite stands inside the development gate', () => {
+  expect(requireInsideGate(indexSource)).toBe(true);
+  expect(requireInsideGate(indexSource.replace('__DEV__ && ', ''))).toBe(false);
+  expect(requireInsideGate(indexSource.replace(" && process.env.EXPO_PUBLIC_STORAGE_SUITE === '1'", ''))).toBe(false);
+  const outside = indexSource.replace(`  const { DeviceStorageSuite } = ${SUITE_REQUIRE};\n`, '');
+  expect(requireInsideGate(`${outside}\nconst { DeviceStorageSuite } = ${SUITE_REQUIRE};\n`)).toBe(false);
+});
