@@ -46,7 +46,7 @@ Forms (record-entry) may show `today` from `useLocalToday()`, which can be up to
 
 `G` is the grouping mark (`.` in vi, `,` in en) and `D` the decimal mark (`,` in vi, `.` in en). `WHOLE` is `0+`, `[1-9][0-9]*` or `[1-9][0-9]{0,2}(G[0-9]{3})+`, with ASCII digits only.
 
-0. Remove U+0020 and U+00A0 from both ends. Then remove one final `₫` and any U+0020 or U+00A0 directly before it. Nothing else is removed: tab, newline, U+202F, `đ`, `VND`, a leading `₫` and a second `₫` stay, and are rejected below.
+0. Remove U+0020 and U+00A0 from both ends. Then remove one final `₫` and any U+0020 or U+00A0 directly before it. Both steps walk the text with an index from each end, so a long run of spaces inside the text costs linear time (review item 2). Nothing else is removed: tab, newline, U+202F, `đ`, `VND`, a leading `₫` and a second `₫` stay, and are rejected below.
 1. `empty`: nothing was left after the outer spaces were removed, before the `₫` step. A lone `₫` is not empty; it reaches step 5 as `malformed`.
 2. `sign`: the first character is `+`, `-` or `−` (U+2212).
 3. `exponent`: one or more digits, `e` or `E`, one or more digits, and nothing else.
@@ -181,13 +181,13 @@ Each row has more than one fault; the first reason of the check order wins.
 `localToday(now = new Date(), timeZone?)` returns the calendar date of `now` in `timeZone`:
 - With a zone, it reads year, month and day from `new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)`. This is in `platform`, so the rules still use no `Intl`.
 - Without a zone (no calendar zone from the device), it uses the same formatter with the default zone of `Intl`, which the probe showed is live too.
-- Only when `Intl` throws (an unknown zone) does it fall back to the local getters `getFullYear()`, `getMonth()` and `getDate()`, which the probe showed keep the old zone until restart.
+- Only when `Intl` throws (an unknown zone) or its parts do not form a valid `YYYY-MM-DD` date does it fall back to the local getters `getFullYear()`, `getMonth()` and `getDate()`, which the probe showed keep the old zone until restart (review item 1).
 - It never reads a UTC date.
 
 `useLocalToday()`:
 - starts from `localToday(new Date(), deviceTimeZone())` and refreshes once when its effect starts, so a midnight between the first render and the effect is not lost;
 - refreshes on AppState `active`;
-- keeps one self-renewing timeout to the next whole minute, `60000 - (Date.now() % 60000)`. Every current IANA zone has a whole-minute offset, so that tick is also local midnight; a clock moved forward or back, and a zone change, show at the next tick, within 60 s;
+- keeps one self-renewing timeout to the next whole minute, `60000 - (Date.now() % 60000)`, and schedules the next timeout before it reads the date, so one failed reading cannot stop the timer (review item 1). Every current IANA zone has a whole-minute offset, so that tick is also local midnight; a clock moved forward or back, and a zone change, show at the next tick, within 60 s;
 - publishes a new value only when the date differs, and on unmount removes the AppState subscription and the timeout.
 
 There is no `useCalendars` listener (its Android event comes only from `onConfigurationChanged`, and a zone change is not a configuration change) and no separate midnight timer.

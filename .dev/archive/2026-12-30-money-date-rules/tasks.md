@@ -107,7 +107,7 @@
 **Risks identified**: None
 **Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
 - Divergence 5.1: the jest `testPathIgnorePatterns` entry of task 5.2 lands here, so that `npm test` stays green at this commit without the zone variables; task 5.2 adds `posttest` and the runner. `src/platform/locale.test.ts` is added for `deviceTimeZone`. App reads `monthOf(localToday())` until task 5.4, and its clock mock returns a `LocalDate`.
-- Tests 5.1: the zone file has 3 tests (guard, with the zone argument, without it), each over 00:30 and 23:30 on 15 January and 21 May 2027.
+- Tests 5.1: the zone file has 3 tests (guard, with the zone argument, without it), each over 00:30 and 23:30 on 15 January and 21 May 2027. Since review item 6 it has 4: the unknown-zone fallback over the same times, and the runner expects 4.
 - Probe 5.1: `src/platform/clock.ts:26`: the date is read from `toISOString()` -> `reads the local date at 00:30 and 23:30 with the zone argument` fails in all three zones
 - Proof 5.2, scratch copy outside the repository with Node 24.24.0, each edit confirmed in the file before the run: baseline exit 0 with the zone line; `localToday` reading `toISOString().slice(0, 10)` exit 1 (the two local-date tests fail); the zone test file renamed exit 1; one `it.skip` exit 1 with "passed 2 tests, expected 3"; the America/Los_Angeles child with `TZ=UTC` exit 1 with the offset guard failing in that run; restored exit 0. A first attempt at the skip step used a GNU-only `sed` form that left the file unchanged on macOS; it was redone with `perl` and the edit checked.
 - Probe 5.2: n/a by the task rule (no single test path; the code is a script outside the src area); the scratch proofs above break the script's inputs instead.
@@ -139,4 +139,16 @@
 - Gates 6.2 on the merged head a075355 (Node 24.24.0, npm 11.21.3, 2 Jest workers): naming test, branch and title, 16 subjects with 0 failed; prototype digest matches; `dev-spec.js validate` 5 specs, 0 failed; `npm ci` exit 0 with the lockfile unchanged; typecheck exit 0; `"strict": true`; `npm test` and `npm test -- --ci` exit 0 with 67 tests and the zone line; 27 test criteria and 5 command criteria pass; zone runner proof after `npm ci` in a scratch copy: baseline 0, UTC fault 1, renamed 1, skip 1, LA in UTC 1, restored 0. Not run: Android prebuild, build and verify, and the two device criteria (no Gradle or emulator for this worker); the CI criterion runs after the push.
 - Task 6.3 stays unticked here: `commit-task.js` does not tick a task in an archived list, and a checkbox is not ticked by hand. The push, the PR, CI on the head and `[PR ready]` follow the archive; their results are in the PR and the `[PR ready]` message.
 
-Verified: Incomplete a075355 `npm test -- --maxWorkers=2` - only task 6.3 (push, PR and CI) is open; the last run passed and only `.dev` changed after a075355
+### Review round 1 on PR 5 (FIX-FIRST at 2ea3ccd, 8 items, 2026-12-30)
+- Item 1: `localToday` parses the Intl reading inside the `try` and uses the local getters when it gives no valid date; the minute timer schedules the next minute before it refreshes. New tests: "falls back to the local getters when Intl gives no usable date" (clock) and "keeps the minute timer running after a reading fails" (hook). Both failed on the old code.
+- Item 2: the outer spaces and the trailing ₫ are removed with an index loop. New test "reads a long paste of spaces without a slowdown": 50,000-space pastes with a 1 s bound; the old code took 17.3 s on the first row, the new code 34 ms for all eight. Test change after RED: the row `1` + 50,000 NBSP + `₫` expected `malformed`, but lead decision 1 removes one trailing ₫ and every space before it, so it is 1, as the old code also gave; the RED run had stopped at the time bound of the first row.
+- Item 3: the date test accepts the last day of each month of 2027 and 2028-02-29 and rejects the day after each.
+- Item 4: `1234.567` (vi) and `1234,567` (en) are `malformed` rows.
+- Item 5: the cleanup test runs two minute ticks before unmount.
+- Item 6: the zone file checks the unknown-zone fallback at 00:30 and 23:30; 4 tests per zone.
+- Item 7: the runner requires 4 passed of 4 total tests.
+- Item 8: new test "reads today again when its effect starts, after a midnight that passed during the first render".
+- Scratch proof, a copy outside the repository: each named fault was put in its file, the edit confirmed, and the new test failed: the old timer order (1), the old parse after the `try` (1), only April with 30 days, August with 30 days, a 31-day month taking day 32 (3), four digits before a group (4), a cleanup that clears only the first timeout (5), a fallback reading the UTC date (6, runner exit 1), a skipped guard with an added empty test (7, runner exit 1 with "passed 4 of 5"), no refresh when the effect starts (8). The restored copy passed.
+- No dependency, `app.json` or native file changed.
+
+Verified: Incomplete e0611b3 `npm test -- --maxWorkers=1` - only task 6.3 (push, PR and CI) is open; the last run passed after review round 1
