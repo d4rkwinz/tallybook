@@ -1,6 +1,6 @@
 # Tasks: apk-check-hardening
 
-## Progress: [8/11]
+## Progress: [9/11]
 
 ## 1. Tests first
 
@@ -18,7 +18,7 @@
 
 ## 3. CI
 
-- [ ] 3.1 `.github/workflows/ci.yml`: `actions/setup-java@v4` to `actions/setup-java@v6`, inputs unchanged; `actions/checkout` and `actions/setup-node` unchanged; the comment above the hash step reads `# No APK goes on GitHub, as an artifact or a release: the owner decided so because the repository is public.` (no word "upload", so `workflow-has-no-upload-and-no-masking` holds; checked against a copy of `ci.yml` on 2026-12-30). Checked by the criteria `setup-java-current-major`, `publishing-decision-settled`, `workflow-has-no-upload-and-no-masking` and by the CI run `android-debug-build`; if that step alone turns CI red, revert it and report instead of debugging it here
+- [x] 3.1 `.github/workflows/ci.yml`: `actions/setup-java@v4` to `actions/setup-java@v6`, inputs unchanged; `actions/checkout` and `actions/setup-node` unchanged; the comment above the hash step reads `# No APK goes on GitHub, as an artifact or a release: the owner decided so because the repository is public.` (no word "upload", so `workflow-has-no-upload-and-no-masking` holds; checked against a copy of `ci.yml` on 2026-12-30). Checked by the criteria `setup-java-current-major`, `publishing-decision-settled`, `workflow-has-no-upload-and-no-masking` and by the CI run `android-debug-build`; if that step alone turns CI red, revert it and report instead of debugging it here
 
 ## 4. Documents
 
@@ -45,3 +45,4 @@
 - Hook refusal, 2026-12-30: the orpus hook refused a `sed -i` probe command on `scripts/verify-apk.sh` as "a write to the harness settings" (a false match on the command text). Nothing ran; the probe was made with the Edit tool instead.
 - Probe 2.2: `scripts/verify-apk.sh:107`: debug variant check never true -> `fails when the APK in the debug slot is not debuggable` fails
 - Task 2.3 (2026-12-30, Node 24.24.0, one worker): the three verify-apk files pass (14 tests, no existing test file edited); `verify-runs-on-bash-3-2` prints bash-3-2-ok; `new-tests-catch-the-old-script` prints old-script-caught.
+- Task 3.1: the reworded comment above the hash step is required by the task and the criteria, and states an outside decision (the owner's, for a public repository) that no code can express; `setup-java-current-major` and `workflow-has-no-upload-and-no-masking` print their markers.
