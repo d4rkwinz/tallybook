@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [3/15]
+## Progress: [4/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -13,7 +13,7 @@
 
 ## 2. Pure language rules and config (tests first)
 
-- [ ] 2.1 Write the failing tests for `resolveLanguage`: [vi-VN] → vi, [en-US] → en, [fr-FR, vi-VN] → vi, [fr-FR] → en, an entry with no code → en, and [] → en. Include a test named exactly "uses Vietnamese for a Vietnamese device and English for an English device", one named exactly "uses English for any other device language" (covering [fr-FR], a missing code and []), and one named exactly "resolves [fr-FR, vi-VN] to the language of the launcher name" (expects vi until task 4.1 records Android's launcher result). Then implement `src/app/i18n/language.ts` with `Language`, `FALLBACK_LANGUAGE = 'en'` (owner decision, 2026-12-30) and `resolveLanguage` · Test: `src/app/i18n/language.test.ts`
+- [x] 2.1 Write the failing tests for `resolveLanguage`: [vi-VN] → vi, [en-US] → en, [fr-FR, vi-VN] → vi, [fr-FR] → en, an entry with no code → en, and [] → en. Include a test named exactly "uses Vietnamese for a Vietnamese device and English for an English device", one named exactly "uses English for any other device language" (covering [fr-FR], a missing code and []), and one named exactly "resolves [fr-FR, vi-VN] to the language of the launcher name" (expects vi until task 4.1 records Android's launcher result). Then implement `src/app/i18n/language.ts` with `Language`, `FALLBACK_LANGUAGE = 'en'` (owner decision, 2026-12-30) and `resolveLanguage` · Test: `src/app/i18n/language.test.ts`
 - [ ] 2.2 Write the failing parity test named exactly "has the same non-empty keys in Vietnamese and English". Then implement `src/app/i18n/strings.ts` typed `Record<Language, Strings>` with `monthLabel`, `spent`, `emptyHistory` and `appName`, and a comment marking the English copy as a draft. Confirm that deleting a key fails `npm run typecheck` · Test: `src/app/i18n/strings.test.ts`
 - [ ] 2.3 Write the failing tests: 2026-12 → "Tháng 12, 2026" and "December 2026", 2027-05 → "Tháng 5, 2027" and "May 2027", plus January. Then implement `src/app/i18n/formatMonth.ts` from tables, without `Intl` · Test: `src/app/i18n/formatMonth.test.ts`
 - [ ] 2.4 Write the failing config test. `app.json` must have `android.package` com.kobiqx.tallybook, `android.allowBackup` false, `name` equal to `strings.en.appName` and `locales.vi` pointing to `locales/vi.json`, whose `android.app_name` equals `strings.vi.appName`. The `expo-localization` plugin entry must have `supportedLocales.android` equal to ["en", "vi"]. The backup and plugin assertions are in one test named exactly "turns OS backup off and configures expo-localization for en and vi". Then add `locales/vi.json` and the `locales` key · Test: `src/app/appConfig.test.ts`
@@ -71,3 +71,11 @@
 - Test command: npm test
 - Companion skills: loaded none; not installed react-native-skills
 - Divergence: the English copy is marked as a draft in `docs/setup.md`, not with a comment in `strings.ts`, because the comment rule allows no such comment.
+- Probe 2.1: `src/app/i18n/language.ts:5`: FALLBACK_LANGUAGE 'en' -> 'vi' -> `uses English for any other device language` fails
+
+### Reconciliation: Phase 1 (2026-12-30)
+**Planned tasks**: 2
+**Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: `npx expo-doctor` fails locally on one check, Xcode 26.3 against the required 26.4 for SDK 57. It is iOS-only and outside this slice; the other 20 checks pass.
+**Plan adjustments**: `npx expo install … -- --save-dev` put jest, jest-expo and @types/jest under dependencies; they were moved to devDependencies by hand. `npx tsc --showConfig` errors with TS18003 until the first TypeScript file exists (task 2.1).
