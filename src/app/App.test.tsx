@@ -1,11 +1,12 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 import { render, screen } from '@testing-library/react-native';
 import { useLocales, type Locale } from 'expo-localization';
 
 import { useLocalToday } from '../platform/useLocalToday';
 import type { LocalDate } from '../shared/rules/localDate';
+import { sourceFiles, storageImports } from '../testing/storageImports';
 import App from './App';
 
 jest.mock('expo-localization', () => ({ useLocales: jest.fn() }));
@@ -42,16 +43,6 @@ function expectEnglishLedger(monthLabel: string): void {
   expect(screen.getByText('No transactions.')).toBeOnTheScreen();
   expect(screen.queryByText('Đã chi')).toBeNull();
   expect(screen.queryByText('Không có giao dịch.')).toBeNull();
-}
-
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory).flatMap((name) => {
-    const path = join(directory, name);
-    if (statSync(path).isDirectory()) {
-      return sourceFiles(path);
-    }
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name) ? [path] : [];
-  });
 }
 
 beforeEach(() => {
@@ -103,18 +94,17 @@ describe('App', () => {
   });
 
   it('opens no database and renders no control', async () => {
-    const manifest = JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')) as {
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-    };
-    const packages = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies });
-    expect(packages.filter((name) => /sqlite|realm|watermelondb|mmkv/i.test(name))).toEqual([]);
-
-    const files = [join(repositoryRoot, 'index.ts'), ...sourceFiles(join(repositoryRoot, 'src'))];
-    const importsDatabase = files.filter((file) =>
-      /from\s+['"][^'"]*(sqlite|realm|watermelondb|mmkv)[^'"]*['"]/i.test(readFileSync(file, 'utf8')),
-    );
-    expect(importsDatabase).toEqual([]);
+    // Storage code may exist in src/data, but nothing outside it imports src/data or a
+    // database package, and index.ts imports none statically.
+    const dataDirectory = join(repositoryRoot, 'src', 'data');
+    const files = sourceFiles(join(repositoryRoot, 'src'));
+    expect(files).toContain(join(repositoryRoot, 'src', 'app', 'App.tsx'));
+    const indexFile = join(repositoryRoot, 'index.ts');
+    const findings = [
+      ...files.flatMap((file) => storageImports(file, readFileSync(file, 'utf8'), { dataDirectory })),
+      ...storageImports(indexFile, readFileSync(indexFile, 'utf8'), { dataDirectory, staticOnly: true }),
+    ];
+    expect(findings.map(({ file, specifier }) => `${relative(repositoryRoot, file)} imports ${specifier}`)).toEqual([]);
 
     deviceLanguages('vi');
     await render(<App />);
