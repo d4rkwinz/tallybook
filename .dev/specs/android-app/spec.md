@@ -56,23 +56,23 @@ The app config SHALL use the expo-localization config plugin with Android `suppo
 - THEN `android/app/build.gradle` limits resources to en and vi, `AndroidManifest.xml` declares `android:localeConfig`, and the main activity's `configChanges` contains `locale`
 
 ### Requirement: Empty Ledger on launch
-The system SHALL open on the Ledger screen in its empty state. It SHALL show the app mark and the month of the device's local today, the Spent label with a zero amount in ₫, and the empty-history message. It SHALL use the Lam Đêm roles: a white canvas, #162235 main text and a #10213D summary with white amounts and #D2DEEF labels. Local today SHALL be the calendar date in the device time zone, never a UTC date. The platform clock SHALL read it again when the app returns to the foreground and at least once a minute while the app is open, so that local midnight, a clock change and a time zone change show within 60 s (`DATA_MODEL.md` Money and time, lead decision 4). Storage code MAY exist in `src/data` and a database package MAY be a dependency, but the empty Ledger SHALL NOT open it: no non-test file under `src` outside `src/data` (this covers `src/app`, `src/features`, `src/platform`, `src/shared` and every other folder of `src`) SHALL import `src/data`, `expo-sqlite` or another database package, and `index.ts` SHALL reach storage only through the development gate: read in every form (static, side-effect, re-export, type-only, `import x = require`, `require` and `import()`), its one storage import SHALL be `./src/data/testing/deviceSuiteEntry`, required inside the condition on `__DEV__` and `EXPO_PUBLIC_STORAGE_SUITE`. The check is a direct-import check, with no walk of the import graph. record-entry opens this rule for the composition root when it adds the first entry action.
+The system SHALL open on the Ledger screen of the month of the device's local today. Before the opener is `ready`, and until the first snapshot of the month arrives, it SHALL show the state as the ledger-screen spec says, never a zero amount. On a clean install, once the snapshot arrives, it SHALL show the app mark, the month, the kind toggle with "Đã chi" / "Spent" selected, a zero amount in ₫ and the empty-history message. It SHALL use the Lam Đêm roles: a white canvas, #162235 main text and a #10213D summary with white amounts and the kind toggle in #C0CDE3 for the idle option and #FFFFFF for the selected one, as in the prototype. Local today SHALL be the calendar date in the device time zone, never a UTC date. The platform clock SHALL read it again when the app returns to the foreground and at least once a minute while the app is open, so that local midnight, a clock change and a time zone change show within 60 s (`DATA_MODEL.md` Money and time, lead decision 4), and the Ledger SHALL then read the new month. The composition root `src/app/ledgerStorage.ts` SHALL be the only non-test file under `src` outside `src/data` that imports `src/data`, and it SHALL import only `src/data/ledgerDatabase`. No other non-test file under `src` outside `src/data` (this covers `src/features`, `src/platform`, `src/shared`, the rest of `src/app` and every other folder of `src`) SHALL import `src/data`, `expo-sqlite` or another database package, and `index.ts` SHALL reach storage only through the development gate of entry-storage. The check is a direct-import check, with no walk of the import graph; it uses the import scanner of the U1 change, which merges before this change's code.
 
 #### Scenario: Vietnamese empty Ledger
-- WHEN the app opens on a device in Vietnamese in December 2026
-- THEN the screen shows "Tháng 12, 2026", "Đã chi", "0 ₫" and "Không có giao dịch." and no English text
+- WHEN the app opens on a device in Vietnamese in December 2026 on an empty, ready database and the snapshot has arrived
+- THEN it shows "Tháng 12, 2026", "Đã chi" selected, 0 ₫ and "Không có giao dịch."
 
 #### Scenario: English empty Ledger
-- WHEN the app opens on a device in English in December 2026
-- THEN the screen shows the English month label, "Spent", "0 ₫" and the English empty-history message (the drafts "December 2026" and "No transactions." until the copy is approved), and no Vietnamese text
+- WHEN the app opens on a device in English in December 2026 on an empty, ready database and the snapshot has arrived
+- THEN it shows "December 2026", "Spent" selected, 0 ₫ and "No transactions."
 
 #### Scenario: Month follows the local clock
 - WHEN the clock adapter reports a local date of 2027-05-21
 - THEN the month label reads "Tháng 5, 2027" in Vietnamese and "May 2027" in English
 
 #### Scenario: Month changes when local today moves on
-- WHEN the Ledger shows December 2026 and local today becomes 2027-01-01
-- THEN the month label reads "Tháng 1, 2027" in Vietnamese and "January 2027" in English without a restart
+- WHEN the Ledger shows local today's month, December 2026, and local today becomes 2027-01-01
+- THEN the month label reads "Tháng 1, 2027" in Vietnamese and "January 2027" in English without a restart, and the Ledger reads January's rows and totals
 
 #### Scenario: Refresh on foreground
 - WHEN the app returns to the foreground after the local date changed
@@ -90,12 +90,12 @@ The system SHALL open on the Ledger screen in its empty state. It SHALL show the
 - WHEN the device clock is 00:30 local time in Asia/Ho_Chi_Minh or Pacific/Kiritimati, or 23:30 local time in America/Los_Angeles
 - THEN local today is the local calendar date, which differs from the UTC date at that instant
 
-#### Scenario: No storage or entry actions
-- WHEN the empty Ledger is shown
-- THEN no control on the screen adds, edits or navigates, and the Ledger opens no database: no non-test file under `src` outside `src/data` (including `src/app`, `src/features`, `src/platform` and `src/shared`) imports `src/data`, `expo-sqlite` or another database package, and the one storage import of `index.ts`, in any form, is `./src/data/testing/deviceSuiteEntry`. Storage code may exist in `src/data`. The add action is deferred to M1, and record-entry changes this scenario
+#### Scenario: Only the composition root imports storage
+- WHEN the storage boundary test reads every non-test file under `src` outside `src/data`, and `index.ts`
+- THEN the only storage import it finds outside `src/data` is the import of `../data/ledgerDatabase` in `src/app/ledgerStorage.ts`, apart from the development gate in `index.ts`
 
 #### Scenario: Storage import found
-- WHEN a non-test file under `src` outside `src/data`, for example in `src/platform` or `src/shared`, imports `src/data` or a database package by a static, side-effect, re-export, type-only, dynamic or `require` import, or `index.ts` holds any storage import other than the one of `./src/data/testing/deviceSuiteEntry`, including an unconditional `require` or `import()` of `./src/data/ledgerDatabase`
+- WHEN a non-test file under `src` outside `src/data`, other than `src/app/ledgerStorage.ts`, imports `src/data` or a database package by a static, side-effect, re-export, type-only, dynamic or `require` import, or `src/app/ledgerStorage.ts` imports a module of `src/data` other than `ledgerDatabase`, or `index.ts` holds any storage import other than the one of `./src/data/testing/deviceSuiteEntry`
 - THEN the boundary check fails and names the file and the specifier
 
 #### Scenario: Storage code inside src/data
@@ -220,7 +220,7 @@ The system's boundary check SHALL read each checked file with the TypeScript par
 - THEN it finds nothing
 
 #### Scenario: Existing results kept
-- WHEN the existing boundary tests in `src/testing/storageImports.test.ts`, `src/testing/indexStorageImports.test.ts`, `src/app/App.test.tsx`, `src/shared/rules/boundary.test.ts` and `src/shared/ui/boundary.test.ts` run unchanged against the new scanner
+- WHEN the existing boundary tests in `src/testing/storageImports.test.ts`, `src/testing/indexStorageImports.test.ts`, `src/app/storageBoundary.test.ts`, `src/shared/rules/boundary.test.ts` and `src/shared/ui/boundary.test.ts` run unchanged against the new scanner
 - THEN they pass
 
 ### Requirement: Minute timer survives a failed reading
