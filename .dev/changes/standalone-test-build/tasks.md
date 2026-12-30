@@ -1,6 +1,6 @@
 # Tasks: standalone-test-build
 
-## Progress: [5/11]
+## Progress: [6/11]
 
 ## 0. Contract (before any code)
 
@@ -18,7 +18,7 @@
 
 ## 3. Workflow (no machine needed)
 
-- [ ] 3.1 In `.github/workflows/ci.yml` job `android-debug-build`: checkout with `ref: ${{ github.event.pull_request.head.sha || github.sha }}` and `persist-credentials: false`; keep the job and check names; steps in order `android:prebuild`, `android:build`, `android:verify`, then a last hash step with `shell: bash` (which sets `pipefail`) that prints the head SHA and runs `sha256sum` on both APKs through `tee -a "$GITHUB_STEP_SUMMARY"`, so the values show in the step log and in the job summary. Add no upload or publishing step, not even a commented-out one: publishing a test APK waits for the owner's decision, and a later change adds the upload as one step after the hash step. Leave `typecheck-and-test`, `on`, `permissions` and `concurrency` as they are. No secret, no keystore input, no `pull_request_target`, no Gradle `-x`. Check: criteria `workflow-head-digests-and-safety` and `workflow-builds-both-and-verifies-both` read on the diff
+- [x] 3.1 In `.github/workflows/ci.yml` job `android-debug-build`: checkout with `ref: ${{ github.event.pull_request.head.sha || github.sha }}` and `persist-credentials: false`; keep the job and check names; steps in order `android:prebuild`, `android:build`, `android:verify`, then a last hash step with `shell: bash` (which sets `pipefail`) that prints the head SHA and runs `sha256sum` on both APKs through `tee -a "$GITHUB_STEP_SUMMARY"`, so the values show in the step log and in the job summary. Add no upload or publishing step, not even a commented-out one: publishing a test APK waits for the owner's decision, and a later change adds the upload as one step after the hash step. Leave `typecheck-and-test`, `on`, `permissions` and `concurrency` as they are. No secret, no keystore input, no `pull_request_target`, no Gradle `-x`. Check: criteria `workflow-head-digests-and-safety` and `workflow-builds-both-and-verifies-both` read on the diff
 
 ## 4. Docs and gates (no machine needed)
 
