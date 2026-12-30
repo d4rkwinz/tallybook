@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [7/15]
+## Progress: [8/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -20,7 +20,7 @@
 
 ## 3. Screen and wiring (tests first)
 
-- [ ] 3.1 Write the failing component tests. With vi strings and 2026-12, the screen shows "Tháng 12, 2026", "Đã chi", "0 ₫" and "Không có giao dịch.". With en strings, it shows "December 2026", "Spent", "0 ₫" and "No transactions.". No element has the accessibility role button or link, and each language's render contains no text from the other table. Then implement `src/features/ledger/LedgerScreen.tsx` with the Lam Đêm roles (`DESIGN.md:9-15`): a folded-mark glyph marked decorative, the month header, the #10213D summary with Spent and 0 with a smaller ₫, and the empty message. Add no add control; it is deferred to M1 · Test: `src/features/ledger/LedgerScreen.test.tsx`
+- [x] 3.1 Write the failing component tests. With vi strings and 2026-12, the screen shows "Tháng 12, 2026", "Đã chi", "0 ₫" and "Không có giao dịch.". With en strings, it shows "December 2026", "Spent", "0 ₫" and "No transactions.". No element has the accessibility role button or link, and each language's render contains no text from the other table. Then implement `src/features/ledger/LedgerScreen.tsx` with the Lam Đêm roles (`DESIGN.md:9-15`): a folded-mark glyph marked decorative, the month header, the #10213D summary with Spent and 0 with a smaller ₫, and the empty message. Add no add control; it is deferred to M1 · Test: `src/features/ledger/LedgerScreen.test.tsx`
 - [ ] 3.2 Write the failing App tests with mocked `expo-localization` `useLocales` and a mocked clock adapter. vi gives the Vietnamese screen, en gives the English screen, fr gives the English screen and [fr, vi] gives the Vietnamese screen. Changing the mock from en to vi and rerendering shows Vietnamese. Include a test named exactly "shows the empty Ledger in the device language". Add a test named exactly "shows the month of the local clock in each language": with the clock adapter mocked to 2027-05-21, it expects "Tháng 5, 2027" in Vietnamese and "May 2027" in English. Add a test named exactly "opens no database and renders no control". It asserts three things: package.json lists no expo-sqlite or other SQLite package, no file under `src/` imports one (scanned in the test), and the rendered App has no element with the role button or link and no TextInput. Then implement `src/platform/locale.ts` (`useDeviceLanguageCodes`), `src/platform/clock.ts` (`currentLocalMonth`, local time), `src/app/App.tsx` (SafeAreaProvider, StatusBar, wiring) and `index.ts` · Test: `src/app/App.test.tsx`
 
 ## 4. Build check and CI
@@ -85,3 +85,5 @@
 - Probe 2.4: `locales/vi.json:3`: app_name 'Sổ Kỳ' -> 'So Ky' -> `uses the settled application ID and names the launcher per language` fails
 - Note 2.4: the test "turns OS backup off and configures expo-localization for en and vi" passed at RED, because task 1.1 had already set `allowBackup: false` and the plugin, as the plan orders. The other test of the task was RED. A probe on `app.json` `allowBackup` is covered by that test's assertion.
 - Divergence: `@types/node` ~24.19.5 was added as a devDependency, and `node` was added to the tsconfig `types`, because `appConfig.test.ts` reads `app.json` with `node:fs`.
+- Probe 3.1: `src/features/ledger/LedgerScreen.tsx:53`: rendered `strings.spent` in place of `strings.emptyHistory` -> `shows the Vietnamese empty Ledger` fails
+- Note 3.1: after RED, the test "hides the decorative mark from accessibility" changed. Testing Library 14 leaves out elements hidden from accessibility by default, so the RED query could not find the mark. The test now asserts the default query does not find it, then looks it up with `includeHiddenElements: true`. It checks the same scenario as before.
