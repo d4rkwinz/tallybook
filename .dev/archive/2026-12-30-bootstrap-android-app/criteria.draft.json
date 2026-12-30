@@ -1,0 +1,99 @@
+{
+  "criteria": [
+    {
+      "id": "ci-typecheck-and-test",
+      "text": "The CI job typecheck-and-test, which runs npm ci, npm run typecheck and npm test on a GitHub-hosted runner, is green on the head",
+      "verify": {"kind": "ci-check", "name": "typecheck-and-test"}
+    },
+    {
+      "id": "ci-android-debug-build",
+      "text": "The CI job android-debug-build is green on the head: from a clean checkout it runs npm ci from package-lock.json, generates android/ with expo prebuild, builds the debug APK and runs scripts/verify-apk.sh, which asserts with build-tools 36.0.0 aapt2 that the package is com.kobiqx.tallybook, the line minSdkVersion:'24' is present, and the labels are application-label:'Tallybook' and application-label-vi:'Sổ Kỳ'",
+      "verify": {"kind": "ci-check", "name": "android-debug-build"}
+    },
+    {
+      "id": "apk-check-can-fail",
+      "text": "scripts/verify-apk.sh fails, and names the field, when the APK's package, minimum SDK or Vietnamese launcher label differs from the expected value",
+      "verify": {"kind": "judged", "how": "On the head, with the recorded toolchain, run npm ci, npm run android:prebuild and npm run android:build. Run npm run android:verify and check that it exits 0 and prints verified com.kobiqx.tallybook. Then run it three more times, each with one environment variable set: EXPECT_PACKAGE=com.example.wrong, then EXPECT_MIN_SDK=23, then EXPECT_LABEL_VI=Wrong. Pass when each of the three runs exits non-zero and its output names the field that differs (package, minSdkVersion, application-label-vi).", "ref": "scripts/verify-apk.sh"}
+    },
+    {
+      "id": "typescript-strict",
+      "text": "The TypeScript configuration in effect has strict mode on",
+      "verify": {"kind": "command", "run": "npx tsc --showConfig", "expect": {"contains": "\"strict\": true"}}
+    },
+    {
+      "id": "language-by-device",
+      "text": "The language resolver picks Vietnamese for a Vietnamese device and English for an English device",
+      "verify": {"kind": "test", "ref": "src/app/i18n/language.test.ts", "name": "uses Vietnamese for a Vietnamese device and English for an English device"}
+    },
+    {
+      "id": "language-fallback-english",
+      "text": "A device whose language list has no Vietnamese or English entry (for example only French, an entry without a language code, or an empty list) resolves to English, as the owner settled on 2026-12-30",
+      "verify": {"kind": "test", "ref": "src/app/i18n/language.test.ts", "name": "uses English for any other device language"}
+    },
+    {
+      "id": "empty-ledger-in-device-language",
+      "text": "The app renders the empty Ledger (month, Spent, 0 ₫, empty-history message) in the device language, with no text from the other language",
+      "verify": {"kind": "test", "ref": "src/app/App.test.tsx", "name": "shows the empty Ledger in the device language"}
+    },
+    {
+      "id": "avd-install-and-locales",
+      "text": "On the AVD Pixel_API_36, the app built with the documented commands installs with minSdk 24 and opens on the empty Ledger. The launcher name and all visible text follow the device language list, the launcher and the screen always use the same language, and a language change while the app is open shows without a relaunch",
+      "verify": {"kind": "judged", "how": "On a fresh clone of the head, follow docs/setup.md: use the recorded toolchain, run npm ci, start Pixel_API_36 and run npm run android. Check that adb shell dumpsys package com.kobiqx.tallybook reports minSdk=24. For each step, set the system language list in Settings > System > Languages to exactly the list given, removing every other entry. Then open the app drawer, read the app label, open the app and note every visible string. (1) [Tiếng Việt]: the label is Sổ Kỳ and the screen shows Tháng <month>, <year>, Đã chi, 0 ₫ and Không có giao dịch., with no English. (2) [English (United States)]: the label is Tallybook and the screen shows the English month, Spent, 0 ₫ and No transactions., with no Vietnamese. (3) [Français (France)]: the label is Tallybook and the screen is the English screen of step 2. (4) [Français (France), Tiếng Việt]: the label and the screen text are in the same language (record which one). (5) With [English (United States)] and the app open on the Ledger, change the list to [Tiếng Việt] and return to the app with Recents: the screen is Vietnamese without the app being reopened from the launcher. Pass when every step holds.", "ref": "docs/setup.md"}
+    },
+    {
+      "id": "ci-fails-on-test-or-type-error",
+      "text": "A failing test or a type error makes the typecheck-and-test job fail. No step masks a failure, and the workflow is read-only, time-limited, SHA-pinned for third-party actions and cancels superseded runs only for pull requests",
+      "verify": {"kind": "judged", "how": "Read .github/workflows/ci.yml on the head. Check that the job typecheck-and-test runs on pull_request, that its steps run npm run typecheck and npm test, and that no step has continue-on-error, || true or another construct that hides a non-zero exit. Check that permissions are contents: read, that no secret and no pull_request_target is used, that both jobs set timeout-minutes, that every action outside actions/* is pinned to a 40-character commit SHA, and that cancel-in-progress is true only for pull_request events. Then, in a scratch copy of the head outside the repository, run npm ci. Change one expected string in src/app/i18n/language.test.ts, run npm test, and check that the exit is non-zero. Restore it, add const n: number = 'x' to src/app/i18n/language.ts, run npm run typecheck, and check that the exit is non-zero.", "ref": ".github/workflows/ci.yml"}
+    },
+    {
+      "id": "versions-and-gates-recorded",
+      "text": "docs/setup.md records the exact Node, npm, JDK, Android SDK platform, build-tools, NDK and Gradle versions and the exact version of every direct dependency, in agreement with .nvmrc, package-lock.json and the CI workflow. Expo SDK 57 and minimum API 24 are called the current default, not an owner approval. The new gate commands are in .orpus/protocol/process-contract.md and .dev/project.md, and docs/context.md logs the English fallback as an owner decision and the plain debug build as a separate builder choice",
+      "verify": {"kind": "judged", "how": "Open docs/setup.md on the head. Compare its Node version with .nvmrc and with the node-version-file in .github/workflows/ci.yml, its JDK major version with the setup-java step, and each direct dependency in package.json with packages[\"node_modules/<name>\"].version in package-lock.json. Check that the doc lists npm, the Android SDK platform, build-tools 36.0.0, the NDK and the Gradle wrapper version, and that TECHSTACK.md links to it. Check that the SDK 57 and API 24 wording says current default, not owner approval. Check that the Gates section of .orpus/protocol/process-contract.md and the Build Commands of .dev/project.md list npm ci, npm run typecheck, npm test, npm run android:prebuild, npm run android:build and npm run android:verify. Check that git diff origin/main -- .orpus/ changes only protocol/process-contract.md. Check that the docs/context.md decision log has an owner-decision row for the English fallback and a separate builder-choice row for the plain debug build. Pass when all of these hold.", "ref": "docs/setup.md"}
+    },
+    {
+      "id": "prototype-unchanged",
+      "text": "Every file under prototype/ is byte-identical to the default branch, and the approved digest still matches",
+      "verify": {"kind": "command", "run": "git diff --quiet origin/main -- prototype/ && shasum -a 256 prototype/lam-dem.html", "expect": {"contains": "16b5e7742ff9433f4f28b6e631a9521f54e75a0881b482b4cdef2ad2c8310f54"}}
+    },
+    {
+      "id": "config-backup-off-and-locales-plugin",
+      "text": "app.json sets android.allowBackup to false, and its plugins include expo-localization with supportedLocales.android equal to [\"en\", \"vi\"]",
+      "verify": {"kind": "test", "ref": "src/app/appConfig.test.ts", "name": "turns OS backup off and configures expo-localization for en and vi"}
+    },
+    {
+      "id": "month-follows-local-clock",
+      "text": "When the clock adapter reports the local date 2027-05-21, the empty Ledger shows \"Tháng 5, 2027\" in Vietnamese and \"May 2027\" in English",
+      "verify": {"kind": "test", "ref": "src/app/App.test.tsx", "name": "shows the month of the local clock in each language"}
+    },
+    {
+      "id": "no-storage-or-controls",
+      "text": "The empty Ledger opens no database and renders no control: package.json has no database dependency (expo-sqlite or another SQLite package), no module of the app imports one, and the rendered tree has no element with the role button, link or a text input",
+      "verify": {"kind": "test", "ref": "src/app/App.test.tsx", "name": "opens no database and renders no control"}
+    },
+    {
+      "id": "mixed-list-matches-launcher",
+      "text": "For the device language list [fr-FR, vi-VN], the resolver returns the language whose launcher name Android showed for [Français (France), Tiếng Việt] on Pixel_API_36, as recorded in docs/setup.md in task 4.1",
+      "verify": {"kind": "judged", "how": "On the head, run npx jest src/app/i18n/language.test.ts --verbose (the whole file, with no -t filter) and check that it exits 0 and that its output lists the test \"resolves [fr-FR, vi-VN] to the language of the launcher name\" as passed (a check mark before that exact name, not skipped or missing). Read that test and note the language it expects for [fr-FR, vi-VN]. Read the launcher label docs/setup.md records for the list [Français (France), Tiếng Việt] on Pixel_API_36 (Sổ Kỳ means vi, Tallybook means en). Pass when the test passes and its expected language equals the recorded launcher language. If you run avd-install-and-locales step 4, the label you see must also equal the recorded one.", "ref": "src/app/i18n/language.test.ts"}
+    },
+    {
+      "id": "prebuild-native-config",
+      "text": "After npm run android:prebuild, android/app/build.gradle limits resources to en and vi, AndroidManifest.xml declares android:localeConfig, and the main activity's configChanges contains locale",
+      "verify": {"kind": "command", "run": "CI=1 npm run android:prebuild >/dev/null 2>&1 && grep -qF 'resourceConfigurations += [\"b+en\", \"b+vi\"]' android/app/build.gradle && grep -q 'android:localeConfig=\"@xml/locales_config\"' android/app/src/main/AndroidManifest.xml && grep -Eq 'android:configChanges=\"([^\"]*[|])?locale([|][^\"]*)?\"' android/app/src/main/AndroidManifest.xml && echo native-config-ok", "expect": {"contains": "native-config-ok"}}
+    },
+    {
+      "id": "translation-key-parity",
+      "text": "The Vietnamese and English string tables have the same key set, and every value is a non-empty string",
+      "verify": {"kind": "test", "ref": "src/app/i18n/strings.test.ts", "name": "has the same non-empty keys in Vietnamese and English"}
+    },
+    {
+      "id": "missing-key-fails-typecheck",
+      "text": "Removing a key from one string table makes npm run typecheck exit non-zero",
+      "verify": {"kind": "judged", "how": "In a scratch copy of the head outside the repository, run npm ci and check that npm run typecheck exits 0. Delete one key and its value from the vi table in src/app/i18n/strings.ts, leaving the en table and the Strings type unchanged. Run npm run typecheck again. Pass when it exits non-zero and its output points to the vi table in src/app/i18n/strings.ts.", "ref": "src/app/i18n/strings.ts"}
+    },
+    {
+      "id": "setup-versions-match-lockfile-and-gate-sentence-gone",
+      "text": "docs/setup.md lists every dependency and devDependency of package.json with a version equal to the version package-lock.json resolves for it, and .orpus/protocol/process-contract.md no longer says the repository has no application code",
+      "verify": {"kind": "judged", "how": "On the head, for each name under dependencies and devDependencies in package.json, find its row in docs/setup.md and compare the version shown with packages[\"node_modules/<name>\"].version in package-lock.json. A missing name or any difference fails. Then run grep -n \"no application code\" .orpus/protocol/process-contract.md and check that it prints nothing. Pass when every listed version equals the lockfile and the sentence is gone.", "ref": "docs/setup.md"}
+    }
+  ]
+}

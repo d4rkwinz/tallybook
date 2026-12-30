@@ -1,0 +1,31 @@
+import { StatusBar } from 'expo-status-bar';
+import { StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+
+import { LedgerScreen } from '../features/ledger/LedgerScreen';
+import { currentLocalMonth } from '../platform/clock';
+import { useDeviceLanguageCodes } from '../platform/locale';
+import { formatMonth } from './i18n/formatMonth';
+import { resolveLanguage } from './i18n/language';
+import { strings } from './i18n/strings';
+
+export default function App() {
+  const language = resolveLanguage(useDeviceLanguageCodes());
+  const monthLabel = formatMonth(currentLocalMonth(), language);
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="dark" />
+        <LedgerScreen strings={strings[language]} monthLabel={monthLabel} />
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+});
