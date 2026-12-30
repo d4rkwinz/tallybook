@@ -21,6 +21,7 @@ export const colors = {
   accentOnNavy: '#79E6D3',
   chartOnNavy: '#84A8ED',
   calendarOnNavy: '#7994B8',
+  focusOutlineOnNavy: '#8993EB',
 } as const;
 
 export type CategoryColor = { readonly fill: string; readonly glyph: string };
@@ -36,6 +37,9 @@ export const categoryColors: Readonly<Record<CategoryCode, CategoryColor>> = {
 };
 
 export const focusOutline = { color: colors.action, width: 2, offset: 2 } as const;
+
+/** The focus outline of a control on the navy summary (the prototype's colour). */
+export const focusOutlineOnNavy = { color: colors.focusOutlineOnNavy, width: 2, offset: 2 } as const;
 
 export const spacing = {
   screenSide: 18,

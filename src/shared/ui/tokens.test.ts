@@ -3,6 +3,7 @@ import {
   colors,
   disabledOpacity,
   focusOutline,
+  focusOutlineOnNavy,
   fontSize,
   fontWeight,
   pressedScale,
@@ -34,6 +35,7 @@ describe('tokens', () => {
       accentOnNavy: '#79E6D3',
       chartOnNavy: '#84A8ED',
       calendarOnNavy: '#7994B8',
+      focusOutlineOnNavy: '#8993EB',
     });
     expect(categoryColors).toEqual({
       food: { fill: '#FFF0DF', glyph: '#A44916' },
@@ -45,6 +47,7 @@ describe('tokens', () => {
       income: { fill: '#E1F4EB', glyph: '#17734C' },
     });
     expect(focusOutline).toEqual({ color: '#244EDB', width: 2, offset: 2 });
+    expect(focusOutlineOnNavy).toEqual({ color: '#8993EB', width: 2, offset: 2 });
     expect(spacing).toEqual({
       screenSide: 18,
       rowGap: 13,
