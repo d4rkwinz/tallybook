@@ -39,10 +39,19 @@ export type DeliveredResult =
   | { readonly call: 'create'; readonly operationId: string; readonly result: EntrySaveResult }
   | { readonly call: 'resolve'; readonly operationId: string; readonly result: EntryResolveResult };
 
+/**
+ * Three rules for the shell and the form, which hold no money rule of their own:
+ * 1. Call `open()` whenever the form of an open draft is shown: on Add, on "Open it", and on
+ *    mount when a remounted App shows a draft. It clears `left`, so a late result shows on the form.
+ * 2. Read the opener's state live with `port.getState()` and `subscribe`; `openerAtPress` only
+ *    makes the form render again after a press that sent nothing.
+ * 3. For a failed opener in `editing`, `refused` and `idError`, the form's one "Try again" calls the
+ *    opener's own `retry()`; `tryAgain()` retries the opener only in `retryable`, `notSaved` and `unknown`.
+ */
 export type DraftStore = {
   getState(): DraftState;
   subscribe(listener: () => void): () => void;
-  /** Add pressed: a new draft from `none`, else the open draft as it is. */
+  /** Add pressed, "Open it", or a shown form on mount: a new draft from `none`, else the open draft as it is. */
   open(): void;
   edit(patch: Partial<DraftFields>): void;
   save(language: Language): void;

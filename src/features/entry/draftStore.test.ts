@@ -97,7 +97,8 @@ function setup(options: { timers?: DraftTimers } = {}) {
       today.reads += 1;
       return today.value;
     },
-    ...(options.timers ? { timers: options.timers } : {}),
+    // Timers that never fire unless a test passes its own: no real 15 s timer outlives a test.
+    timers: options.timers ?? { setTimeout: () => ({}), clearTimeout: () => undefined },
   });
   return { store, fake, ids, today };
 }
@@ -459,6 +460,62 @@ describe('draft store', () => {
     store.takeOutcome('id-1');
     expect(store.getState().outcome).toBeNull();
     expect(seen).toBe(2);
+  });
+
+  it('treats a retry() that resolves with the opener still failed as not ready, and sends nothing while it opens', async () => {
+    const { store, fake } = setup();
+    typed(store);
+    store.save('vi');
+    await answerCreate(fake, { status: 'not-committed', reason: 'storage-error' });
+    // The real retry() resolves when the reopen fails; the opener stays failed.
+    fake.status = 'failed';
+    store.tryAgain();
+    last(fake.retryAnswers).resolve();
+    await flush();
+    expect(fake.creates).toHaveLength(1);
+    expect(store.getState()).toMatchObject({ phase: 'retryable', openerAtPress: 'failed', retryableInARow: 1 });
+    // While the opener is opening, Try again sends nothing.
+    fake.status = 'opening';
+    store.tryAgain();
+    expect(fake.creates).toHaveLength(1);
+    expect(fake.retries).toBe(1);
+    expect(store.getState()).toMatchObject({ phase: 'retryable', openerAtPress: 'opening' });
+  });
+
+  it('counts the 15 s from the press through a reopen that then sends', async () => {
+    jest.useFakeTimers();
+    try {
+      const { store, fake } = setup({ timers: { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (h) => clearTimeout(h as never) } });
+      typed(store);
+      store.save('vi');
+      await answerCreate(fake, { status: 'not-committed', reason: 'storage-error' });
+      fake.status = 'failed';
+      store.tryAgain();
+      jest.advanceTimersByTime(10_000);
+      fake.status = 'ready';
+      last(fake.retryAnswers).resolve();
+      await flush();
+      expect(store.getState().phase).toBe('saving');
+      jest.advanceTimersByTime(STALL_MS - 10_000);
+      expect(store.getState()).toMatchObject({ phase: 'saving', slow: true, stall: true });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('starts a new row of storage errors after an unknown', async () => {
+    const { store, fake } = setup();
+    typed(store);
+    store.save('vi');
+    await answerCreate(fake, { status: 'not-committed', reason: 'storage-error' });
+    store.tryAgain();
+    await answerCreate(fake, { status: 'unknown' });
+    store.tryAgain();
+    await answerResolve(fake, { status: 'not-committed' });
+    store.tryAgain();
+    await answerCreate(fake, { status: 'not-committed', reason: 'storage-error' });
+    // The second storage error of the draft, but not in a row: the first message again.
+    expect(store.getState()).toMatchObject({ phase: 'retryable', retryableInARow: 1, unknownInARow: 0 });
   });
 
   it('keeps every field through a failing ID source and makes the ID again on Add or Try again', () => {

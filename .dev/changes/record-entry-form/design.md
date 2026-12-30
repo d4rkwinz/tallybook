@@ -35,7 +35,7 @@ Phases: `none`, `editing`, `refused`, `retryable`, `reopening` (locked while `re
 | resolve `not-committed` | – | – | – | – | – | → retryable (renew on edit or Save); if left: → notSaved as retryable | – | – |
 | `unknown`, or a rejected promise | – | – | – | – | → unknown; count + 1 | → unknown; count + 1 | – | – |
 | 2 s / 15 s without a result | – | – | – | – | "Still saving…" / advice, also while `retry()` of `reopening` has not ended | same | – | – |
-| Leave (back, arrow, Ledger tab) | – | unchanged: → none; typed: ask | ask | ask | leave; draft stays; banner | leave; draft stays; banner | – | unchanged: → none; typed: ask (answer b) |
+| Leave (back, arrow, Ledger tab) | – | unchanged: → none; typed: ask | unchanged: → none; typed: ask | ask | leave; draft stays; banner | leave; draft stays; banner | – | unchanged: → none; typed: ask (answer b) |
 | Discard in the dialog | – | → none, no write | → none | → none | closes the dialog, nothing else (M6) | closes the dialog, nothing else | – | → none, no write; nothing is in flight (answer b) |
 | Result with another operation ID | ignored | ignored | ignored | ignored | ignored | ignored | ignored | ignored |
 

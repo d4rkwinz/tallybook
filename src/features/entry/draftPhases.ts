@@ -94,8 +94,14 @@ export type DraftState = {
   /** The discard question is open. */
   readonly dialog: boolean;
   readonly notice: DraftNotice | null;
-  /** The opener state read at the last press that sent nothing because of it. */
+  /**
+   * The opener state read at the last press that sent nothing because of it. It only makes the
+   * form render again: the form takes the opener message and its disabled state from the live
+   * `port.getState()`, never from this value. The next edit clears it.
+   */
   readonly openerAtPress: Exclude<EntryOpenerStatus, 'ready'> | null;
+  /** createEntry answered operation-reused for this ID: any committed resolve is another command's entry. */
+  readonly reusedId: boolean;
   /** Unknown results in a row and storage or device errors in a row; the second shows the restart advice. */
   readonly unknownInARow: number;
   readonly retryableInARow: number;
@@ -119,6 +125,7 @@ export const INITIAL_STATE: DraftState = {
   dialog: false,
   notice: null,
   openerAtPress: null,
+  reusedId: false,
   unknownInARow: 0,
   retryableInARow: 0,
   slow: false,
@@ -365,7 +372,7 @@ function retryId(state: DraftState, sources: DraftSources): Step {
   if (id === null) {
     return nothing(state);
   }
-  return nothing({ ...state, phase: 'editing', operationId: id, renew: false, command: null, notice: null });
+  return nothing({ ...state, phase: 'editing', operationId: id, renew: false, command: null, notice: null, reusedId: false });
 }
 
 function edit(state: DraftState, patch: Partial<DraftFields>, sources: DraftSources): Step {
@@ -375,11 +382,20 @@ function edit(state: DraftState, patch: Partial<DraftFields>, sources: DraftSour
   switch (state.phase) {
     case 'editing':
     case 'idError':
-      return nothing({ ...state, fields, shownDate: pin() });
+      return nothing({ ...state, fields, shownDate: pin(), openerAtPress: null });
     case 'refused':
     case 'retryable':
     case 'notSaved': {
-      const unlocked: DraftState = { ...state, fields, shownDate: pin(), lateAs: null, notice: null, openerAtPress: null };
+      // A press on the form proves the person is there: `left` goes.
+      const unlocked: DraftState = {
+        ...state,
+        fields,
+        shownDate: pin(),
+        lateAs: null,
+        notice: null,
+        openerAtPress: null,
+        left: false,
+      };
       if (!state.renew) {
         return nothing({ ...unlocked, phase: 'editing' });
       }
@@ -387,7 +403,7 @@ function edit(state: DraftState, patch: Partial<DraftFields>, sources: DraftSour
       if (id === null) {
         return nothing({ ...unlocked, phase: 'idError', operationId: null });
       }
-      return nothing({ ...unlocked, phase: 'editing', operationId: id, renew: false, command: null });
+      return nothing({ ...unlocked, phase: 'editing', operationId: id, renew: false, command: null, reusedId: false });
     }
     default:
       // none has no form; a locked phase ignores the edit.
@@ -401,16 +417,16 @@ function save(state: DraftState, opener: EntryOpenerStatus, language: Language, 
   }
   const checked = check(state.fields, language);
   if (!checked.ok) {
-    return nothing({ ...state, phase: 'refused', lateAs: null, notice: checked.notice, openerAtPress: null });
+    return nothing({ ...state, phase: 'refused', lateAs: null, notice: checked.notice, openerAtPress: null, left: false });
   }
   if (opener !== 'ready') {
-    return nothing({ ...state, openerAtPress: opener });
+    return nothing({ ...state, openerAtPress: opener, left: false });
   }
   let operationId = state.operationId;
   if (state.renew || operationId === null) {
     operationId = makeId(sources);
     if (operationId === null) {
-      return nothing({ ...state, phase: 'idError', operationId: null, lateAs: null, notice: null });
+      return nothing({ ...state, phase: 'idError', operationId: null, lateAs: null, notice: null, left: false });
     }
   }
   const today = sources.readToday();
@@ -429,6 +445,8 @@ function save(state: DraftState, opener: EntryOpenerStatus, language: Language, 
       operationId,
       command,
       renew: false,
+      reusedId: state.renew || state.operationId === null ? false : state.reusedId,
+      left: false,
       shownDate: today,
       inFlight: { call: 'create', operationId },
       lateAs: null,
@@ -449,7 +467,8 @@ function tryAgain(state: DraftState, opener: EntryOpenerStatus, sources: DraftSo
       if (command === null || state.operationId === null) {
         return nothing(state);
       }
-      const base: DraftState = { ...state, lateAs: null, notice: null, openerAtPress: null };
+      // The notice stays through a reopen and goes when the command is sent.
+      const base: DraftState = { ...state, lateAs: null, openerAtPress: null, left: false };
       if (opener === 'failed') {
         const operationId = state.operationId;
         return {
@@ -458,10 +477,10 @@ function tryAgain(state: DraftState, opener: EntryOpenerStatus, sources: DraftSo
         };
       }
       if (opener !== 'ready') {
-        return nothing({ ...state, openerAtPress: opener });
+        return nothing({ ...state, openerAtPress: opener, left: false });
       }
       return {
-        state: { ...base, phase: 'saving', inFlight: { call: 'create', operationId: command.operationId } },
+        state: { ...base, phase: 'saving', notice: null, inFlight: { call: 'create', operationId: command.operationId } },
         call: { call: 'create', command },
       };
     }
@@ -473,7 +492,7 @@ function tryAgain(state: DraftState, opener: EntryOpenerStatus, sources: DraftSo
       // Only resolveOperation leaves unknown; a failed opener is retried first.
       const call: Call = opener === 'failed' ? { call: 'retry', operationId } : { call: 'resolve', operationId };
       return {
-        state: { ...state, phase: 'resolving', inFlight: { call: call.call, operationId }, openerAtPress: null },
+        state: { ...state, phase: 'resolving', inFlight: { call: call.call, operationId }, openerAtPress: null, left: false },
         call,
       };
     }
@@ -500,7 +519,7 @@ function created(state: DraftState, operationId: string, result: EntrySaveResult
       if (reason === 'operation-reused') {
         // The ID holds another command's entry: only a resolve can say which.
         return {
-          state: { ...state, phase: 'reused', inFlight: { call: 'resolve', operationId } },
+          state: { ...state, phase: 'reused', reusedId: true, inFlight: { call: 'resolve', operationId } },
           call: { call: 'resolve', operationId },
         };
       }
@@ -527,11 +546,11 @@ function resolved(state: DraftState, operationId: string, result: EntryResolveRe
   switch (result.status) {
     case 'committed': {
       if (result.entry === null) {
-        return committed(state, operationId, null, state.phase === 'reused' ? 'earlier' : 'saved');
+        return committed(state, operationId, null, state.reusedId ? 'earlier' : 'saved');
       }
       const command = state.command;
       const same = command !== null && entryMatchesCommand(result.entry, command);
-      return committed(state, operationId, result.entry, state.phase === 'reused' || !same ? 'earlier' : 'saved');
+      return committed(state, operationId, result.entry, state.reusedId || !same ? 'earlier' : 'saved');
     }
     case 'unknown':
       return nothing({ ...settled(state), phase: 'unknown', unknownInARow: state.unknownInARow + 1, retryableInARow: 0 });
@@ -554,7 +573,7 @@ function reopened(state: DraftState, event: Extract<DraftEvent, { type: 'reopene
   const command = state.command;
   if (event.ready && command !== null) {
     return {
-      state: { ...state, phase: 'saving', inFlight: { call: 'create', operationId: command.operationId } },
+      state: { ...state, phase: 'saving', notice: null, inFlight: { call: 'create', operationId: command.operationId } },
       call: { call: 'create', command },
     };
   }
@@ -576,11 +595,12 @@ function timer(state: DraftState, event: Extract<DraftEvent, { type: 'timer' }>)
 function leave(state: DraftState): Step {
   switch (state.phase) {
     case 'editing':
+    case 'refused':
     case 'idError':
       if (state.dialog) return nothing({ ...state, dialog: false });
       return isTyped(state.fields) ? nothing({ ...state, dialog: true }) : ended(state, null);
-    case 'refused':
     case 'retryable':
+      // A retryable draft always holds a sent command, so it always asks.
       return nothing({ ...state, dialog: !state.dialog });
     case 'reopening':
     case 'saving':

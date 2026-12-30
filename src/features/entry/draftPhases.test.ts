@@ -105,7 +105,7 @@ const FIXTURES: Record<Phase, DraftState> = {
   saving: { ...base, phase: 'saving', command: COMMAND, inFlight: { call: 'create', operationId: OP } },
   unknown: { ...base, phase: 'unknown', command: COMMAND, unknownInARow: 1 },
   resolving: { ...base, phase: 'resolving', command: COMMAND, inFlight: { call: 'resolve', operationId: OP }, unknownInARow: 1 },
-  reused: { ...base, phase: 'reused', command: COMMAND, inFlight: { call: 'resolve', operationId: OP } },
+  reused: { ...base, phase: 'reused', command: COMMAND, reusedId: true, inFlight: { call: 'resolve', operationId: OP } },
   notSaved: {
     ...base,
     phase: 'notSaved',
@@ -683,6 +683,96 @@ describe('draft phases', () => {
       { call: 'resolve', operationId: OP },
     ]);
     expect(viaRetry.state).toMatchObject({ phase: 'unknown', unknownInARow: 2, operationId: OP });
+  });
+
+  it('leaves an unchanged refused form, clears what a press proves stale, and keeps what the person needs', () => {
+    // An unchanged form in refused (Save on the empty form) leaves without a question.
+    const emptyRefused = run(INITIAL_STATE, [{ type: 'open' }, { type: 'save', opener: 'ready', language: 'vi' }]);
+    expect(emptyRefused.state).toMatchObject({ phase: 'refused', notice: { kind: 'fields', amount: 'empty' } });
+    expect(run(emptyRefused.state, [{ type: 'leave' }]).state).toEqual(INITIAL_STATE);
+    // A typed refused form asks; back again closes the question and keeps the draft.
+    const asked = run(FIXTURES.refused, [{ type: 'leave' }]).state;
+    expect(asked.dialog).toBe(true);
+    expect(run(asked, [{ type: 'leave' }]).state).toEqual(FIXTURES.refused);
+    // Discard with no question open does nothing.
+    for (const phase of ['editing', 'refused', 'retryable', 'idError'] as const) {
+      expect(run(FIXTURES[phase], [{ type: 'discard' }]).state).toEqual(FIXTURES[phase]);
+    }
+
+    // A press on the form proves the person is there: edit, Save and Try again clear `left`.
+    const notSavedLeft = { ...FIXTURES.notSaved, left: true };
+    const edited = run(notSavedLeft, [{ type: 'edit', patch: { amount: '46.000' } }]).state;
+    expect(edited).toMatchObject({ phase: 'editing', left: false });
+    const sent = run(edited, [
+      { type: 'save', opener: 'ready', language: 'vi' },
+      { type: 'created', operationId: 'id-1', result: { status: 'not-committed', reason: 'overflow' } },
+    ]).state;
+    expect(sent).toMatchObject({ phase: 'refused', left: false });
+    expect(run(notSavedLeft, [{ type: 'save', opener: 'ready', language: 'vi' }]).state.left).toBe(false);
+    expect(run(notSavedLeft, [{ type: 'tryAgain', opener: 'ready' }]).state.left).toBe(false);
+    // open() on a left, locked draft clears `left`, so a refusal then shows on the form.
+    const back = run(FIXTURES.saving, [
+      { type: 'leave' },
+      { type: 'open' },
+      { type: 'created', operationId: OP, result: { status: 'not-committed', reason: 'overflow' } },
+    ]).state;
+    expect(back).toMatchObject({ phase: 'refused', left: false });
+
+    // The opener state read at a press is cleared by the next edit.
+    const notReady = run(FIXTURES.editing, [{ type: 'save', opener: 'opening', language: 'vi' }]).state;
+    expect(notReady.openerAtPress).toBe('opening');
+    expect(run(notReady, [{ type: 'edit', patch: { note: 'x' } }]).state.openerAtPress).toBeNull();
+    const idErrorNotReady = { ...FIXTURES.idError, openerAtPress: 'opening' as const };
+    expect(run(idErrorNotReady, [{ type: 'edit', patch: { note: 'x' } }]).state.openerAtPress).toBeNull();
+
+    // A failed reopen keeps the reason of the retryable draft.
+    const reopenFailed = run(FIXTURES.retryable, [
+      { type: 'tryAgain', opener: 'failed' },
+      { type: 'reopened', operationId: OP, ready: false, opener: 'failed' },
+    ]).state;
+    expect(reopenFailed).toMatchObject({ phase: 'retryable', notice: { kind: 'retryable', reason: 'storage-error' } });
+    const reopenReady = run(FIXTURES.retryable, [
+      { type: 'tryAgain', opener: 'failed' },
+      { type: 'reopened', operationId: OP, ready: true, opener: 'ready' },
+    ]).state;
+    expect(reopenReady).toMatchObject({ phase: 'saving', notice: null });
+
+    // operation-reused, then unknown, then a resolve without an entry: still the earlier-version notice.
+    const reusedThenUnknown = run(FIXTURES.saving, [
+      { type: 'created', operationId: OP, result: { status: 'not-committed', reason: 'operation-reused' } },
+      { type: 'resolved', operationId: OP, result: { status: 'unknown' } },
+      { type: 'tryAgain', opener: 'ready' },
+      { type: 'resolved', operationId: OP, result: { status: 'committed', entry: null, reason: 'stored-value-problem' } },
+    ]).state;
+    expect(reusedThenUnknown.outcome).toEqual(EARLIER_HERE);
+    const reusedThenEqual = run(FIXTURES.saving, [
+      { type: 'created', operationId: OP, result: { status: 'not-committed', reason: 'operation-reused' } },
+      { type: 'resolved', operationId: OP, result: { status: 'unknown' } },
+      { type: 'tryAgain', opener: 'ready' },
+      { type: 'resolved', operationId: OP, result: { status: 'committed', entry: SAME_ENTRY } },
+    ]).state;
+    expect(reusedThenEqual.outcome).toEqual(EARLIER_HERE);
+
+    // Counts in a row: a storage error ends a row of unknowns, an unknown ends a row of storage errors.
+    const afterUnknowns = run({ ...FIXTURES.saving, unknownInARow: 1 }, [
+      { type: 'created', operationId: OP, result: { status: 'not-committed', reason: 'storage-error' } },
+    ]).state;
+    expect(afterUnknowns).toMatchObject({ unknownInARow: 0, retryableInARow: 1 });
+    const afterErrors = run({ ...FIXTURES.saving, retryableInARow: 1 }, [
+      { type: 'created', operationId: OP, result: { status: 'unknown' } },
+    ]).state;
+    expect(afterErrors).toMatchObject({ unknownInARow: 1, retryableInARow: 0 });
+
+    // An outcome nobody took survives a later draft that is left unchanged or discarded.
+    const taken = { month: '2027-05', kind: 'expense', notice: 'saved', operationId: 'op-0' } as DraftState['outcome'];
+    expect(run({ ...FIXTURES.editing, fields: DEFAULT_FIELDS, outcome: taken }, [{ type: 'leave' }]).state.outcome).toEqual(taken);
+    expect(run({ ...FIXTURES.retryable, dialog: true, outcome: taken }, [{ type: 'discard' }]).state.outcome).toEqual(taken);
+
+    // The entry IDs of a refusal stay for the message.
+    const named = run(FIXTURES.saving, [
+      { type: 'created', operationId: OP, result: { status: 'not-committed', reason: 'stored-value-problem', ids: ['e-7', 'e-9'] } },
+    ]).state;
+    expect(named.notice).toEqual({ kind: 'refusal', reason: 'stored-value-problem', ids: ['e-7', 'e-9'] });
   });
 
   it('maps every reason of createEntry to a message', () => {
