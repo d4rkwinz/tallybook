@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [6/18]
+## Progress: [7/18]
 
 ## 0. Contract
 
@@ -19,7 +19,7 @@
 
 ## 3. Month reads (F3, S5)
 
-- [ ] 3.1 Replace `monthBounds` in `src/data/entryRepository.ts` with the prefix range for `listMonth`, `monthTotals` and `checkMonthTotal`; let `monthTotals` read `localDate` and `currency` and report a row with an invalid date or another currency by ID · Test: `src/data/storageGuards.node.test.ts` (case "a date that is no real day is refused by SQL, and a stored one or another currency is reported by entry ID", with the overflow part); existing month cases in `src/data/storageSuite.node.test.ts` pass unedited
+- [x] 3.1 Replace `monthBounds` in `src/data/entryRepository.ts` with the prefix range for `listMonth`, `monthTotals` and `checkMonthTotal`; let `monthTotals` read `localDate` and `currency` and report a row with an invalid date or another currency by ID · Test: `src/data/storageGuards.node.test.ts` (case "a date that is no real day is refused by SQL, and a stored one or another currency is reported by entry ID", with the overflow part); existing month cases in `src/data/storageSuite.node.test.ts` pass unedited
 
 ## 4. Call order (F2, S1)
 
@@ -66,6 +66,14 @@
 - Probe 2.2: `src/data/migrations.ts:114`: skipped the read-back call -> `a statement of migration 1 that silently does nothing leaves version 0 and the retry migrates` fails
 - Probe 2.3: `src/data/migrations.ts:66`: the date-check reading always true -> `a version 1 file made before the date check is refused at open and left unchanged` fails
 - Divergence: task 2.3 keeps the `MIGRATION_1` text of 8cba3e9 in `src/data/testing/migration1BeforeDateCheck.ts` (array body identical to `git show 8cba3e9:src/data/migrations.ts` lines 11 to 32), imported by the test and by the guard case of task 6.1, instead of one literal in each file.
+- Probe 3.1: `src/data/entryRepository.ts:185`: dropped the currency test of `monthTotals` -> `a date that is no real day is refused by SQL, and a stored one or another currency is reported by entry ID` fails
+- Task 3.1 created `src/data/testing/storageGuardCases.ts` and `src/data/storageGuards.node.test.ts` with the first guard case; task 6.1 adds the other three. The helpers of `storageSuite.ts` are not exported, and exporting them would change shared-suite lines (criterion `suite-files-not-loosened`), so the guard module has its own small helpers.
+### Reconciliation: Phase 3 (2026-12-30)
+**Planned tasks**: 1
+**Completed**: 1
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None
 ### Reconciliation: Phase 2 (2026-12-30)
 **Planned tasks**: 3
 **Completed**: 3
