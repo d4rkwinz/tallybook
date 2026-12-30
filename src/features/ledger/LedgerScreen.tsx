@@ -159,6 +159,8 @@ export function LedgerScreen({ port, month, today, language, kind, onKindChange 
       sections={sections}
       keyExtractor={(entry) => entry.id}
       stickySectionHeadersEnabled={false}
+      // About two screens of headers and rows before the first layout.
+      initialNumToRender={24}
       ListHeaderComponent={header}
       ListEmptyComponent={showsMonth ? <Text style={styles.empty}>{strings[language].emptyHistory}</Text> : null}
       renderSectionHeader={({ section }) => <DayHeader group={section.group} today={today} language={language} />}
