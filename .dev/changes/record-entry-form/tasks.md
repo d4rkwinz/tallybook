@@ -1,16 +1,16 @@
 # Tasks: record-entry-form
 
-## Progress: [2/13]
+## Progress: [4/13]
 
 ## 1. Store and phases
 
 - [x] 1.1 `src/features/entry/ports.ts` (`EntryPort`); `src/app/ledgerStorage.ts` typed as `LedgerPort & EntryPort` · Test: `src/app/storageBoundary.test.ts` (unchanged, must pass)
 - [x] 1.2 `src/features/entry/draftPhases.ts`: the table of `design.md` with the M1, M5 and M6 rows, the `notSaved` rows after leaving, the resolve that finds another command's entry (answer a), leave and Discard in `idError` (answer b) and the exhaustive message map · Test: `src/features/entry/draftPhases.test.ts` (`phase-table`, `phase-table-complete`)
-- [ ] 1.3 `src/features/entry/draftStore.ts`: ID at open and on renewal, guard, `getState()` and `readToday()` at the press, stored command, outcome slot, counts, 2 s and 15 s timers for a save, a resolve and a `retry()` of `reopening`; `src/app/entryDraft.ts` with the `globalThis` instance only and an entry for results · Test: `src/features/entry/draftStore.test.ts` (`store-effects`), `src/app/App.idSource.test.tsx` (`id-at-open`) · Store and `entryDraft.ts` written, `draftStore.test.ts` passes; open until `App.idSource.test.tsx` passes with the shell (section 2)
+- [x] 1.3 `src/features/entry/draftStore.ts`: ID at open and on renewal, guard, `getState()` and `readToday()` at the press, stored command, outcome slot, counts, 2 s and 15 s timers for a save, a resolve and a `retry()` of `reopening`; `src/app/entryDraft.ts` with the `globalThis` instance only and an entry for results · Test: `src/features/entry/draftStore.test.ts` (`store-effects`), `src/app/App.idSource.test.tsx` (`id-at-open`)
 
 ## 2. Shell
 
-- [ ] 2.1 `src/app/navigation.ts`, `AppShell.tsx`: tablist, Add tab name, safe area, hidden with the keyboard, the Ledger mounted and hidden, `BackHandler`, discard dialog, banners with "Mở lại", "Đã lưu." and when it is cleared (Add, another save's banner, a month change; no timer), "Về tháng hiện tại", outcome taken on mount and change, `refresh` · Test: `src/app/AppShell.test.tsx`, `src/app/AppShell.banners.test.tsx`
+- [x] 2.1 `src/app/navigation.ts`, `AppShell.tsx`: tablist, Add tab name, safe area, hidden with the keyboard, the Ledger mounted and hidden, `BackHandler`, discard dialog, banners with "Mở lại", "Đã lưu." and when it is cleared (Add, another save's banner, a month change; no timer), "Về tháng hiện tại", outcome taken on mount and change, `refresh` · Test: `src/app/AppShell.test.tsx`, `src/app/AppShell.banners.test.tsx`
 
 ## 3. Form
 
