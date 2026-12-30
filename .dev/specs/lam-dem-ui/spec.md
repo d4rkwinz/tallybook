@@ -79,7 +79,7 @@ The system SHALL provide a button with the variants primary (white text on actio
 - THEN primary has backgroundColor #244EDB with a #FFFFFF label, secondary #F1F5FB with #162235, and destructive a transparent background with #B42332
 
 ### Requirement: Labelled input
-The system SHALL provide a text input with a visible label, whose accessible name is the label text. It SHALL use the inset fill, 15 dp corners, 14 dp padding and 16 sp text. Focus SHALL draw a 2 dp border in the action colour. Under the field a polite live region SHALL stay mounted at all times and hold only the current error message, empty when there is none, so that Android can announce a new message (change H). The error message SHALL show in the error colour and SHALL be the field's accessibility hint. When disabled the field SHALL not be editable and SHALL report the disabled state.
+The system SHALL provide a text input with a visible label, whose accessible name is the label text. It SHALL use the inset fill, 15 dp corners, 14 dp padding and 16 sp text. Focus SHALL draw a 2 dp border in the action colour. Under the field a polite live region SHALL stay mounted at all times and hold only the current error message, empty when there is none, so that Android can announce a new message (change H). The error message SHALL show in the error colour and SHALL be the field's accessibility hint. When disabled the field SHALL not be editable, SHALL report the disabled state and SHALL take the disabled opacity 0.38; the `amount` emphasis SHALL use 32 sp text. The field SHALL show its `value` and pass each change of the text to `onChangeText`. A ref given to the input SHALL reach the field, so that a form can focus the first field with an error. The props type SHALL not accept `readOnly`, `aria-label`, `aria-disabled`, `accessibilityState` or `placeholderTextColor`, and the field SHALL keep its own name and disabled state if they are passed anyway.
 
 #### Scenario: Label and error
 - WHEN the input renders with the label "Số tiền (₫)" and the error "Chỉ nhập số tiền bằng đồng."
@@ -95,7 +95,15 @@ The system SHALL provide a text input with a visible label, whose accessible nam
 
 #### Scenario: Focus and disabled
 - WHEN the test fires `fireEvent(field, 'focus')`, then `fireEvent(field, 'blur')`, on the rendered field, and then renders it disabled
-- THEN the border read from the rendered field is the action colour after focus and gone after blur, and disabled makes it not editable with `disabled: true`
+- THEN the border read from the rendered field is the action colour after focus and gone after blur, and disabled makes it not editable with `disabled: true` and opacity 0.38, and the `amount` emphasis renders fontSize 32
+
+#### Scenario: Value and typing
+- WHEN the input renders with the value "45000" and the test fires `changeText` with "46000"
+- THEN the field shows "45000" and `onChangeText` is called once with "46000"
+
+#### Scenario: Ref and refused props
+- WHEN the input renders with a ref, and separately renders disabled with `readOnly={false}`, `aria-label`, `aria-disabled={false}` and `accessibilityState` forced past the type
+- THEN the ref reaches the field and focuses it, the type check refuses each of those props and `placeholderTextColor`, and the field keeps its label as its name, is not editable and reports `disabled: true`
 
 ### Requirement: Touch targets
 Every control in `src/shared/ui` SHALL have a touch target of at least 48 dp in height, and every button SHALL also be at least 48 dp wide (change F).
@@ -105,7 +113,7 @@ Every control in `src/shared/ui` SHALL have a touch target of at least 48 dp in 
 - THEN on the node that receives the press (the host node with the press handler, or the TextInput) the flattened style has a minimum height of at least 48 and no height or maxHeight below 48, each button also a minimum width of at least 48, and the row a minimum height of 59
 
 ### Requirement: Transaction row display
-The transaction row SHALL show the category badge, the title, the category name as a caption and the signed amount. The title SHALL be the description, or the category name when the description is empty, and the row SHALL leave the entry it was given unchanged. When the title is the category name, the caption SHALL be hidden (lead decision 4). The amount SHALL be formatted with `formatAmountDigits` for the display language, with `−` (U+2212) before an expense, `+` before income in the income colour, and a smaller ` ₫` unit. The badge shows the category fill without a glyph in this change (lead decision 2).
+The transaction row SHALL show the category badge, the title, the category name as a caption and the signed amount. The title SHALL be the description, or the category name when the description is empty, and the row SHALL leave the entry it was given unchanged. When the title is the category name, the caption SHALL be hidden (lead decision 4). The amount SHALL be formatted with `formatAmountDigits` for the display language, with `−` (U+2212) before an expense in the main text colour, `+` before income in the income colour, and a smaller ` ₫` unit. The badge shows the category fill without a glyph in this change (lead decision 2).
 
 #### Scenario: Empty description
 - WHEN a Food expense with an empty description renders in Vietnamese and in English
@@ -117,25 +125,25 @@ The transaction row SHALL show the category badge, the title, the category name 
 
 #### Scenario: Signed amounts
 - WHEN an expense of 45000 renders in Vietnamese and an income of 900000 in English
-- THEN the row shows "−45.000 ₫" and "+900,000 ₫", the income amount in #12684F and the expense amount not in #12684F, and the ₫ unit is its own Text with a smaller fontSize than the digits
+- THEN the row shows "−45.000 ₫" and "+900,000 ₫", the income amount in #12684F and the expense amount in #162235, not #12684F, and the ₫ unit is its own Text with a smaller fontSize than the digits
 
 #### Scenario: Largest amount
 - WHEN an expense of 9999999999 renders in Vietnamese and in English
 - THEN the row shows "−9.999.999.999 ₫" and "−9,999,999,999 ₫" in full
 
 ### Requirement: Transaction row keeps the amount visible
-The amount SHALL never be cut: its text SHALL have no line limit and SHALL not shrink, and the title SHALL wrap instead. At a font scale of 1.3 or more the amount SHALL sit on its own line under the title; below 1.3 it SHALL sit beside the title (lead decision 3). No text in `src/shared/ui` SHALL turn off or cap font scaling: neither `allowFontScaling={false}` nor `maxFontSizeMultiplier` (change E).
+The amount SHALL never be cut: its text SHALL have no line limit and SHALL not shrink, and the title SHALL wrap instead; beside the amount, the block that holds the title SHALL take the free width and shrink. The font scale SHALL be rounded to two decimals before the comparison, because Android reports 1.3 as the single-precision value 1.2999999523162842. At a font scale of 1.3 or more the amount SHALL sit on its own line under the title; below 1.3 it SHALL sit beside the title (lead decision 3). No text in `src/shared/ui` SHALL turn off or cap font scaling: neither `allowFontScaling={false}` nor `maxFontSizeMultiplier` (change E).
 
 #### Scenario: Long description
 - WHEN a description of 100 characters renders with the amount 9999999999 at font scale 1
-- THEN the title has no line limit and may shrink, and the amount has no line limit and does not shrink
+- THEN the title has no line limit and may shrink, the block that holds the title has flex 1 and flexShrink 1, and the amount has no line limit and does not shrink
 
 #### Scenario: Font scale below the threshold
 - WHEN the same row renders at font scale 1, 1.15 and 1.29, set through the API the component reads (a mock of `useWindowDimensions` or `PixelRatio.getFontScale`), not through a prop
 - THEN the amount sits beside the title, and the rendered row node has flexDirection row
 
 #### Scenario: Font scale at and above the threshold
-- WHEN the same row renders at font scale 1.3 and at 2, set the same way
+- WHEN the same row renders at font scale 1.3, at the single-precision 1.3 that Android reports (`Math.fround(1.3)`) and at 2, set the same way
 - THEN the amount sits on its own line under the title and shows its full text, and the rendered row node has flexDirection column
 
 #### Scenario: No truncation props
@@ -147,15 +155,15 @@ The amount SHALL never be cut: its text SHALL have no line limit and SHALL not s
 - THEN the UI boundary test fails and names the file
 
 ### Requirement: Transaction row accessibility
-The row SHALL be read as one item whose accessible name, in the display language, is the description when it is not empty, then the category name unless it equals the description or the kind word, then the kind word and the formatted amount, with no part said twice (lead decision 8). A row with an action SHALL have the role `button`, the pressed scale when pressed and the focus outline when focused. A row without an action SHALL be one accessible item with the same name and no role, and SHALL be no control (change G). The badge SHALL be hidden from accessibility.
+The row SHALL be read as one item whose accessible name, in the display language, is the description when it is not empty and not the kind word, then the category name unless it equals the description or the kind word, then the kind word and the formatted amount, with no part said twice (lead decision 8). A row with an action SHALL have the role `button`, the pressed scale when pressed and the focus outline when focused. A row without an action SHALL be one accessible item with the same name and no role, and SHALL be no control (change G). The badge SHALL be hidden from accessibility.
 
 #### Scenario: Names without repeats
 - WHEN these rows render: a Vietnamese Food expense "Phở" of 45000, a Vietnamese Food expense with an empty description of 45000, an English income "Salary" of 900000, and an English income with an empty description of 900000
 - THEN their names are "Phở, Ăn uống, Chi 45.000 ₫", "Ăn uống, Chi 45.000 ₫", "Salary, Income 900,000 ₫" and "Income 900,000 ₫"
 
 #### Scenario: More names without repeats
-- WHEN these rows render: an English Food expense "Lunch" of 45000, a Vietnamese income "Lương" of 900000, a Vietnamese income with an empty description of 900000, and an English Food expense whose typed description is "Food", of 45000
-- THEN their names are "Lunch, Food, Expense 45,000 ₫", "Lương, Thu nhập, Thu 900.000 ₫", "Thu nhập, Thu 900.000 ₫" and "Food, Expense 45,000 ₫", and the last row shows no caption
+- WHEN these rows render: an English Food expense "Lunch" of 45000, a Vietnamese income "Lương" of 900000, a Vietnamese income with an empty description of 900000, an English income whose description is "Income" of 900000, an English Food expense whose description is "Expense" of 45000, a Vietnamese income whose description is "Thu" of 900000, and an English Food expense whose typed description is "Food", of 45000
+- THEN their names are "Lunch, Food, Expense 45,000 ₫", "Lương, Thu nhập, Thu 900.000 ₫", "Thu nhập, Thu 900.000 ₫", "Income 900,000 ₫", "Food, Expense 45,000 ₫", "Thu nhập, Thu 900.000 ₫" and "Food, Expense 45,000 ₫", and the last row shows no caption
 
 #### Scenario: Row with an action
 - WHEN the "Phở" row renders with an action, and the test fires `fireEvent(node, 'responderGrant', touchEvent)`, `fireEvent(node, 'responderRelease', touchEvent)`, `fireEvent(node, 'focus')` and `fireEvent(node, 'blur')` on the rendered row node
@@ -173,18 +181,18 @@ The system SHALL hold the seven category names and the two kind words in Vietnam
 - THEN each has one name per category code and both kind words, and every value equals the text above
 
 ### Requirement: No-control check catches role-less controls
-The shared test helper `src/testing/controls.ts` SHALL count as a control every `TextInput`, every `Switch`, every host node with an interactive role (`button`, `link`, `checkbox`, `switch`, `radio`, `tab`, `menuitem`, `togglebutton`, `adjustable`, `combobox`, `spinbutton`, `searchbox`, `imagebutton`), and every host node that carries a press handler, whatever its role (change D). The Ledger and App "no control" tests SHALL both use it, and the Ledger SHALL still render no control.
+The shared test helper `src/testing/controls.ts` SHALL count as a control every `TextInput`, every `Switch`, every host node with an interactive role (`button`, `link`, `checkbox`, `switch`, `radio`, `tab`, `menuitem`, `togglebutton`, `adjustable`, `combobox`, `spinbutton`, `searchbox`, `imagebutton`, `slider`, `option`), every host node that carries a press handler, whatever its role, and every host node with touch or responder handlers of its own (change D). A ScrollView or a FlatList of plain rows SHALL still pass, as rendered by the Jest preset. The Ledger and App "no control" tests SHALL both use it, and the Ledger SHALL still render no control.
 
 #### Scenario: Wrong trees
 - WHEN the check runs on a tree with a Pressable without a role, a TouchableOpacity without a role, a TouchableHighlight, a TouchableWithoutFeedback around a View, a Text with an `onPress`, a `Switch`, or a View with the role `checkbox`, `switch`, `radio`, `tab` or `menuitem`
 - THEN it fails for each tree and names the kind of control found
 
 #### Scenario: More wrong trees
-- WHEN the check runs on a View or a Pressable with the `role` prop (`button`, `link`, `checkbox`), a Pressable with only `onLongPress`, only `onPressIn` or only `onPressOut`, a View with `accessibilityActions` and `onAccessibilityAction`, or a role-less Pressable inside a subtree hidden by `accessibilityElementsHidden` or `importantForAccessibility="no-hide-descendants"`
+- WHEN the check runs on a View or a Pressable with the `role` prop (`button`, `link`, `checkbox`), a Pressable with only `onLongPress`, only `onPressIn` or only `onPressOut`, a View with `accessibilityActions` and `onAccessibilityAction`, a View with the `role` prop `slider` or `option`, a View with a touch handler, PanResponder handlers or only `onStartShouldSetResponder`, or a role-less Pressable inside a subtree hidden by `accessibilityElementsHidden` or `importantForAccessibility="no-hide-descendants"`
 - THEN it fails for each tree
 
 #### Scenario: Plain tree
-- WHEN the check runs on a tree of View, Text, Image and ScrollView without handlers, a View with `accessible` and an accessibility label but no role, and a hidden View without a handler
+- WHEN the check runs on a tree of View, Text, Image and ScrollView without handlers, a FlatList of plain Text rows, a View with `accessible` and an accessibility label but no role, and a hidden View without a handler
 - THEN it passes
 
 #### Scenario: Planted control in a copy of the head
