@@ -103,12 +103,26 @@ describe('useLocalToday', () => {
     const { unmount } = await renderHook(() => useLocalToday());
     expect(appStateListeners).toHaveLength(1);
     expect(jest.getTimerCount()).toBeGreaterThan(0);
+    await advance(120_000);
 
     await unmount();
     jest.runOnlyPendingTimers();
 
     expect(removeSubscription).toHaveBeenCalledTimes(1);
     expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('reads today again when its effect starts, after a midnight that passed during the first render', async () => {
+    jest.setSystemTime(hoChiMinhTime(2026, 12, 31, 23, 59, 59));
+    jest.mocked(deviceTimeZone).mockImplementationOnce(() => {
+      jest.setSystemTime(hoChiMinhTime(2027, 1, 1, 0, 0, 0) + 500);
+      return HO_CHI_MINH;
+    });
+
+    const { result } = await renderHook(() => useLocalToday());
+
+    expect(jest.mocked(deviceTimeZone).mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(result.current).toBe('2027-01-01');
   });
 
   it('keeps the minute timer running after a reading fails', async () => {
