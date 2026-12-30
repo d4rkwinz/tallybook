@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [2/15]
+## Progress: [3/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -9,7 +9,7 @@
 ## 1. Project skeleton
 
 - [x] 1.1 Pin the newest Node 24 LTS patch in `.nvmrc`. Scaffold the Expo SDK 57 blank TypeScript template (`expo-template-blank-typescript@57.0.36`) into the repository root with npm, then delete the template's root `App.tsx`. Set `app.json`: `name` "Tallybook", `slug` "tallybook", `version` "0.1.0" (a proposal), `android.package` com.kobiqx.tallybook, `android.versionCode` 1 and `android.allowBackup` false. Keep the template icons unchanged. Install the runtime modules with `npx expo install expo-localization react-native-safe-area-context`, and add `["expo-localization", {"supportedLocales": {"android": ["en", "vi"]}}]` to `plugins`. Extend `.gitignore` with `node_modules/`, `.expo/`, `/android/` and `/ios/`. Check: `npx expo-doctor` passes, `npx expo install --check` reports no mismatch, and `git status` shows no file under `prototype/`
-- [ ] 1.2 Add the test tooling with `npx expo install jest-expo jest @types/jest @testing-library/react-native -- --save-dev` and `npm install --save-dev test-renderer@~1.2.0`. 1.3.x needs React 19.3 through react-reconciler 0.34, while SDK 57 pins React 19.2.3. Set the Jest preset `jest-expo`, `tsconfig.json` `strict: true` and `types: ["jest"]`, and the scripts `typecheck` (`tsc --noEmit`) and `test` (`jest`). Check: `npm ls test-renderer react` shows no invalid peer, `npm run typecheck` exits 0, and `npx tsc --showConfig` contains `"strict": true`
+- [x] 1.2 Add the test tooling with `npx expo install jest-expo jest @types/jest @testing-library/react-native -- --save-dev` and `npm install --save-dev test-renderer@~1.2.0`. 1.3.x needs React 19.3 through react-reconciler 0.34, while SDK 57 pins React 19.2.3. Set the Jest preset `jest-expo`, `tsconfig.json` `strict: true` and `types: ["jest"]`, and the scripts `typecheck` (`tsc --noEmit`) and `test` (`jest`). Check: `npm ls test-renderer react` shows no invalid peer, `npm run typecheck` exits 0, and `npx tsc --showConfig` contains `"strict": true`
 
 ## 2. Pure language rules and config (tests first)
 
