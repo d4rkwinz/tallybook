@@ -104,6 +104,9 @@ check_badging() {
   if [[ "$variant" == release ]] && has_line "$badging" "application-debuggable"; then
     mismatch "${variant}:debuggable" "the release APK is debuggable"
   fi
+  if [[ "$variant" == debug ]] && ! has_line "$badging" "application-debuggable"; then
+    mismatch "${variant}:debuggable" "the debug APK is not debuggable"
+  fi
 }
 
 # attribute_reference <manifest tree> <attribute>: prints the @0x... reference, if any.
