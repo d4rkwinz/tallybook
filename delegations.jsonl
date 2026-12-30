@@ -1,0 +1,1 @@
+{"schema":1,"kind":"grant","id":"dlg-5fcfdf0a","grantee":{"github":"d4rkwinz","role":"lead"},"scope":{"action":"merge","requires":["ship-on-head","green-ci","owner-review:full"],"bases":["main"]},"not_before":"2026-12-30T02:26:36Z","expires":"2027-01-06T02:26:36Z","reason":"Atlas merges Tallybook PRs after a fresh oracle critique","granter":"d4rkwinz","ts":"2026-12-30T02:26:36Z"}
