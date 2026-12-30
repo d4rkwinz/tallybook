@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [14/16]
+## Progress: [15/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -41,7 +41,7 @@
   - In `docs/setup.md` add three sentences: `npm test` runs the zone runs after Jest; `npx jest <file>` runs one file without them; `--ignore-scripts` skips them.
   - In `.dev/project.md` update the Architecture paragraph (`shared/rules` and `shared/i18n` exist).
   - Check: relative links resolve, and C27 prints `out-of-scope-untouched`
-- [ ] 6.2 Run on the head: the naming checks for the branch, the title and each commit subject, `shasum -a 256 prototype/lam-dem.html` against README, the dev-workflow `dev-spec.js validate`, `npm ci`, `npm run typecheck` and `npm test`; `npx tsc --showConfig`; and on Pixel_API_36, if the lead grants the emulator, `clock-refresh-on-device` and `clock-zone-change-foreground-on-device`. Check: every result recorded for `[PR ready]`; a gate that cannot run is reported as not run
+- [x] 6.2 Run on the head: the naming checks for the branch, the title and each commit subject, `shasum -a 256 prototype/lam-dem.html` against README, the dev-workflow `dev-spec.js validate`, `npm ci`, `npm run typecheck` and `npm test`; `npx tsc --showConfig`; and on Pixel_API_36, if the lead grants the emulator, `clock-refresh-on-device` and `clock-zone-change-foreground-on-device`. Check: every result recorded for `[PR ready]`; a gate that cannot run is reported as not run
 - [ ] 6.3 Commit with `type(scope): summary` subjects (for example `feat(rules): check VND amounts and local dates`), push `feat/money-date-rules`, open the PR with the body from `.orpus/templates/pr-body.md` marked owner-review, and send `[PR ready]`. Check: `orpus check <pr>`
 
 ---
@@ -137,3 +137,4 @@
 
 Verified: Incomplete 9cd7d56 `npm test -- --maxWorkers=1` - tasks 0.2, 6.2 and 6.3 wait for PR 4; the last run passed
 - Merge 0.2, 2026-12-30: `origin/main` at d9791d7 (standalone-test-build, PR 4) merged with no conflict as c6b4631. Rechecked by hand: `package.json` keeps PR 4's `android:build` and `android:verify` scripts and this change's `posttest` and Jest `testPathIgnorePatterns`; `docs/setup.md` keeps the zone-run sentences and PR 4's two-APK, test-APK and backup sections; `.dev/project.md` keeps the new Architecture paragraph and PR 4's build-command rows; `docs/context.md` keeps PR 4's four decision rows (with the pending APK publishing decision unchanged) before the provisional-defaults section.
+- Gates 6.2 on the merged head a075355 (Node 24.24.0, npm 11.21.3, 2 Jest workers): naming test, branch and title, 16 subjects with 0 failed; prototype digest matches; `dev-spec.js validate` 5 specs, 0 failed; `npm ci` exit 0 with the lockfile unchanged; typecheck exit 0; `"strict": true`; `npm test` and `npm test -- --ci` exit 0 with 67 tests and the zone line; 27 test criteria and 5 command criteria pass; zone runner proof after `npm ci` in a scratch copy: baseline 0, UTC fault 1, renamed 1, skip 1, LA in UTC 1, restored 0. Not run: Android prebuild, build and verify, and the two device criteria (no Gradle or emulator for this worker); the CI criterion runs after the push.
