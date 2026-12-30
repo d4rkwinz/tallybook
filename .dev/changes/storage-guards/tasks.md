@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [15/18]
+## Progress: [16/18]
 
 ## 0. Contract
 
@@ -43,7 +43,7 @@
 
 ## 8. Documents and handoff
 
-- [ ] 8.1 Correct the `CHECK` bullet of `DATA_MODEL.md` "Built in migration 1" (the date check from year 0001; an older version 1 file is refused); add to the decision log in `docs/context.md` one row, status "Lead default, not an owner decision", saying that migration 1 changed in place before real data, and that a version 1 file made before the date check is refused at open with `version 1 made before the date check` and removed by uninstalling the app; remove `data` from the planned list in `.dev/project.md` Architecture. Check: criterion `documents-match-schema`
+- [x] 8.1 Correct the `CHECK` bullet of `DATA_MODEL.md` "Built in migration 1" (the date check from year 0001; an older version 1 file is refused); add to the decision log in `docs/context.md` one row, status "Lead default, not an owner decision", saying that migration 1 changed in place before real data, and that a version 1 file made before the date check is refused at open with `version 1 made before the date check` and removed by uninstalling the app; remove `data` from the planned list in `.dev/project.md` Architecture. Check: criterion `documents-match-schema`
 - [ ] 8.2 Run `npm run typecheck`, `npm test -- --maxWorkers=1` with Node 24.24.0, `node .github/pr-naming/standard.cjs check --branch 'fix/storage-guards' --title '<title>'`, compare `shasum -a 256 prototype/lam-dem.html` with `README.md`, and check the staged file list. Check: all exit 0
 - [ ] 8.3 Device session (one build, one emulator): follow criterion `device-suite-run`; record the log file name (not its directory), the exit code, the five process numbers, the `sqlite` version line, both `verified` lines, the two grep counts of step 2, the migration journal size, the `spill-check` line, and the exit 0 of a second run of the script in the same session without reinstalling, in the PR body. Check: criteria `device-suite-run` and `device-spill-observed`
 
