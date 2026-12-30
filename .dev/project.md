@@ -45,8 +45,6 @@ The code has `src/app` (entry and language choice), `src/features/ledger` (the e
 
 The UI kit is in `src/shared/ui` (the Lam Đêm tokens and presentational components, guarded by `src/shared/ui/boundary.test.ts`), and test helpers such as the no-control detector are in `src/testing`.
 
-Run `/dev-workflow:init` with "Deep" analysis once application code exists to populate this section.
-
 ## Conventions
 
 ### Naming
