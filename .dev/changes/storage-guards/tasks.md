@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [8/18]
+## Progress: [9/18]
 
 ## 0. Contract
 
@@ -27,7 +27,7 @@
 
 ## 5. Description rule (F7)
 
-- [ ] 5.1 Write `src/shared/rules/description.surrogate.test.ts`, then add `lone-surrogate` to `DescriptionResult` and `checkDescription` in `src/shared/rules/entry.ts` (UTF-16 loop, before the length) and to `CreateRefusal` in `src/data/entryRepository.ts` · Test: `src/shared/rules/description.surrogate.test.ts`, `src/shared/rules/entry.test.ts` unedited
+- [x] 5.1 Write `src/shared/rules/description.surrogate.test.ts`, then add `lone-surrogate` to `DescriptionResult` and `checkDescription` in `src/shared/rules/entry.ts` (UTF-16 loop, before the length) and to `CreateRefusal` in `src/data/entryRepository.ts` · Test: `src/shared/rules/description.surrogate.test.ts`, `src/shared/rules/entry.test.ts` unedited
 
 ## 6. Guard cases and device suite (F4, S7)
 
@@ -70,6 +70,13 @@
 - Task 3.1 created `src/data/testing/storageGuardCases.ts` and `src/data/storageGuards.node.test.ts` with the first guard case; task 6.1 adds the other three. The helpers of `storageSuite.ts` are not exported, and exporting them would change shared-suite lines (criterion `suite-files-not-loosened`), so the guard module has its own small helpers.
 - Probe 4.1: `src/data/entryRepository.ts:193`: one event-loop turn before the write job is queued -> `a resolve or month read sent directly after a create runs after it` fails
 - Task 4.1 deleted the header comment of `src/data/entryRepository.ts`: it said the hash runs before the job, which is no longer true, and the comment rule says delete, not reword.
+- Probe 5.1: `src/shared/rules/entry.ts:66`: the surrogate test never runs -> `checkDescription refuses a lone surrogate and keeps whole emoji` fails
+### Reconciliation: Phase 5 (2026-12-30)
+**Planned tasks**: 1
+**Completed**: 1
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None
 ### Reconciliation: Phase 4 (2026-12-30)
 **Planned tasks**: 1
 **Completed**: 1

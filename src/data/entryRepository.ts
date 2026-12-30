@@ -28,7 +28,8 @@ export type CreateRefusal =
   | 'unknown-kind'
   | 'unknown-category'
   | 'category-kind-mismatch'
-  | 'too-long';
+  | 'too-long'
+  | 'lone-surrogate';
 
 export type SaveResult =
   | ({ status: 'committed'; replayed: boolean } & EntryOutcome)
