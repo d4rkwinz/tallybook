@@ -123,3 +123,16 @@
 **Risks identified**: The PR 4 tester shares this Mac, so Jest runs one file or one full run at a time with one worker; no test timed out.
 **Plan adjustments**: None. Typecheck and `npm test -- --maxWorkers=1` pass (55 tests and the three zone runs); no new TODO comment.
 - Docs 6.1: eight default rows in a new decision log section of `docs/context.md` dated 2026-12-30, each with the status "Default set by the coordinating agent, not an owner decision"; Pending decisions no longer asks to confirm the bound or the matrix. `TECHSTACK.md` lines 9, 13 and 24, `DATA_MODEL.md` (bound, and category codes checked in the rules and the repository, not in CHECK) and `docs/delivery.md:7` point to the recorded defaults. The `docs/setup.md` sentences were checked: `npm test --ignore-scripts -- <file>` and `npx jest <file>` run no zone run. Relative links: 67 checked, 0 missing. C27 prints `out-of-scope-untouched`.
+
+### Gates before PR 4 merges (head 9cd7d56, Node 24.24.0, npm 11.21.3)
+- Naming: `standard.cjs test` passed; branch and title check exit 0; 13 commit subjects, 0 failed.
+- Prototype digest matches README: 16b5e7742ff9433f4f28b6e631a9521f54e75a0881b482b4cdef2ad2c8310f54.
+- `dev-spec.js validate` exit 0 (5 specs, 0 failed).
+- `npm ci` exit 0, `package-lock.json` unchanged. `npm run typecheck` exit 0. `npx tsc --showConfig` contains `"strict": true`.
+- `npm test -- --maxWorkers=1` and `npm test -- --ci --maxWorkers=1` exit 0: 55 tests, then the three zone runs and the zone line. One worker because the PR 4 tester shares this Mac; no test timed out.
+- The 27 test criteria pass by file and name; the command criteria zone-runs, zone-runs-ci-form, typecheck-local, strict-mode and out-of-scope-untouched pass.
+- zone-runs-catch-utc and zone-runs-count-and-guard, scratch copy with `npm ci`: baseline 0; UTC fault 1; renamed file 1; `it.skip` 1 with the count message; LA child in UTC 1 with the guard failing; restored 0.
+- Not run: `npm run android:prebuild`, `npm run android:build`, `npm run android:verify`, clock-refresh-on-device, clock-zone-change-foreground-on-device (no Gradle or emulator for this worker), and ci-typecheck-and-test (no push yet).
+- Rerun all gates on the head after `origin/main` with PR 4 is merged in (task 0.2).
+
+Verified: Incomplete 9cd7d56 `npm test -- --maxWorkers=1` - tasks 0.2, 6.2 and 6.3 wait for PR 4; the last run passed
