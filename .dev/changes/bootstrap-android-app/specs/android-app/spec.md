@@ -1,0 +1,105 @@
+# Delta for Android App
+
+## ADDED Requirements
+
+### Requirement: Android identity
+The application ID SHALL come from the app config and SHALL be com.kobiqx.tallybook. The minimum SDK SHALL be the Expo SDK 57 default of 24, and the build check SHALL fail if it differs. The app config SHALL turn OS backup off (`android.allowBackup: false`).
+
+#### Scenario: Debug APK carries the settled identity
+- WHEN the debug APK is built from a clean checkout with the documented commands
+- THEN `aapt2 dump badging` from build-tools 36.0.0 prints the line `package: name='com.kobiqx.tallybook'` (followed by its other fields) and exactly the line `minSdkVersion:'24'`
+
+#### Scenario: Identity drift fails the check
+- WHEN `scripts/verify-apk.sh` runs on the APK with an expected package, minimum SDK or Vietnamese label that differs from the APK
+- THEN it exits non-zero and names the field that differs
+
+#### Scenario: Backup off in the config
+- WHEN `app.json` is read
+- THEN `android.allowBackup` is `false`
+
+### Requirement: Launcher name follows device language
+The system SHALL show the launcher name Sổ Kỳ when the device language is Vietnamese and Tallybook when it is English. For any other device language it SHALL show Tallybook. The owner settled English as the fallback on 2026-12-30. For any device language list, the launcher name and the in-app text SHALL use the same language.
+
+#### Scenario: Vietnamese launcher name
+- WHEN the device language list is [vi-VN] and the launcher lists the app
+- THEN the app label is "Sổ Kỳ"
+
+#### Scenario: English launcher name
+- WHEN the device language list is [en-US] and the launcher lists the app
+- THEN the app label is "Tallybook"
+
+#### Scenario: Labels present in the APK
+- WHEN `aapt2 dump badging` from build-tools 36.0.0 runs on the debug APK
+- THEN it prints `application-label:'Tallybook'` and `application-label-vi:'Sổ Kỳ'`, the second generated from `res/values-b+vi/strings.xml`
+
+#### Scenario: Other device language
+- WHEN the device language list is [fr-FR]
+- THEN the launcher name is "Tallybook" and the visible text of the Ledger is English
+
+#### Scenario: Launcher and screen agree on a mixed list
+- WHEN the device language list is [fr-FR, vi-VN]
+- THEN the launcher name and the visible text of the Ledger are in the same language
+
+### Requirement: Supported app locales
+The app config SHALL use the expo-localization config plugin with Android `supportedLocales` en and vi. The plugin limits the packaged resources to en and vi, declares a `localeConfig`, which lists Tallybook in Android's per-app language settings, and adds `locale` to the main activity's `configChanges`.
+
+#### Scenario: Plugin configured
+- WHEN `app.json` is read
+- THEN its `plugins` include `expo-localization` with `supportedLocales.android` equal to ["en", "vi"]
+
+#### Scenario: Generated native config
+- WHEN `npm run android:prebuild` has run
+- THEN `android/app/build.gradle` limits resources to en and vi, `AndroidManifest.xml` declares `android:localeConfig`, and the main activity's `configChanges` contains `locale`
+
+### Requirement: Empty Ledger on launch
+The system SHALL open on the Ledger screen in its empty state. It SHALL show the app mark and the current local month, the Spent label with a zero amount in ₫, and the empty-history message. It SHALL use the Lam Đêm roles: a white canvas, #162235 main text and a #10213D summary with white amounts and #D2DEEF labels.
+
+#### Scenario: Vietnamese empty Ledger
+- WHEN the app opens on a device in Vietnamese in December 2026
+- THEN the screen shows "Tháng 12, 2026", "Đã chi", "0 ₫" and "Không có giao dịch." and no English text
+
+#### Scenario: English empty Ledger
+- WHEN the app opens on a device in English in December 2026
+- THEN the screen shows the English month label, "Spent", "0 ₫" and the English empty-history message (the drafts "December 2026" and "No transactions." until the copy is approved), and no Vietnamese text
+
+#### Scenario: Month follows the local clock
+- WHEN the clock adapter reports a local date of 2027-05-21
+- THEN the month label reads "Tháng 5, 2027" in Vietnamese and "May 2027" in English
+
+#### Scenario: No storage or entry actions
+- WHEN the empty Ledger is shown
+- THEN no database is opened and no control on the screen adds, edits or navigates. The add action is deferred to M1
+
+### Requirement: Language resolution
+The system SHALL choose the display language from the device's ordered language list. It SHALL use the first entry whose language code is `vi` or `en`. When no entry matches or the list is empty, it SHALL use English. It SHALL follow a language change made while the app runs. Because the plugin adds `locale` to `configChanges`, the activity is not recreated: `useLocales()` rerenders the same screen.
+
+#### Scenario: Vietnamese device
+- WHEN the device languages are [vi-VN]
+- THEN the resolved language is Vietnamese
+
+#### Scenario: English device
+- WHEN the device languages are [en-US]
+- THEN the resolved language is English
+
+#### Scenario: Unsupported first language with a supported second one
+- WHEN the device languages are [fr-FR, vi-VN]
+- THEN the resolved language is Vietnamese. Task 4.1 first confirms on the AVD that Android also picks Vietnamese for the launcher name with this list. If Android picks another language, task 4.1 changes the resolver, its test and this scenario to match Android
+
+#### Scenario: No supported language or missing language code
+- WHEN the device languages are [fr-FR], or an entry has no language code, or the list is empty
+- THEN the resolved language is English
+
+#### Scenario: Language changes while running
+- WHEN the device language list changes from [en-US] to [vi-VN] while the app is open
+- THEN the Ledger shows Vietnamese text when the user returns to it, without the app being restarted or reopened from the launcher
+
+### Requirement: Complete translations
+The system SHALL hold one string table per language with the same keys, and no value SHALL be empty. A missing key SHALL fail the type check.
+
+#### Scenario: Key parity
+- WHEN the Vietnamese and English tables are compared
+- THEN they have the same key set and every value is a non-empty string
+
+#### Scenario: Missing key
+- WHEN a key is removed from one table
+- THEN `npm run typecheck` fails

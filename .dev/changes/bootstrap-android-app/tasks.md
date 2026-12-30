@@ -1,0 +1,73 @@
+# Tasks: bootstrap-android-app
+
+## Progress: [0/15]
+
+## 0. Contract (after the lead approves, before any code)
+
+- [ ] 0.1 Propose the contract from `.dev/changes/bootstrap-android-app/criteria.draft.json` with `orpus contract propose --id bootstrap-android-app --branch feat/bootstrap-android-app --file <criteria> --owner-review`. The PR edits the owner-review files `docs/context.md`, `docs/delivery.md` and `.orpus/protocol/process-contract.md`. Wait for the tester's ACCEPT before writing code, and propose a new rev after a CHANGES ack. Check: `orpus contract show bootstrap-android-app` shows the ACCEPT ack
+
+## 1. Project skeleton
+
+- [ ] 1.1 Pin the newest Node 24 LTS patch in `.nvmrc`. Scaffold the Expo SDK 57 blank TypeScript template (`expo-template-blank-typescript@57.0.36`) into the repository root with npm, then delete the template's root `App.tsx`. Set `app.json`: `name` "Tallybook", `slug` "tallybook", `version` "0.1.0" (a proposal), `android.package` com.kobiqx.tallybook, `android.versionCode` 1 and `android.allowBackup` false. Keep the template icons unchanged. Install the runtime modules with `npx expo install expo-localization react-native-safe-area-context`, and add `["expo-localization", {"supportedLocales": {"android": ["en", "vi"]}}]` to `plugins`. Extend `.gitignore` with `node_modules/`, `.expo/`, `/android/` and `/ios/`. Check: `npx expo-doctor` passes, `npx expo install --check` reports no mismatch, and `git status` shows no file under `prototype/`
+- [ ] 1.2 Add the test tooling with `npx expo install jest-expo jest @types/jest @testing-library/react-native -- --save-dev` and `npm install --save-dev test-renderer@~1.2.0`. 1.3.x needs React 19.3 through react-reconciler 0.34, while SDK 57 pins React 19.2.3. Set the Jest preset `jest-expo`, `tsconfig.json` `strict: true` and `types: ["jest"]`, and the scripts `typecheck` (`tsc --noEmit`) and `test` (`jest`). Check: `npm ls test-renderer react` shows no invalid peer, `npm run typecheck` exits 0, and `npx tsc --showConfig` contains `"strict": true`
+
+## 2. Pure language rules and config (tests first)
+
+- [ ] 2.1 Write the failing tests for `resolveLanguage`: [vi-VN] → vi, [en-US] → en, [fr-FR, vi-VN] → vi, [fr-FR] → en, an entry with no code → en, and [] → en. Include a test named exactly "uses Vietnamese for a Vietnamese device and English for an English device", one named exactly "uses English for any other device language" (covering [fr-FR], a missing code and []), and one named exactly "resolves [fr-FR, vi-VN] to the language of the launcher name" (expects vi until task 4.1 records Android's launcher result). Then implement `src/app/i18n/language.ts` with `Language`, `FALLBACK_LANGUAGE = 'en'` (owner decision, 2026-12-30) and `resolveLanguage` · Test: `src/app/i18n/language.test.ts`
+- [ ] 2.2 Write the failing parity test named exactly "has the same non-empty keys in Vietnamese and English". Then implement `src/app/i18n/strings.ts` typed `Record<Language, Strings>` with `monthLabel`, `spent`, `emptyHistory` and `appName`, and a comment marking the English copy as a draft. Confirm that deleting a key fails `npm run typecheck` · Test: `src/app/i18n/strings.test.ts`
+- [ ] 2.3 Write the failing tests: 2026-12 → "Tháng 12, 2026" and "December 2026", 2027-05 → "Tháng 5, 2027" and "May 2027", plus January. Then implement `src/app/i18n/formatMonth.ts` from tables, without `Intl` · Test: `src/app/i18n/formatMonth.test.ts`
+- [ ] 2.4 Write the failing config test. `app.json` must have `android.package` com.kobiqx.tallybook, `android.allowBackup` false, `name` equal to `strings.en.appName` and `locales.vi` pointing to `locales/vi.json`, whose `android.app_name` equals `strings.vi.appName`. The `expo-localization` plugin entry must have `supportedLocales.android` equal to ["en", "vi"]. The backup and plugin assertions are in one test named exactly "turns OS backup off and configures expo-localization for en and vi". Then add `locales/vi.json` and the `locales` key · Test: `src/app/appConfig.test.ts`
+
+## 3. Screen and wiring (tests first)
+
+- [ ] 3.1 Write the failing component tests. With vi strings and 2026-12, the screen shows "Tháng 12, 2026", "Đã chi", "0 ₫" and "Không có giao dịch.". With en strings, it shows "December 2026", "Spent", "0 ₫" and "No transactions.". No element has the accessibility role button or link, and each language's render contains no text from the other table. Then implement `src/features/ledger/LedgerScreen.tsx` with the Lam Đêm roles (`DESIGN.md:9-15`): a folded-mark glyph marked decorative, the month header, the #10213D summary with Spent and 0 with a smaller ₫, and the empty message. Add no add control; it is deferred to M1 · Test: `src/features/ledger/LedgerScreen.test.tsx`
+- [ ] 3.2 Write the failing App tests with mocked `expo-localization` `useLocales` and a mocked clock adapter. vi gives the Vietnamese screen, en gives the English screen, fr gives the English screen and [fr, vi] gives the Vietnamese screen. Changing the mock from en to vi and rerendering shows Vietnamese. Include a test named exactly "shows the empty Ledger in the device language". Add a test named exactly "shows the month of the local clock in each language": with the clock adapter mocked to 2027-05-21, it expects "Tháng 5, 2027" in Vietnamese and "May 2027" in English. Add a test named exactly "opens no database and renders no control". It asserts three things: package.json lists no expo-sqlite or other SQLite package, no file under `src/` imports one (scanned in the test), and the rendered App has no element with the role button or link and no TextInput. Then implement `src/platform/locale.ts` (`useDeviceLanguageCodes`), `src/platform/clock.ts` (`currentLocalMonth`, local time), `src/app/App.tsx` (SafeAreaProvider, StatusBar, wiring) and `index.ts` · Test: `src/app/App.test.tsx`
+
+## 4. Build check and CI
+
+- [ ] 4.1 Add the npm scripts `android:prebuild` (`expo prebuild --platform android`), `android:build` (`cd android && ./gradlew assembleDebug`), `android:verify` (`scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk`) and `android` (`expo run:android`).
+  - First, before the rest of this task, run the [fr, vi] check. Build, install on Pixel_API_36, set the device language list to exactly [Français (France), Tiếng Việt] and read the launcher label. Record the result in `docs/setup.md` (the list, the device, the image and the label seen). If Android shows Tallybook rather than Sổ Kỳ, change `resolveLanguage` and the test "resolves [fr-FR, vi-VN] to the language of the launcher name" to expect en, so the launcher and the screen agree, and note it in the PR.
+  - Inspect the generated `android/app/src/main/res/values-b+vi/strings.xml`, `res/xml/locales_config.xml`, the `resourceConfigurations` line in `android/app/build.gradle` and the main activity's `configChanges`.
+  - Write `scripts/verify-apk.sh`. It uses aapt2 from `$ANDROID_HOME/build-tools/36.0.0` (the version React Native 0.86.3 pins; CI runners also carry newer ones). It reads the expected values from the environment variables `EXPECT_PACKAGE` (default com.kobiqx.tallybook), `EXPECT_MIN_SDK` (default 24), `EXPECT_LABEL` (default Tallybook) and `EXPECT_LABEL_VI` (default Sổ Kỳ).
+  - The script asserts that a badging line starts with `package: name='<EXPECT_PACKAGE>'`, and that whole lines equal `minSdkVersion:'<EXPECT_MIN_SDK>'`, `application-label:'<EXPECT_LABEL>'` and `application-label-vi:'<EXPECT_LABEL_VI>'`. On any mismatch it exits 1 and prints `mismatch <field>: expected <value>, found <value>`. On success it prints `verified com.kobiqx.tallybook`.
+  - Run the `prebuild-native-config` command of the contract after `CI=1 npm run android:prebuild`, and check that it prints `native-config-ok`.
+  - Check: `npm run android:verify` exits 0 on the local debug build. Each of `EXPECT_PACKAGE=com.example.wrong`, `EXPECT_MIN_SDK=23` and `EXPECT_LABEL_VI=Wrong` makes it exit non-zero and name its field.
+- [ ] 4.2 Write `.github/workflows/ci.yml` (name CI) for `pull_request` and for `push` to main.
+  - Permissions are `contents: read`, with no secrets and no `pull_request_target`. Concurrency is the group `ci-${{ github.ref }}` with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. Checkout uses `persist-credentials: false`.
+  - Job `typecheck-and-test`: ubuntu-latest, `timeout-minutes: 15`. It runs checkout, setup-node with `node-version-file: .nvmrc` and the npm cache, `npm ci`, `npm run typecheck` and `npm test -- --ci`.
+  - Job `android-debug-build`: ubuntu-latest, `timeout-minutes: 60`. It runs checkout, setup-node, setup-java with Temurin 17, and `gradle/actions/setup-gradle` pinned to a full commit SHA (v6.5.0 is `e8fca55a592a1b6a1217db26eec54c8faaf5aceb` today; re-check when writing). Then `npm ci`, `npm run android:prebuild`, `npm run android:build` and `npm run android:verify`.
+  - No step has `continue-on-error` or `|| true`.
+  - Check: both jobs are green on the PR head. Record each job's wall time in the PR body (the 10–15 minute estimate is unmeasured). In a scratch copy, a planted failing assertion and a planted type error each make the same commands exit non-zero.
+
+## 5. Docs and device check
+
+- [ ] 5.1 Update the docs and gate files.
+  - Write `docs/setup.md` with a toolchain table (Node from `.nvmrc`, npm, JDK, Android SDK platform, build-tools 36.0.0, NDK, Gradle wrapper) and a direct-dependency table copied from `package-lock.json`.
+  - Its steps cover install, test, build, run (`npm run android` starts Metro, which a debug APK needs), verify-APK, and switching the device language with an exact list for each step.
+  - Its known limitations: English copy draft, add action deferred to M1, template icon, version 0.1.0 as a proposal. It also records that the expo-localization plugin adds Tallybook to Android's per-app language settings, and keeps "current default, not an owner approval" for SDK 57 and API 24.
+  - Link `docs/setup.md` from `TECHSTACK.md` and the `README.md` document map.
+  - Update `.dev/project.md`: line 7 (no application code), Tech Stack, Testing and Build Commands.
+  - Replace "There is no build command yet" in `docs/delivery.md:27` with a pointer to `docs/setup.md`.
+  - In `.orpus/protocol/process-contract.md`, change only the Gates section. Add the install (`npm ci`), typecheck, test, Android build and APK verify commands, and replace the "no application code yet" sentence.
+  - Add two rows to the `docs/context.md` decision log. The first is an owner decision dated 2026-12-30: a device in neither Vietnamese nor English uses English (launcher Tallybook). The second is a separate builder choice for this slice, not an owner decision: a plain debug build without expo-dev-client instead of the recommended development build, because a development build opens its launcher rather than the Ledger.
+  - The dependency table lists every name under `dependencies` and `devDependencies` of `package.json`. `docs/setup.md` also keeps the [Français (France), Tiếng Việt] launcher result from task 4.1.
+  - Check: the relative links resolve, and every dependency version in the table equals `package-lock.json`. `grep -n "no application code" .orpus/protocol/process-contract.md` prints nothing, and `git diff` of `.orpus/` touches only `protocol/process-contract.md`.
+- [ ] 5.2 On Pixel_API_36, follow `docs/setup.md` from a fresh clone. Set the device language list to exactly [Tiếng Việt]: the launcher shows Sổ Kỳ and the app shows the Vietnamese empty Ledger. With [English (United States)]: Tallybook and the English screen. With [Français (France)]: Tallybook and the English screen. With [Français (France), Tiếng Việt]: the launcher and the screen use the same language. With the app open on [English (United States)], change the list to [Tiếng Việt] and return to the app: the screen is Vietnamese without a relaunch. Record the device, image, lists, time and observations in the PR body. Check: by hand, emulator only
+- [ ] 5.3 Run every gate of `.orpus/protocol/process-contract.md` on the head: `node .github/pr-naming/standard.cjs test`, `node .github/pr-naming/standard.cjs check --branch feat/bootstrap-android-app --title 'feat(app): open an empty Ledger on Android'`, the same check with `--title` set to each commit subject, `shasum -a 256 prototype/lam-dem.html` equal to the README digest, `git diff --quiet origin/main -- prototype/`, the dev-workflow `dev-spec.js validate`, and `npm ci`, `npm run typecheck`, `npm test`, `npm run android:prebuild`, `npm run android:build` and `npm run android:verify`. Also check that the staged file list has no personal paths, emails or session IDs. Check: each command's output is recorded for `[PR ready]`, and a gate that cannot run is reported as not run
+- [ ] 5.4 Commit with `type(scope): summary` subjects, push the branch, and open the PR titled `feat(app): open an empty Ledger on Android` with the body from `.orpus/templates/pr-body.md`. The body has no personal paths, emails or session IDs and notes that the PR is owner-review. Send `[PR ready]` per the handoff protocol with each gate command and its result on the pushed head. Check: `orpus check <pr>`
+
+---
+
+## Notes
+
+- TDD: in every task of phases 2 and 3, the tests are written and run red before the code.
+- Task 0.1 happens after the lead approves the proposal and before any code.
+- Phase 1 has no behavior to test. It is checked by the commands named in each task.
+- Only `npm` is used. `package-lock.json` is the one lockfile, and no `yarn.lock` or `pnpm-lock.yaml` may appear.
+- The English fallback was settled by the owner on 2026-12-30. The English copy itself is still a draft.
+- Apply base: 896e48578007f282c0229e096c34728599a52505
+- Mode: tdd
+- Review: external
+- Test command: npm test
+- Companion skills: loaded none; not installed react-native-skills
+- Divergence: the English copy is marked as a draft in `docs/setup.md`, not with a comment in `strings.ts`, because the comment rule allows no such comment.
