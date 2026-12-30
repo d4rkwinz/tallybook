@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [8/16]
+## Progress: [9/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -28,7 +28,7 @@
 
 ## 5. Clock and App (tests first)
 
-- [ ] 5.1 Write `src/platform/clock.zones.test.ts`: a guard that compares the offsets of `new Date(2027, 0, 15)` and `new Date(2027, 6, 15)` with the expected pair for `EXPECTED_TZ` (Asia/Ho_Chi_Minh -420/-420, America/Los_Angeles 480/420, Pacific/Kiritimati -840/-840), and the local date at 00:30 and 23:30 local time through `localToday` with and without the zone argument. Update `src/platform/clock.test.ts` for `localToday` (machine zone, explicit zones, unknown zone falls back). Run red, then replace `currentLocalMonth` with `localToday(now, timeZone)` in `src/platform/clock.ts` and add `deviceTimeZone()` to `src/platform/locale.ts` · Test: `src/platform/clock.zones.test.ts`
+- [x] 5.1 Write `src/platform/clock.zones.test.ts`: a guard that compares the offsets of `new Date(2027, 0, 15)` and `new Date(2027, 6, 15)` with the expected pair for `EXPECTED_TZ` (Asia/Ho_Chi_Minh -420/-420, America/Los_Angeles 480/420, Pacific/Kiritimati -840/-840), and the local date at 00:30 and 23:30 local time through `localToday` with and without the zone argument. Update `src/platform/clock.test.ts` for `localToday` (machine zone, explicit zones, unknown zone falls back). Run red, then replace `currentLocalMonth` with `localToday(now, timeZone)` in `src/platform/clock.ts` and add `deviceTimeZone()` to `src/platform/locale.ts` · Test: `src/platform/clock.zones.test.ts`
 - [ ] 5.2 Write `scripts/jest-time-zones.cjs`. For each of Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati it runs `spawnSync(process.execPath, [<local jest/bin/jest.js>, 'src/platform/clock.zones.test.ts', '--ci', '--json', '--outputFile', <temp file>, '--testPathIgnorePatterns', '/node_modules/'])` with `TZ` and `EXPECTED_TZ` set only in the child's `env`, files first and the option last. It fails with the child's exit code, or with 1 and a message about the test count when the number of PASSED tests in the JSON (`numPassedTests`) differs from the expected count, so a skipped or missing test fails the run. On success it prints `zone runs passed: Asia/Ho_Chi_Minh, America/Los_Angeles, Pacific/Kiritimati`. In `package.json` add only `"posttest": "node scripts/jest-time-zones.cjs"` and the Jest option `"testPathIgnorePatterns": ["/node_modules/", "\\.zones\\.test\\.tsx?$"]`. Check: `npm test` prints the line and exits 0, the three steps of C20 and both steps of `zone-runs-count-and-guard` hold in a scratch copy, and `npm test -- --ci` prints the same line
 - [ ] 5.3 Write `src/platform/useLocalToday.test.tsx` with "refreshes today when the app returns to the foreground", "refreshes today at local midnight while open", "follows a clock or zone change within a minute while open" and "removes its listener and timer on unmount" (fake timers with a set system time, mocked `AppState` and a mocked `deviceTimeZone`). Run red, then implement `src/platform/useLocalToday.ts`: a refresh when the effect starts, a refresh on AppState `active`, and one self-renewing timeout of `60000 - (Date.now() % 60000)` · Test: `src/platform/useLocalToday.test.tsx`
 - [ ] 5.4 Write `src/app/App.month.test.tsx` with "updates the shown month when local today moves to the next month". Run red, then switch `src/app/App.tsx` to `useLocalToday`, `monthOf` and the moved `formatMonth`, and update the clock mock in `src/app/App.test.tsx`. The three tests "shows the empty Ledger in the device language", "shows the month of the local clock in each language" and "opens no database and renders no control" keep these exact names, because the contract names them · Test: `src/app/App.month.test.tsx`
@@ -106,3 +106,6 @@
 **Discovered tasks**: None
 **Risks identified**: None
 **Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
+- Divergence 5.1: the jest `testPathIgnorePatterns` entry of task 5.2 lands here, so that `npm test` stays green at this commit without the zone variables; task 5.2 adds `posttest` and the runner. `src/platform/locale.test.ts` is added for `deviceTimeZone`. App reads `monthOf(localToday())` until task 5.4, and its clock mock returns a `LocalDate`.
+- Tests 5.1: the zone file has 3 tests (guard, with the zone argument, without it), each over 00:30 and 23:30 on 15 January and 21 May 2027.
+- Probe 5.1: `src/platform/clock.ts:26`: the date is read from `toISOString()` -> `reads the local date at 00:30 and 23:30 with the zone argument` fails in all three zones
