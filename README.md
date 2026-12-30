@@ -4,7 +4,7 @@ A personal spending ledger with a monthly budget, analysis and recurring fees. �
 
 **Implementation handoff · documentation, prototype and a first Android slice.** React Native, Android v1 first, iOS later. Start with the [technology choices](TECHSTACK.md), [architecture](ARCHITECTURE.md) and [data model](DATA_MODEL.md). Resolve M1 decisions in the [decision log](docs/context.md), then follow the [first slice](docs/delivery.md).
 
-The owner approved [Lam Đêm (Midnight Navy)](prototype/lam-dem.html) on 2026-12-29. Open the file locally in a browser. The two synchronized views start on Ledger and Recurring in one app. Reload to restore fictional examples. The prototype itself has no installable app or verified device behavior. A debug Android app that opens the Ledger of the current month now builds from this repository; see [setup, build and checks](docs/setup.md).
+The owner approved [Lam Đêm (Midnight Navy)](prototype/lam-dem.html) on 2026-12-29. Open the file locally in a browser. The two synchronized views start on Ledger and Recurring in one app. Reload to restore fictional examples. The prototype itself has no installable app or verified device behavior. A debug Android app that opens the Ledger of the current month and records entries for local today through its Add tab now builds from this repository; see [setup, build and checks](docs/setup.md).
 
 | Question | Canonical document |
 | --- | --- |

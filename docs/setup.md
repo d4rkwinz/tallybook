@@ -172,12 +172,40 @@ The app follows a language change without a restart. The expo-localization confi
 
 The plugin also lists Tallybook in Android 13+ per-app language settings (**Settings > System > Languages > App languages**). The per-app language setting was not checked in this slice.
 
+## Record an entry on the emulator
+
+The app has two tabs: **Sổ** / **Ledger** and **Ghi** / **Add** (named "Ghi giao dịch" / "Record an entry"). Add opens the form "Ghi nhanh" / "Quick entry" for local today: the kind, the amount (its parsed value shows below the field), the category for an expense, the date as text and a note. Lưu / Save stores the entry; the Ledger then shows its month with "Đã lưu." / "Saved.". A save that has not settled after 2 s shows "Still saving", and after 15 s advice to swipe the app away from recent apps and check the Ledger before entering it again. Leaving a save that has not settled keeps the draft, shows a banner above the Ledger and Add opens it again. Back on a typed form asks "Bỏ giao dịch đang nhập?" / "Discard this entry?"; back on an unchanged form leaves at once.
+
+### Device session of record-entry-form
+
+The tester runs the three device criteria of record-entry-form (`device-save-release`, `device-kill-recreate-swipe`, `device-clock-last`) in one session, after one build, on one Pixel_API_36 emulator (image google_apis_playstore, started with `-no-snapshot-save`) with the release-variant test APK of the head. The criteria in `.dev/changes/record-entry-form/criteria.draft.json` (in the archive after the change is archived) hold every step; in short:
+
+1. Set `S=emulator-<port>`, stop unless `adb devices` lists it as an emulator, and use `adb -s $S` in every call, because a phone may be attached. Build once ([Build both APKs](#build-both-apks)), uninstall, install the release-variant APK, and stream `adb -s $S logcat -b main,system,crash,events -v threadtime,uid` to a file from before the first launch.
+2. In Vietnamese: save Ăn uống 45.000 with the note cafe-sang and Thu 900.000 with the note luong-thang, with a screenshot after each save; an entered 10.000.000.000 is refused inline; back on a clean form, a typed form and the Ledger; one tap on Lưu with the soft keyboard shown; force-stop and relaunch; English; font scale 2.
+3. Kill the app at 0, 0.05, 0.1, 0.2 and 0.5 s after a tap on Lưu, with the amounts 12.301 to 12.305, and count the rows and the Đã chi total before and after; change the font size with a typed draft; swipe the app away from recent apps and compare `pidof` before and after.
+4. Last, saving nothing: with automatic time off, set the clock to 31 December 23:58, 1 January 00:02 and back to 31 December 23:59, and read the month and the form's date after each return to the foreground; restore automatic time as a cleanup step.
+
+What each step measures, and what the platform does to the result:
+
+| Claim | What is measured | Platform effects |
+| --- | --- | --- |
+| No `FATAL EXCEPTION`, fatal signal, ANR, `ReactNativeJS` error or SQLite error | The logcat files streamed from before the first launch and again after any emulator restart; the ANR line in all the files (ActivityManager writes it under the system uid), the rest in the lines of the app's uid, shown as N or `u0_a<N minus 10000>` | The database uses `journal_mode` delete, so a kill during a write gives the notice (539), a rollback journal recovered. A SQLite line whose code modulo 256 is 27 (notice) or 28 (warning) is recorded, not failed; any other SQLite code fails. Every other E line of the uid is recorded with a judgement |
+| The Ledger is hidden while Add shows | A `uiautomator dump` with Add shown and the form untouched, against the Ledger dump taken just before | Absent: the month title and the two totals exactly as the Ledger dump shows them, "Đã chi", "Đã thu", and the notes cafe-sang and luong-thang (ASCII, because `adb input text` types ASCII only). Expected: the tab labels, the category names of the picker and the date line. 'could not get idle state' is repeated up to 3 times |
+| No reading message after a save | The screenshots taken after each save | Only what a screenshot shows is claimed; a message shorter than the gap between screenshots is not |
+| One tap on Lưu saves with the keyboard open | Any one of `mInputShown=true`, the InputMethod window visible in `dumpsys window windows`, or a screenshot with the soft keyboard (the screenshot decides); the row count after the tap | `show_ime_with_hard_keyboard` 1 first; then `hw.keyboard=no` in the AVD's `config.ini`, after a backup of that file, because the AVD may be shared with another project; the file is restored byte for byte at the end of the session |
+| A kill leaves the entry once or not at all | The row count and the Đã chi total before and after each run, a different amount per delay | A difference of 1 is a kill after `COMMIT`; 0 is 'not stored' (the kill came first, or the tap was not delivered: `input` and `am` are two processes) and nothing more is claimed. The proof for both sides is the storage suite's kill tests (`src/data/kill.node.test.ts`) |
+| A typed draft survives a font size change | The form after the change | A `wm_create_activity` or `wm_relaunch_activity` line of the events buffer says whether the activity was recreated; it is recorded; the values are compared either way; the Jest remount tests cover the logic |
+| The process ends on a swipe from recents | `pidof` before and after, once `dumpsys activity recents` shows the task gone (the swipe is repeated up to 3 times) | If the task is gone and the platform keeps the process, the swipe-away copy is untrue for this build: the criterion fails and the copy must name Force stop in a new revision; that is a defect of the copy, not of the measurement |
+| The clock moves over a month end | Screenshots of the month and the form's date, in the year of the Mac's date, the epoch computed for `persist.sys.timezone` | `cmd alarm set-time` or Settings by hand; either way counts and is recorded. The resync after automatic time is a recorded cleanup step, not judged; the session length decides nothing |
+
 ## Known limitations
 
 - The English copy ("Spent", "No transactions.", "December 2026") is a draft until the owner approves the translated copy before release.
 - The Ledger's state messages in both languages (opening, reading, the stall line, the open and read errors, the stored value problem and the overflow) are draft copy until the owner approves them before release.
 - The swipe-away advice of the read error and the stall line, and the TalkBack announcements of the Ledger's live regions, are not proven on a device yet; record-entry-form checks them.
-- The Ledger has no add action. It is deferred to M1 together with entry recording.
+- The texts of the Add form and the shell in both languages are draft copy until the owner approves them before release. This includes the second sentence of the earlier-version notice, "Giao dịch bạn vừa nhập chưa được lưu. Hãy xem Sổ và nhập lại nếu cần." / "The entry you just typed was not saved. Look at the Ledger and enter it again if you need it.", which was added after the approval of the record-entry-form proposal.
+- The form records entries for local today only. Another day, past months and month navigation come with record-entry-date; until then a save dated the last day of a month and retried after midnight keeps its date: the Ledger shows that month once, with the notice and "Về tháng hiện tại" / "Back to the current month", and cannot go back to it later.
+- The Add form, the banners and the discard question are checked in Jest; the device session of record-entry-form above has not run yet.
 - The launcher icon is the Expo template icon.
 - Version 0.1.0 and versionCode 1 are proposals.
 - The debug APK needs Metro. The release-variant test APK opens without it, but it is signed with the public template key and is not a release.

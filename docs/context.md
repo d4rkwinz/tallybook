@@ -65,6 +65,29 @@ The coordinating agent set these defaults for the Ledger changes of PR 11 and of
 | Lead default of PR 11, not an owner decision | When both month reads fail, the Ledger shows a read error first, then a stored value problem (with every ID), then an overflow. |
 | Not proven on a device | The swipe-away words and the TalkBack announcements of the Ledger's live regions are checked in Jest only. Whether swiping the app away from recent apps ends its process (the `pidof` step) and what TalkBack says are checked on a device in record-entry-form; if the process survives the swipe, that change rewrites the copy to name Force stop in Settings. |
 
+## Decision log · 2026-12-31 · record entry form
+
+The coordinating agent set these defaults for record-entry-form, the Add form for local today. None is an owner decision; the owner can overrule each one.
+
+| Status and source | Choice and consequence |
+| --- | --- |
+| Lead default 1, not an owner decision | Three changes in this order: ledger-refresh-and-kit, record-entry-form, record-entry-date. This one records entries for local today only, taken at the press of Save; past days and months come with record-entry-date. |
+| Lead default 2, not an owner decision | A draft with an unsettled save does not end when the person leaves, and Add opens it again. For this case it replaces the default "A draft lives only while its form is open" above and two rows of the storage result table. A remounted App shows an open draft on Add. |
+| Lead default 3, not an owner decision | A typed draft asks "Bỏ giao dịch đang nhập?" / "Discard this entry?" before it is discarded; an unchanged form leaves without a question. |
+| Lead default 4, not an owner decision | The amount field has no live grouping; the parsed amount shows below it. |
+| Lead default 5, not an owner decision | The category is a radio picker (from ledger-refresh-and-kit). |
+| Lead default 6, not an owner decision | A small navigation state in `src/app`, without a navigation library; decided again at the start of M2. |
+| Lead default 7, not an owner decision | The Ledger stays mounted under Add. |
+| Lead default 8, not an owner decision | The advice comes after 15 s and names the action: swipe the app away from recent apps. The device session proves that the process ends; if it does not, the copy names Force stop in Settings in a new revision. |
+| Lead default 9, not an owner decision | "Đã lưu." / "Saved." shows after every committed save. |
+| Lead default 10, not an owner decision | Every text of the form and the shell is listed in both languages in the proposal; the Vietnamese copy is a draft for the owner. |
+| Lead default 11, not an owner decision | New whole-App tests have a limit of 20 s from the start; no existing test's limit is raised. |
+| Lead default 12, not an owner decision | The form follows the prototype's title "Ghi nhanh" and back arrow. |
+| Lead default 13, not an owner decision | The build of this change is not given to the owner before the M1 exit check. |
+| Lead default 14, not an owner decision | A process that ends during a save gives no message after the restart: the entry is stored once or not at all, the draft is lost, and the person must look at the Ledger. |
+| Lead answer a, not an owner decision | A resolve that finds another command's entry under the draft's operation ID (amount, kind, category, date or note differ; the note compared after NFC) ends the draft with the earlier-version notice, never with "Đã lưu.", and the Ledger shows that entry's month and kind. The notice gets a second sentence, draft copy added after the approval: "Giao dịch bạn vừa nhập chưa được lưu. Hãy xem Sổ và nhập lại nếu cần." / "The entry you just typed was not saved. Look at the Ledger and enter it again if you need it." |
+| Lead answer b, not an owner decision | In the ID error (no operation ID could be made), leaving a typed draft asks, and Discard ends the draft with no write; nothing is in flight. |
+
 ## Pending decisions
 
 The amount bound for limit, plan and payment fields and the device matrix have provisional defaults (see above); the owner can confirm or overrule them, and the device matrix is revisited once the owner's phone is known. Before scheduling, confirm supported cycles, trial handling, edit and undo policy, alert timing and lock-screen privacy. Before release, approve translated copy, distribution channel and device coverage. App version numbers and alert defaults remain proposals.

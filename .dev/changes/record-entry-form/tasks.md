@@ -27,7 +27,7 @@
 
 ## 5. Docs and device
 
-- [ ] 5.1 `docs/context.md` rows (the fourteen lead defaults and the lead answers a and b), `docs/setup.md` (device steps of the three device criteria, with the measurement notes of `design.md`, draft copy), `README.md`, `.dev/project.md`, prototype digest · Check: criterion `docs-digest`
+- [x] 5.1 `docs/context.md` rows (the fourteen lead defaults and the lead answers a and b), `docs/setup.md` (device steps of the three device criteria, with the measurement notes of `design.md`, draft copy), `README.md`, `.dev/project.md`, prototype digest · Check: criterion `docs-digest`
 - [ ] 5.2 Device session by the tester: `device-save-release`, `device-kill-recreate-swipe`, `device-clock-last` (clock steps last)
 
 ---

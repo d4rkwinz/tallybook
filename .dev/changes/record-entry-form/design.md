@@ -85,7 +85,7 @@ The form shows local today from `useLocalToday` as text until the person edits a
 | Save running, Ledger mounted before it | Its last snapshot, with "Đang lưu một giao dịch…" above it |
 | Committed, refresh held | The old snapshot with "Đã lưu."; after 15 s the stall line of ledger-refresh-and-kit |
 | Committed, refresh done | The new total and row with "Đã lưu." |
-| Whole-App remount during a held save | "Đang đọc tháng…" with the banner; after 15 s both advices |
+| Whole-App remount during a held save | The Add tab with the locked form (the spec: an open draft shows on Add at mount); on leaving, "Đang đọc tháng…" with the banner, and after 15 s both advices |
 
 ## Existing tests with the shell (review change 4)
 
