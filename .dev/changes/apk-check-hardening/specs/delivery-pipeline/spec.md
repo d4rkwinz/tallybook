@@ -49,7 +49,7 @@ The system SHALL make the `android-debug-build` job print, after the APK check, 
 - THEN none says that publishing a test APK waits for, or is pending, a decision of the owner, and none invites a later change to publish an APK
 
 ### Requirement: Pipe-safe check of both APKs
-The system SHALL provide `scripts/verify-apk.sh`, which takes the debug APK and the release-variant APK as two required arguments and checks each one. It SHALL read aapt2 output through here-strings, with no pipe into `grep -q` or `grep -m`, so that a match early in a long output cannot fail through SIGPIPE under `pipefail`. It SHALL run on bash 3.2 and later. It SHALL allow the aapt2 binary to be overridden by the `AAPT2` environment variable for tests. For each APK it SHALL check the package, the minimum SDK, both launcher labels, the backup attributes and the rule files, finding each rule file by its resource name and never by a `res/xml/` path. Each rule resource SHALL have exactly one value, a file in the default configuration (`() (file) <path> type=XML`); any other value, a second value, or a value only in another configuration SHALL be a mismatch `<variant>:<resource>-variants` (a lead default, not an owner decision). Each rule file SHALL equal the one expected list, in order and with its nesting: the root element, then for `data_extraction_rules` the sections `cloud-backup` and `device-transfer` one level below it, each holding the nine excludes with `path="."` one level below the section, and for `full_backup_content` the nine excludes one level below the root; any difference SHALL be a mismatch `<variant>:<resource>:layout`. It SHALL read `android:allowBackup`, `android:dataExtractionRules` and `android:fullBackupContent` only from the `<application>` element, and SHALL report any `android:backupAgent` in the manifest as `<variant>:backupAgent`. It SHALL require `application-debuggable` in the debug APK. For the release-variant APK it SHALL also check the embedded bundle and the absence of `application-debuggable`. A failed `aapt2` dump of the badging, the manifest, the resources or a rule file SHALL be a mismatch.
+The system SHALL provide `scripts/verify-apk.sh`, which takes the debug APK and the release-variant APK as two required arguments and checks each one. It SHALL read aapt2 output through here-strings, with no pipe into `grep -q` or `grep -m`, so that a match early in a long output cannot fail through SIGPIPE under `pipefail`. It SHALL run on bash 3.2 and later. It SHALL allow the aapt2 binary to be overridden by the `AAPT2` environment variable for tests. For each APK it SHALL check the package, the minimum SDK, both launcher labels, the backup attributes and the rule files, finding each rule file by its resource name and never by a `res/xml/` path. Each rule resource SHALL have exactly one value, a file in the default configuration (`() (file) <path> type=XML`); any other value, a second value, or a value only in another configuration SHALL be a mismatch `<variant>:<resource>-variants` listing the values found, where `<resource>` is `data_extraction_rules` or `full_backup_content` (a lead default, not an owner decision). Each rule file SHALL equal the one expected list, in order and with its nesting, with depth measured from the root element and not from fixed indents, so that a file printed with an `N:` namespace line and every indent 2 deeper is judged the same: the root element, then for `data_extraction_rules` the sections `cloud-backup` and `device-transfer` in that order one level below it, each holding the nine excludes with `path="."` in the order root, file, database, sharedpref, external, device_root, device_file, device_database, device_sharedpref one level below the section, and for `full_backup_content` the same nine excludes one level below the root; any difference, including an exclude listed twice, SHALL be a mismatch `<variant>:<resource>:layout`. It SHALL read `android:allowBackup`, `android:dataExtractionRules` and `android:fullBackupContent` only from the `<application>` element, and SHALL report any `android:backupAgent` in the manifest as `<variant>:backupAgent`. It SHALL require `application-debuggable` in the debug APK. For the release-variant APK it SHALL also check the embedded bundle and the absence of `application-debuggable`. A failed `aapt2` dump of the badging, the manifest, the resources or a rule file SHALL be a mismatch.
 
 #### Scenario: Long output with an early match
 - WHEN aapt2 prints the expected badging lines first, followed by more than 1 MiB of other lines
@@ -68,31 +68,35 @@ The system SHALL provide `scripts/verify-apk.sh`, which takes the debug APK and 
 - THEN it prints the usage and exits 2
 
 #### Scenario: A rule resource with another value than one default file
-- WHEN `aapt2 dump resources` lists for a rule resource a second value such as a `(v31)` file, good or bad, a `(v31) @xml/other` reference, a `() @xml/other` reference beside a `(land)` file, or only a `(land)` file
-- THEN the script prints `mismatch <variant>:<resource>-variants` listing the values found, prints no verified line for that APK, and exits 1
+- WHEN `aapt2 dump resources` lists for a rule resource a second value such as a `(v31)` file, good or bad, a `(v31) @xml/other` reference, a `(v31) @null` reference, a `() @xml/other` reference beside a `(land)` file, or only a `(land)` file
+- THEN the script prints `mismatch <variant>:<resource>-variants` listing the values found, with `<resource>` `data_extraction_rules` or `full_backup_content` (for example `mismatch release:data_extraction_rules-variants`), prints no verified line for that APK, and exits 1
 
 #### Scenario: Rules out of order or nesting
-- WHEN a rule file has empty `cloud-backup` and `device-transfer` sections followed by excludes directly under the root, or `device-transfer` nested inside `cloud-backup`, or the excludes in another order
-- THEN the script prints `mismatch <variant>:<resource>:layout` and exits 1
+- WHEN `data_extraction_rules` has empty `cloud-backup` and `device-transfer` sections followed by excludes directly under the root, `device-transfer` nested inside `cloud-backup`, `device-transfer` before `cloud-backup`, two excludes in another order, or one exclude listed twice; or `full_backup_content` has two excludes in another order, one exclude nested in another, or one exclude listed twice
+- THEN the script prints `mismatch <variant>:data_extraction_rules:layout` or `mismatch <variant>:full_backup_content:layout` and exits 1
 
-#### Scenario: allowBackup false on another element
-- WHEN `<application>` has `android:allowBackup` true and another element has it false
-- THEN the script prints `mismatch <variant>:allowBackup` and exits 1
+#### Scenario: Correct rules printed with a namespace line
+- WHEN a correct `data_extraction_rules` file is printed with an `N: android=...` line above the root and every indent 2 deeper, as aapt2 36.0.0 prints a file that declares `xmlns:android`
+- THEN the script prints a verified line for that APK
+
+#### Scenario: Backup attributes on another element
+- WHEN `<application>` has `android:allowBackup` true and an `<activity>` has it false, or `android:dataExtractionRules` is only on an `<activity>`
+- THEN the script prints `mismatch <variant>:allowBackup` or `mismatch <variant>:dataExtractionRules` and exits 1
 
 #### Scenario: Backup agent declared
-- WHEN the manifest declares an `android:backupAgent`
-- THEN the script prints `mismatch <variant>:backupAgent` and exits 1
+- WHEN the manifest of the debug APK or of the release APK declares an `android:backupAgent`, printed as aapt2 36.0.0 prints a string attribute
+- THEN the script prints `mismatch <variant>:backupAgent` for that APK and exits 1
 
 #### Scenario: Debug slot holds a non-debuggable APK
 - WHEN the APK given as the debug APK has no `application-debuggable` line in its badging
-- THEN the script prints `mismatch debug:debuggable` and exits 1
+- THEN the script prints `mismatch debug:debuggable`, prints no verified line for the debug slot, and exits 1
 
 #### Scenario: A failed aapt2 dump
 - WHEN `aapt2 dump badging`, the manifest dump or `aapt2 dump resources` fails for an APK
 - THEN the script prints `mismatch <variant>:badging`, `<variant>:manifest` or `<variant>:resources` and exits 1
 
 ### Requirement: Test APK documented as not a release
-The system SHALL document in `docs/setup.md` how to build both APKs locally, check them with `npm run android:verify`, take the SHA-256 of each, check the release-variant signer against the template certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`, and install them. It SHALL state that the release-variant APK is a test build and not a release, that its key ships in the public Expo template, and that a permanent signing key must be decided before the first build that holds real data, because Android refuses an update signed with another key and there is no backup. It SHALL state that CI uploads no APK because the owner decided that no APK is published on GitHub in any form, the repository being public, and that testers build locally; say how two test builds are told apart; and say why cross-platform transfer stays off without its own rule section. Its Backup and transfer section, and `docs/context.md` next to the no-backup rule, SHALL state: the debug APK is debuggable, so `adb shell run-as` can copy its data on every Android version; on Android 12 and later, `adb backup` can copy it too, because Android then ignores `allowBackup` and both rule files for a debuggable app; on Android 11 and older, `allowBackup` false stops `adb backup`; never keep real data in a debug build.
+The system SHALL document in `docs/setup.md` how to build both APKs locally, check them with `npm run android:verify`, take the SHA-256 of each, check the release-variant signer against the template certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`, and install them. It SHALL state that the release-variant APK is a test build and not a release, that its key ships in the public Expo template, and that a permanent signing key must be decided before the first build that holds real data, because Android refuses an update signed with another key and there is no backup. It SHALL state that CI uploads no APK because the owner decided that no APK is published on GitHub in any form, the repository being public, and that testers build locally; say how two test builds are told apart; and say why cross-platform transfer stays off without its own rule section. Its Backup and transfer section, and `docs/context.md` next to the no-backup rule, SHALL state: the debug APK is debuggable, so `adb shell run-as` can copy its data on every Android version; on Android 12 and later, `adb backup` can copy it too, because Android then ignores `allowBackup` for a debuggable app that targets Android 12 or later, as this app does; on Android 11 and older, `allowBackup` false stops `adb backup`; never keep real data in a debug build.
 
 #### Scenario: Tester follows the docs
 - WHEN a tester follows the build, verify and install steps in `docs/setup.md` on a clean clone of a PR head
@@ -104,4 +108,4 @@ The system SHALL document in `docs/setup.md` how to build both APKs locally, che
 
 #### Scenario: Debug build limit documented
 - WHEN the Backup and transfer section of `docs/setup.md` and the no-backup row of `docs/context.md` are read
-- THEN both say that `run-as` can copy the data of a debug build on every Android version, that `adb backup` can on Android 12 and later and not on Android 11 and older, and never to keep real data in a debug build
+- THEN both say that `run-as` can copy the data of a debug build on every Android version, that `adb backup` can on Android 12 and later for a debuggable app that targets Android 12 or later, as this app does, and not on Android 11 and older, and never to keep real data in a debug build
