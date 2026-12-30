@@ -14,13 +14,6 @@ import { decodeEntry, ENTRY_COLUMNS, type StoredEntry } from './decodeEntry';
 import type { SqlDriver } from './sqlite/driver';
 import type { WriteHooks, WriteResult } from './sqlite/runner';
 
-// Entries are created once per operation ID. A create hashes its command
-// before the job, then, inside one write job: looks up the receipt first, so a
-// retry is answered from what is stored; validates with the money and date
-// rules; folds the month total of its kind with checked math; and inserts the
-// entry and its receipt. Every reason comes from this code path; an error's
-// message is never read.
-
 export type EntryOutcome =
   | { entry: StoredEntry; reason?: undefined }
   | { entry: null; reason: 'deleted' | 'stored-value-problem' };
@@ -35,7 +28,8 @@ export type CreateRefusal =
   | 'unknown-kind'
   | 'unknown-category'
   | 'category-kind-mismatch'
-  | 'too-long';
+  | 'too-long'
+  | 'lone-surrogate';
 
 export type SaveResult =
   | ({ status: 'committed'; replayed: boolean } & EntryOutcome)
@@ -98,7 +92,9 @@ const refuse = (reason: CreateRefusal | 'device-error', ids?: string[]): Answer 
 
 const GUARDED_AMOUNT = "CASE WHEN typeof(amount) = 'integer' AND amount BETWEEN 1 AND 9007199254740991 THEN amount END AS amount";
 
-const monthBounds = (month: LocalMonth): [string, string] => [`${month}-01`, `${month}-31`];
+const monthRange = (month: LocalMonth): [string, string] => [`${month}-`, `${month}.`];
+
+const MONTH_RANGE = 'localDate >= ? AND localDate < ?';
 
 async function readOutcome(driver: SqlDriver, id: string): Promise<EntryOutcome> {
   const row = await driver.get(`SELECT ${ENTRY_COLUMNS} FROM entry WHERE id = ?`, [id]);
@@ -164,9 +160,9 @@ function validate(command: CreateEntryCommand, today: LocalDate): Valid | Answer
 
 /** Refuses a save whose month total of its kind would leave the safe integers. */
 async function checkMonthTotal(driver: SqlDriver, valid: Valid): Promise<void> {
-  const [from, to] = monthBounds(monthOf(valid.localDate));
+  const [from, to] = monthRange(monthOf(valid.localDate));
   const rows = await driver.all<{ id: unknown; amount: unknown }>(
-    `SELECT id, ${GUARDED_AMOUNT} FROM entry WHERE kind = ? AND localDate BETWEEN ? AND ? ORDER BY id`,
+    `SELECT id, ${GUARDED_AMOUNT} FROM entry WHERE kind = ? AND ${MONTH_RANGE} ORDER BY id`,
     [valid.kind, from, to],
   );
   const bad = rows.filter((row) => !Number.isSafeInteger(row.amount)).map((row) => String(row.id));
@@ -174,6 +170,15 @@ async function checkMonthTotal(driver: SqlDriver, valid: Valid): Promise<void> {
   const total = checkedSum(rows.map((row) => row.amount as number));
   if (!total.ok || !checkedAdd(total.value, valid.amount).ok) throw refuse('overflow');
 }
+
+type TotalRow = { id: unknown; kind: unknown; amount: unknown; currency: unknown; localDate: unknown };
+
+const countable = (row: TotalRow): boolean =>
+  Number.isSafeInteger(row.amount) &&
+  (ENTRY_KINDS as readonly unknown[]).includes(row.kind) &&
+  row.currency === 'VND' &&
+  typeof row.localDate === 'string' &&
+  parseLocalDate(row.localDate).ok;
 
 function device<T>(read: () => T): T {
   try {
@@ -186,14 +191,13 @@ function device<T>(read: () => T): T {
 export function createEntryRepository(jobs: JobRunner, deps: RepositoryDeps): EntryRepository {
   return {
     async createEntry(command, hooks) {
-      let digest: string | undefined;
-      try {
-        digest = await deps.hash(createEntryDigestText(command));
-      } catch {
-        digest = undefined;
-      }
-
       const result = await jobs.write(async (driver): Promise<StoredEntry> => {
+        let digest: string | undefined;
+        try {
+          digest = await deps.hash(createEntryDigestText(command));
+        } catch {
+          digest = undefined;
+        }
         const receipt = await readReceipt(driver, command.operationId);
         if (receipt) {
           if (digest === undefined) throw new Answer({ status: 'unknown' });
@@ -251,8 +255,8 @@ export function createEntryRepository(jobs: JobRunner, deps: RepositoryDeps): En
       try {
         rows = await jobs.read((driver) =>
           driver.all(
-            `SELECT ${ENTRY_COLUMNS} FROM entry WHERE localDate BETWEEN ? AND ? ORDER BY entry.localDate DESC, entry.seq DESC`,
-            monthBounds(month),
+            `SELECT ${ENTRY_COLUMNS} FROM entry WHERE ${MONTH_RANGE} ORDER BY entry.localDate DESC, entry.seq DESC`,
+            monthRange(month),
           ),
         );
       } catch {
@@ -269,20 +273,18 @@ export function createEntryRepository(jobs: JobRunner, deps: RepositoryDeps): En
     },
 
     async monthTotals(month) {
-      let rows: { id: unknown; kind: unknown; amount: unknown }[];
+      let rows: TotalRow[];
       try {
         rows = await jobs.read((driver) =>
-          driver.all<{ id: unknown; kind: unknown; amount: unknown }>(
-            `SELECT id, kind, ${GUARDED_AMOUNT} FROM entry WHERE localDate BETWEEN ? AND ? ORDER BY id`,
-            monthBounds(month),
+          driver.all<TotalRow>(
+            `SELECT id, kind, ${GUARDED_AMOUNT}, currency, localDate FROM entry WHERE ${MONTH_RANGE} ORDER BY id`,
+            monthRange(month),
           ),
         );
       } catch {
         return { ok: false, reason: 'storage-error' };
       }
-      const bad = rows
-        .filter((row) => !Number.isSafeInteger(row.amount) || !(ENTRY_KINDS as readonly unknown[]).includes(row.kind))
-        .map((row) => String(row.id));
+      const bad = rows.filter((row) => !countable(row)).map((row) => String(row.id));
       if (bad.length > 0) return { ok: false, reason: 'stored-value-problem', ids: bad };
       const totals: Record<string, number> = {};
       for (const kind of ENTRY_KINDS) {

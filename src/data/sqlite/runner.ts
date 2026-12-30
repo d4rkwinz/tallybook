@@ -64,6 +64,9 @@ export async function writeJob<T>(
     const open = await readOpen(driver, details);
     return ended('not-committed', error, open !== false, details);
   }
+  if ((await readOpen(driver, details)) !== true) {
+    return ended('not-committed', new Error('no transaction is open after BEGIN'), true, details);
+  }
 
   // 2. Work and the hook before COMMIT.
   let value: T;

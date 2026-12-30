@@ -11,19 +11,16 @@ import {
   type SuiteEnvironment,
   type SuiteStore,
 } from './storageSuite';
-
-// The device run of the storage suite, in three phases kept in
-// storage-suite-state.db, one per app process:
-// 1. every shared case and the device-only ID and digest cases, then a save
-//    that pauses before COMMIT, where the host kills the process;
-// 2. checks that save, then a save that pauses after COMMIT (host kills again);
-// 3. checks that save and prints the summary.
-// Every line starts with the marker, so the host script can follow them.
+import { GUARD_CASES } from './storageGuardCases';
 
 export const SUITE_MARKER = 'tallybook-storage-suite';
 export const STATE_DATABASE = 'storage-suite-state.db';
 const KILL_BEFORE_DATABASE = 'storage-suite-kill-before.db';
 const KILL_AFTER_DATABASE = 'storage-suite-kill-after.db';
+export const KILL_MIGRATION_DATABASE = 'storage-suite-kill-migration.db';
+export const KILL_SPILLED_DATABASE = 'storage-suite-kill-spilled.db';
+const FILLER_ROWS = 300;
+const FILLER_BODY = "replace(hex(zeroblob(500)), '0', 'f')";
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type DevicePlatform = {
@@ -94,8 +91,13 @@ export async function runDeviceSuite({ env, log, pause }: DevicePlatform): Promi
   };
 
   if (state.phase === 1) {
+    const engine = await stateStore.opener.read((d) => d.get<{ version: string }>('SELECT sqlite_version() AS version'));
+    say(`sqlite ${String(engine?.version)}`);
     for (const [index, storageCase] of SHARED_CASES.entries()) {
       await record(storageCase.name, () => runStorageCase(storageCase, env, `case-${index}`));
+    }
+    for (const [index, guardCase] of GUARD_CASES.entries()) {
+      await record(guardCase.name, () => runStorageCase(guardCase, env, `guard-${index}`));
     }
     await record('operation-id-uuid-v4', async () => {
       const first = env.newId();
@@ -175,6 +177,97 @@ export async function runDeviceSuite({ env, log, pause }: DevicePlatform): Promi
       }
     });
     state.phase = 4;
+    await writeState(stateStore, state);
+    await stateStore.opener.close();
+
+    const store = openSuiteDatabase(env, KILL_MIGRATION_DATABASE, deviceDeps(env), {
+      migrationHooks: {
+        beforeCommit: () => {
+          say('PAUSE inside-migration-1');
+          return pause();
+        },
+      },
+    });
+    await store.opener.settled();
+    return;
+  }
+
+  if (state.phase === 4) {
+    await record('kill-inside-migration-1', async () => {
+      const raw = await env.openDriver(KILL_MIGRATION_DATABASE);
+      try {
+        const version = await raw.get<{ user_version: number }>('PRAGMA user_version');
+        const tables = await raw.all('SELECT name FROM sqlite_master');
+        checkEqual({ version: version?.user_version, tables }, { version: 0, tables: [] }, 'the file after the kill');
+      } finally {
+        await raw.close();
+      }
+      const store = openSuiteDatabase(env, KILL_MIGRATION_DATABASE, deviceDeps(env));
+      try {
+        checkEqual(await store.opener.settled(), { status: 'ready' }, 'the opener migrates after the kill');
+        const integrity = await store.opener.read((d) => d.all('PRAGMA integrity_check'));
+        checkEqual(integrity, [{ integrity_check: 'ok' }], 'integrity_check');
+        const saved = await store.repository.createEntry({ operationId: env.newId(), ...FIXED_COMMAND });
+        check(saved.status === 'committed', 'a save commits after the migration');
+      } finally {
+        await store.opener.close();
+      }
+    });
+    state.phase = 5;
+    await writeState(stateStore, state);
+    await stateStore.opener.close();
+
+    const store = openSuiteDatabase(env, KILL_SPILLED_DATABASE, deviceDeps(env));
+    await store.opener.settled();
+    await sql(
+      store,
+      `CREATE TABLE filler (id INTEGER PRIMARY KEY, body TEXT NOT NULL) STRICT; INSERT INTO filler (id, body) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${FILLER_ROWS}) SELECT i, ${FILLER_BODY} FROM n;`,
+    );
+    const committed = await store.opener.read(async (d) => {
+      await d.exec('PRAGMA cache_size = 1');
+      return d.get<{ size: number }>('SELECT page_count * page_size AS size FROM pragma_page_count(), pragma_page_size()');
+    });
+    await store.opener.write(
+      async (d) => {
+        await d.exec('UPDATE filler SET body = upper(body)');
+        await d.exec(
+          `INSERT INTO filler (id, body) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) SELECT ${FILLER_ROWS} + i, ${FILLER_BODY} FROM n`,
+        );
+        await d.exec(
+          "INSERT INTO entry VALUES ('spilled-entry', 1, 'expense', 45000, 'VND', 'food', '2027-05-19', '', 0, 1); INSERT INTO mutation VALUES ('spilled-operation', 'create-entry', 'digest', 'spilled-entry', 0)",
+        );
+      },
+      {
+        beforeCommit: () => {
+          say(`PAUSE before-commit-spilled grow-past=${Number(committed?.size)} file=${KILL_SPILLED_DATABASE}`);
+          return pause();
+        },
+      },
+    );
+    return;
+  }
+
+  if (state.phase === 5) {
+    await record('kill-before-commit-spilled', async () => {
+      const store = openSuiteDatabase(env, KILL_SPILLED_DATABASE, deviceDeps(env));
+      try {
+        checkEqual(await store.opener.settled(), { status: 'ready' }, 'the database after the kill');
+        const filler = await store.opener.read((d) =>
+          d.get(`SELECT count(*) AS fillerRows, sum(body = ${FILLER_BODY}) AS committedRows FROM filler`),
+        );
+        checkEqual(
+          filler,
+          { fillerRows: FILLER_ROWS, committedRows: FILLER_ROWS },
+          'the filler rows read back as committed',
+        );
+        checkEqual(await counts(store), { entries: 0, receipts: 0 }, 'no entry or receipt of the killed job');
+        const integrity = await store.opener.read((d) => d.all('PRAGMA integrity_check'));
+        checkEqual(integrity, [{ integrity_check: 'ok' }], 'integrity_check');
+      } finally {
+        await store.opener.close();
+      }
+    });
+    state.phase = 6;
     await writeState(stateStore, state);
     await stateStore.opener.close();
     say(`summary: ${state.passed} passed, ${state.failed} failed`);

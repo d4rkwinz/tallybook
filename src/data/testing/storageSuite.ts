@@ -2,6 +2,7 @@ import { createEntryDigestText } from '../commandDigest';
 import type { CreateEntryCommand, EntryRepository, RepositoryDeps, SaveResult } from '../entryRepository';
 import { createDatabaseOpener, type DatabaseOpener } from '../openDatabase';
 import type { SqlDriver, SqlRow, SqlValue } from '../sqlite/driver';
+import type { WriteHooks } from '../sqlite/runner';
 import { formatAmountDigits } from '../../shared/rules/formatAmount';
 import { parseLocalMonth, type LocalDate, type LocalMonth } from '../../shared/rules/localDate';
 import { createFaultFactory, type FaultDriver, type FaultFactory } from './faultDriver';
@@ -16,7 +17,14 @@ export const SUITE_PREFIX = 'storage-suite-';
 const SUITE_NAME = /^storage-suite-[A-Za-z0-9._-]+$/;
 
 /** The device-only case names, run by the device entry. */
-export const DEVICE_ONLY_CASES = ['operation-id-uuid-v4', 'digest-literal', 'kill-before-commit', 'kill-after-commit'] as const;
+export const DEVICE_ONLY_CASES = [
+  'operation-id-uuid-v4',
+  'digest-literal',
+  'kill-before-commit',
+  'kill-after-commit',
+  'kill-inside-migration-1',
+  'kill-before-commit-spilled',
+] as const;
 
 export const FIXED_COMMAND = {
   kind: 'expense',
@@ -64,11 +72,13 @@ export function openSuiteDatabase(
   env: SuiteEnvironment,
   name: string,
   deps: Partial<RepositoryDeps> = {},
+  options: { migrationHooks?: WriteHooks } = {},
 ): SuiteStore {
   if (!SUITE_NAME.test(name)) throw new SuiteNameError(name);
   const factory = createFaultFactory(() => env.openDriver(name));
   const opener = createDatabaseOpener(factory.open, {
     entries: { clock: () => SUITE_TODAY, newId: env.newId, hash: env.hash, ...deps },
+    migrationHooks: options.migrationHooks,
   });
   return {
     name,
