@@ -175,6 +175,8 @@ The plugin also lists Tallybook in Android 13+ per-app language settings (**Sett
 ## Known limitations
 
 - The English copy ("Spent", "No transactions.", "December 2026") is a draft until the owner approves the translated copy before release.
+- The Ledger's state messages in both languages (opening, reading, the stall line, the open and read errors, the stored value problem and the overflow) are draft copy until the owner approves them before release.
+- The swipe-away advice of the read error and the stall line, and the TalkBack announcements of the Ledger's live regions, are not proven on a device yet; record-entry-form checks them.
 - The Ledger has no add action. It is deferred to M1 together with entry recording.
 - The launcher icon is the Expo template icon.
 - Version 0.1.0 and versionCode 1 are proposals.

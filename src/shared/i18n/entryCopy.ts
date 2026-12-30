@@ -35,3 +35,9 @@ export const entryCopy: Readonly<Record<Language, EntryCopy>> = {
     },
   },
 };
+
+/** The name of the category picker's radio group; kept out of EntryCopy, whose shape the copy test pins. */
+export const categoryGroupCopy: Readonly<Record<Language, string>> = {
+  vi: 'Danh mục',
+  en: 'Category',
+};

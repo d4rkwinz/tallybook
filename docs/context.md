@@ -49,6 +49,22 @@ The coordinating agent set these defaults so that M1 can proceed. None is an own
 | Lead default, not an owner decision | The date `CHECK` was added to migration 1 in place, before any real data, and `SCHEMA_VERSION` stays 1. A version 1 file made before the date check is refused at open with `version 1 made before the date check`, never changed by the app, and removed by uninstalling the app. |
 | Decided by the coordinating agent, not an owner decision | The connection sets `synchronous = EXTRA` and keeps journal mode DELETE, and reads both back at open. In DELETE mode a commit becomes durable when the journal is deleted, and SQLite syncs the directory after that deletion only at `EXTRA`. The kill tests prove durability through process death only; power loss rests on SQLite's documented behavior. |
 
+## Decision log · 2026-12-31 · Ledger refresh and kit
+
+The coordinating agent set these defaults for the Ledger changes of PR 11 and of ledger-refresh-and-kit. None is an owner decision; the owner can overrule each one.
+
+| Status and source | Choice and consequence |
+| --- | --- |
+| Lead default, not an owner decision | The record-entry-form proposal is split in three changes, in this order: ledger-refresh-and-kit (the Ledger reads again in place, announces changes and advises a way out; the category picker and the input limits), record-entry-form (the form for local today), record-entry-date (another day and month navigation). |
+| Lead default, not an owner decision | The Ledger stays mounted under Add and reads again in place when the app bumps its `refresh` value, keeping what it shows until the new reads settle, so a save does not blank the month. |
+| Lead default, not an owner decision | A read of the shown month that has not settled after 15 s shows "Việc đọc vẫn chưa xong. Hãy vuốt Sổ Kỳ khỏi danh sách ứng dụng gần đây, rồi mở lại." / "Reading has not finished. Swipe Tallybook away from recent apps, then open it again."; the month read error names the same swipe-away action. |
+| Lead default, not an owner decision | Every text a change adds is listed in both languages in the proposal that brings it; the Vietnamese copy is a draft for the owner. |
+| Lead default, not an owner decision | A new whole-App test may have a limit of 20 s from the start; no existing test's limit is raised. |
+| Lead default of PR 11, not an owner decision | The Ledger groups the rows of the selected kind by day, with a day header that shows the day's sum. |
+| Lead default of PR 11, not an owner decision | A control on the navy summary shows the prototype's on-navy focus outline #8993EB. |
+| Lead default of PR 11, not an owner decision | When both month reads fail, the Ledger shows a read error first, then a stored value problem (with every ID), then an overflow. |
+| Not proven on a device | The swipe-away words and the TalkBack announcements of the Ledger's live regions are checked in Jest only. Whether swiping the app away from recent apps ends its process (the `pidof` step) and what TalkBack says are checked on a device in record-entry-form; if the process survives the swipe, that change rewrites the copy to name Force stop in Settings. |
+
 ## Pending decisions
 
 The amount bound for limit, plan and payment fields and the device matrix have provisional defaults (see above); the owner can confirm or overrule them, and the device matrix is revisited once the owner's phone is known. Before scheduling, confirm supported cycles, trial handling, edit and undo policy, alert timing and lock-screen privacy. Before release, approve translated copy, distribution channel and device coverage. App version numbers and alert defaults remain proposals.

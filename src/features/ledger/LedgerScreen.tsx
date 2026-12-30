@@ -1,6 +1,6 @@
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 
-import { ledgerCopy } from '../../shared/i18n/ledgerCopy';
+import { ledgerCopy, ledgerStalledCopy } from '../../shared/i18n/ledgerCopy';
 import { strings } from '../../shared/i18n/strings';
 import type { EntryKind } from '../../shared/rules/entry';
 import { formatAmountDigits } from '../../shared/rules/formatAmount';
@@ -24,9 +24,15 @@ export type LedgerScreenProps = {
   readonly language: Language;
   readonly kind: EntryKind;
   readonly onKindChange: (kind: EntryKind) => void;
+  /** A new value reads the shown month again and keeps what it shows until the reads settle. */
+  readonly refresh?: number;
 };
 
 const UNIT = '₫';
+
+// Each state message, the stall line and the total sit in polite live regions
+// of their own, so that TalkBack hears a change without the toggle or a row.
+const LIVE = 'polite' as const;
 
 function amountText(value: number, language: Language): string {
   return `${formatAmountDigits(value, language)} ${UNIT}`;
@@ -45,30 +51,50 @@ function StateMessage({ view, language }: { view: LedgerView; language: Language
   const copy = ledgerCopy[language];
   switch (view.status) {
     case 'opening':
-      return <Text style={styles.message}>{copy.opening}</Text>;
+      return (
+        <Text accessibilityLiveRegion={LIVE} style={styles.message}>
+          {copy.opening}
+        </Text>
+      );
     case 'reading':
-      return <Text style={styles.message}>{copy.reading}</Text>;
+      return (
+        <Text accessibilityLiveRegion={LIVE} style={styles.message}>
+          {copy.reading}
+        </Text>
+      );
     case 'failed':
       return (
         <View style={styles.problem}>
-          <Text style={styles.error}>{copy.failed}</Text>
+          <Text accessibilityLiveRegion={LIVE} style={styles.error}>
+            {copy.failed}
+          </Text>
           <Button label={copy.retry} onPress={view.retry} />
         </View>
       );
     case 'read-error':
       return (
         <View style={styles.problem}>
-          <Text style={styles.error}>{copy.readError}</Text>
+          <Text accessibilityLiveRegion={LIVE} style={styles.error}>
+            {copy.readError}
+          </Text>
           <Button label={copy.retry} onPress={view.retry} />
         </View>
       );
     case 'too-new':
-      return <Text style={[styles.error, styles.problem]}>{copy.tooNew}</Text>;
+      return (
+        <Text accessibilityLiveRegion={LIVE} style={[styles.error, styles.problem]}>
+          {copy.tooNew}
+        </Text>
+      );
     case 'closed':
-      return <Text style={[styles.error, styles.problem]}>{copy.closed}</Text>;
+      return (
+        <Text accessibilityLiveRegion={LIVE} style={[styles.error, styles.problem]}>
+          {copy.closed}
+        </Text>
+      );
     case 'stored-value-problem':
       return (
-        <View style={styles.problem}>
+        <View accessibilityLiveRegion={LIVE} style={styles.problem}>
           <Text style={styles.error}>{copy.storedValueProblem}</Text>
           <Text style={styles.ids}>{view.ids.join(', ')}</Text>
         </View>
@@ -104,12 +130,14 @@ function Summary({
         label={copy.kindGroup}
       />
       {view.status === 'month' ? (
-        <Text style={styles.amount}>
+        <Text accessibilityLiveRegion={LIVE} style={styles.amount}>
           {formatAmountDigits(kind === 'income' ? view.totals.income : view.totals.expense, language)}
           <Text style={styles.unit}> {UNIT}</Text>
         </Text>
       ) : (
-        <Text style={styles.overflow}>{copy.overflow}</Text>
+        <Text accessibilityLiveRegion={LIVE} style={styles.overflow}>
+          {copy.overflow}
+        </Text>
       )}
     </View>
   );
@@ -128,8 +156,19 @@ function DayHeader({ group, today, language }: { group: DayGroup; today: LocalDa
   );
 }
 
-export function LedgerScreen({ port, month, today, language, kind, onKindChange }: LedgerScreenProps) {
-  const view = useLedgerMonth(port, month);
+function StalledLine({ language }: { language: Language }) {
+  return (
+    <Text testID="ledger-stalled" accessibilityLiveRegion={LIVE} style={styles.stalled}>
+      {ledgerStalledCopy[language]}
+    </Text>
+  );
+}
+
+export function LedgerScreen({ port, month, today, language, kind, onKindChange, refresh = 0 }: LedgerScreenProps) {
+  const { view, stalled } = useLedgerMonth(port, month, refresh);
+  // Below the reading message, or above what a refresh keeps (a snapshot or a problem).
+  const stallBelow = stalled && view.status === 'reading';
+  const stallAbove = stalled && view.status !== 'reading';
   const showsMonth = view.status === 'month';
   const sections = showsMonth
     ? groupByDay(view.entries, kind).map((group) => ({ key: group.date, group, data: group.rows }))
@@ -143,11 +182,13 @@ export function LedgerScreen({ port, month, today, language, kind, onKindChange 
           {formatMonth(month, language)}
         </Text>
       </View>
+      {stallAbove ? <StalledLine language={language} /> : null}
       {view.status === 'month' || view.status === 'overflow' ? (
         <Summary view={view} language={language} kind={kind} onKindChange={onKindChange} />
       ) : (
         <StateMessage view={view} language={language} />
       )}
+      {stallBelow ? <StalledLine language={language} /> : null}
     </View>
   );
 
@@ -274,6 +315,12 @@ const styles = StyleSheet.create({
   ids: {
     color: colors.mainText,
     fontSize: fontSize.body,
+  },
+  stalled: {
+    marginTop: 12,
+    color: colors.warning,
+    fontSize: fontSize.body,
+    textAlign: 'center',
   },
   dayHeader: {
     marginTop: 18,
