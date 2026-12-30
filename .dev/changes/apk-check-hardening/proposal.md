@@ -1,6 +1,6 @@
 # Proposal: Make the APK check catch every rule file and a wrong build type
 
-**Status**: draft
+**Status**: approved
 
 ## Summary
 
