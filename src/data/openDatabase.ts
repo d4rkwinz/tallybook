@@ -1,3 +1,4 @@
+import { createEntryRepository, type EntryRepository, type RepositoryDeps } from './entryRepository';
 import { checkSchema, migrate } from './migrations';
 import { openConnection } from './sqlite/connection';
 import type { OpenDriver, SqlDriver } from './sqlite/driver';
@@ -20,6 +21,8 @@ export type OpenerState =
 export type OpenerOptions = {
   /** Hooks for the migration's write job; for the kill cases only. */
   migrationHooks?: WriteHooks;
+  /** What the repository reads from the device; a missing source gives device-error. */
+  entries?: Partial<RepositoryDeps>;
 };
 
 export type DatabaseOpener = {
@@ -35,6 +38,8 @@ export type DatabaseOpener = {
   read<T>(work: (driver: SqlDriver) => Promise<T>): Promise<T>;
   /** Closes the connection in its queue slot; the opener ends in closed. */
   close(): Promise<void>;
+  /** Entries on this connection, through the same queue. */
+  repository: EntryRepository;
 };
 
 export class OpenerNotReadyError extends Error {
@@ -42,6 +47,12 @@ export class OpenerNotReadyError extends Error {
     super(`the database is not ready (${state.status})`);
     this.name = 'OpenerNotReadyError';
   }
+}
+
+function missing(source: string): () => never {
+  return () => {
+    throw new Error(`no ${source} was given to the opener`);
+  };
 }
 
 async function closeQuietly(driver: SqlDriver): Promise<unknown> {
@@ -116,7 +127,7 @@ export function createDatabaseOpener(openDriver: OpenDriver, options: OpenerOpti
 
   void queue.run(open);
 
-  return {
+  const opener: Omit<DatabaseOpener, 'repository'> = {
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -161,4 +172,12 @@ export function createDatabaseOpener(openDriver: OpenDriver, options: OpenerOpti
       });
     },
   };
+
+  const deps: RepositoryDeps = {
+    clock: options.entries?.clock ?? missing('clock'),
+    newId: options.entries?.newId ?? missing('ID source'),
+    hash: options.entries?.hash ?? (async () => missing('hash')()),
+    now: options.entries?.now ?? Date.now,
+  };
+  return { ...opener, repository: createEntryRepository(opener, deps) };
 }

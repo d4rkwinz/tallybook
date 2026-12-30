@@ -15,15 +15,18 @@ export class InjectedFault extends Error {
 
 type Matcher = string | RegExp;
 
-type StatementFault = { match: Matcher; mode: FaultMode; left: number };
+type StatementFault = { match: Matcher; mode: FaultMode; left: number; error?: () => unknown };
 type InTransactionFault = { answer: 'throw' | boolean; left: number };
 type Answer = { match: Matcher; row: SqlRow };
 
 export type FaultDriver = SqlDriver & {
   readonly calls: string[];
   readonly closed: boolean;
-  /** Fails the next `times` statements that match (all of them by default). */
-  failOn(match: Matcher, mode?: FaultMode, times?: number): void;
+  /**
+   * Fails the next `times` statements that match (all of them by default),
+   * with InjectedFault or with the error that `error` returns.
+   */
+  failOn(match: Matcher, mode?: FaultMode, times?: number, error?: () => unknown): void;
   /** Makes the next `times` inTransaction() calls throw or return a fixed answer. */
   inTransactionFault(answer: 'throw' | boolean, times?: number): void;
   /** Makes get() return `row` for a matching statement, without running it. */
@@ -45,20 +48,21 @@ export function withFaults(inner: SqlDriver): FaultDriver {
   let answers: Answer[] = [];
   let closed = false;
 
-  const takeStatementFault = (sql: string): FaultMode | null => {
+  const takeStatementFault = (sql: string): StatementFault | null => {
     const fault = statementFaults.find((f) => f.left > 0 && matches(f.match, sql));
     if (!fault) return null;
     fault.left -= 1;
-    return fault.mode;
+    return fault;
   };
 
   async function statement<T>(sql: string, skipped: T, run: () => Promise<T>): Promise<T> {
     calls.push(normalize(sql));
-    const mode = takeStatementFault(sql);
-    if (mode === 'before') throw new InjectedFault(sql);
-    if (mode === 'noop') return skipped;
+    const fault = takeStatementFault(sql);
+    const failure = () => (fault?.error ? fault.error() : new InjectedFault(sql));
+    if (fault?.mode === 'before') throw failure();
+    if (fault?.mode === 'noop') return skipped;
     const result = await run();
-    if (mode === 'after') throw new InjectedFault(sql);
+    if (fault?.mode === 'after') throw failure();
     return result;
   }
 
@@ -96,8 +100,8 @@ export function withFaults(inner: SqlDriver): FaultDriver {
       closed = true;
       await inner.close();
     },
-    failOn(match, mode = 'before', times = Infinity) {
-      statementFaults.push({ match, mode, left: times });
+    failOn(match, mode = 'before', times = Infinity, error) {
+      statementFaults.push({ match, mode, left: times, error });
     },
     inTransactionFault(answer, times = Infinity) {
       inTransactionFaults.push({ answer, left: times });
