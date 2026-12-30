@@ -1,6 +1,6 @@
 # Setup, build and checks
 
-This guide builds the Tallybook debug app for Android and runs its checks. The app opens an empty Ledger in Vietnamese or English, following the device language. Storage, entries and every other screen come in later milestones.
+This guide builds the Tallybook debug app and the release-variant test APK for Android and runs their checks. The app opens an empty Ledger in Vietnamese or English, following the device language. Storage, entries and every other screen come in later milestones.
 
 Expo SDK 57 with minimum Android API 24 is the **current default, not an owner approval** ([technology choices](../TECHSTACK.md)).
 
@@ -57,7 +57,7 @@ npm test
 
 `npm run typecheck` runs `tsc --noEmit` with `strict: true`. `npm test` runs Jest with the `jest-expo` preset. After Jest passes, `npm test` runs the clock zone tests in `src/platform/clock.zones.test.ts` once each in Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati (`scripts/jest-time-zones.cjs`) and prints `zone runs passed: ...`. `npx jest <file>` runs one test file without the zone runs. `npm test --ignore-scripts` skips the zone runs, so it is not a full check.
 
-## Build the debug APK
+## Build both APKs
 
 ```sh
 npm run android:prebuild
@@ -65,9 +65,36 @@ npm run android:build
 npm run android:verify
 ```
 
-- `android:prebuild` runs `expo prebuild --platform android`. It generates `android/`, which is not committed. Run it again after any change to `app.json` or `locales/`.
-- `android:build` runs `./gradlew assembleDebug` in `android/`. The APK is `android/app/build/outputs/apk/debug/app-debug.apk`.
-- `android:verify` runs `scripts/verify-apk.sh` on that APK. It reads `aapt2 dump badging` from build-tools 36.0.0 and checks the package `com.kobiqx.tallybook`, the line `minSdkVersion:'24'`, `application-label:'Tallybook'` and `application-label-vi:'Sổ Kỳ'`. It prints `verified com.kobiqx.tallybook` or one `mismatch <field>` line per difference, and exits 1 on any mismatch. To check that it can fail, set `EXPECT_PACKAGE`, `EXPECT_MIN_SDK`, `EXPECT_LABEL` or `EXPECT_LABEL_VI` to a wrong value.
+- `android:prebuild` runs `expo prebuild --platform android`. It generates `android/`, which is not committed. Run it again after any change to `app.json`, `locales/` or `plugins/`.
+- `android:build` runs `./gradlew assembleDebug assembleRelease` in `android/` and builds two APKs:
+  - the debug APK `android/app/build/outputs/apk/debug/app-debug.apk`, which loads its JavaScript from Metro;
+  - the release-variant test APK `android/app/build/outputs/apk/release/app-release.apk`, which embeds the JavaScript bundle and opens without Metro.
+- `android:verify` runs `scripts/verify-apk.sh` on the debug APK, then the release APK. With build-tools 36.0.0 `aapt2` it checks, in each APK, the package `com.kobiqx.tallybook`, the line `minSdkVersion:'24'`, `application-label:'Tallybook'`, `application-label-vi:'Sổ Kỳ'`, `allowBackup` false and both backup rule files (see [Backup and transfer](#backup-and-transfer)). In the release APK it also checks the embedded bundle `assets/index.android.bundle` and that the APK is not debuggable. It prints `verified com.kobiqx.tallybook (debug)` and `verified com.kobiqx.tallybook (release)`, or one `mismatch <variant>:<field>` line per difference, and exits 1 on any mismatch and 2 on a usage error. To check that it can fail, set `EXPECT_PACKAGE`, `EXPECT_MIN_SDK`, `EXPECT_LABEL` or `EXPECT_LABEL_VI` to a wrong value. The script runs on bash 3.2 (macOS) and later. Its tests in `scripts/verify-apk.test.ts` use a fake `aapt2`, so `npm test` needs no Android SDK.
+
+CI runs the same three commands in the job `android-debug-build` on the PR head, not on the merge commit. Its last step prints the head SHA and the SHA-256 of both APKs in the job log (`gh run view <run-id> --log`) and in the job summary. CI uploads no APK: the repository is public, so an uploaded artifact would be a public download, and publishing a test APK waits for the owner's decision.
+
+## Install the test APK without Metro
+
+The release-variant APK is a **test build, not a release**. It is signed with the debug key that ships in the public Expo template, so anyone can sign an APK with the same key.
+
+1. Build both APKs and run `npm run android:verify` as above.
+2. Take each digest with `shasum -a 256 android/app/build/outputs/apk/*/app-*.apk`. Two test builds are told apart by the commit they were built from (`git rev-parse HEAD`) and their SHA-256: `versionCode` stays 1 until a later change raises it per build. A local build need not have the same digest as the CI build of the same commit.
+3. Check the signer: `$ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk` must verify with one signer whose certificate SHA-256 digest is `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`, the Expo template debug key. Do not install an APK with another signer.
+4. Install it with `adb install -r android/app/build/outputs/apk/release/app-release.apk`. It can replace the debug build, because both use the same application ID and key. Open the app with Metro stopped: it shows the empty Ledger.
+
+A permanent signing key must be decided before the first build that holds real data. Android refuses an update signed with another key, and the app keeps no backup, so moving from this test key to a release key later means uninstalling and losing the data on the device.
+
+## Backup and transfer
+
+The owner settled that data stays on the device with no backup ([decision log](context.md)). The local config plugin `plugins/withNoBackupOrTransfer.ts` writes three settings into the generated `android/`:
+
+- `android:allowBackup="false"` on `<application>`.
+- `android:dataExtractionRules="@xml/data_extraction_rules"` for Android 12 and later. The file has a `<cloud-backup>` and a `<device-transfer>` section. Each excludes every domain with `path="."`: root, file, database, sharedpref, external, device_root, device_file, device_database and device_sharedpref. On Android 12 and later some manufacturers allow device-to-device transfer even with `allowBackup="false"`, and a missing `<device-transfer>` section would leave that mode enabled.
+- `android:fullBackupContent="@xml/full_backup_content"` for Android 11 and older, with the same nine exclusions.
+
+Cross-platform transfer (Android 16 QPR2 and later) gets no section of its own. It stays off because `allowBackup` is false and the app declares no iOS identity. Add an explicit `<cross-platform-transfer>` section when iOS delivery starts.
+
+The release build shortens resource paths (for example `res/xml/data_extraction_rules.xml` becomes `res/4j.xml`), so `scripts/verify-apk.sh` finds both files by resource name in `aapt2 dump resources`, never by path.
 
 ## Run on the emulator
 
@@ -110,6 +137,6 @@ The plugin also lists Tallybook in Android 13+ per-app language settings (**Sett
 - The empty Ledger has no add action. It is deferred to M1 together with entry recording.
 - The launcher icon is the Expo template icon.
 - Version 0.1.0 and versionCode 1 are proposals.
-- This is a debug build that needs Metro. A standalone candidate with an embedded bundle and offline checks comes later.
+- The debug APK needs Metro. The release-variant test APK opens without it, but it is signed with the public template key and is not a release.
 - `npx expo-doctor` reports one failed check on macOS when Xcode is older than 26.4. That check is for iOS, which is out of scope, and the other checks pass.
 - `expo prebuild` warns that `userInterfaceStyle` needs expo-system-ui on Android. The screen sets its own light colors, so the warning has no visible effect.
