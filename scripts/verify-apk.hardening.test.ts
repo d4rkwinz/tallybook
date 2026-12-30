@@ -297,6 +297,37 @@ describe('verify-apk.sh hardening', () => {
   );
 
   it(
+    'fails when the APK in the debug slot is not debuggable',
+    () => {
+      const notDebuggable = goodFixture('debug');
+      notDebuggable.badging = notDebuggable.badging.filter((line) => line !== 'application-debuggable');
+      const notDebuggableRun = verify(notDebuggable, goodFixture('release'));
+      expectRejected(notDebuggableRun, 'debug', 'debuggable');
+      expect(notDebuggableRun.stdout).toContain('verified com.kobiqx.tallybook (release)');
+
+      expectRejected(verify(goodFixture('release'), goodFixture('release')), 'debug', 'debuggable');
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'fails when the manifest declares a backup agent',
+    () => {
+      const agent = `A: ${ANDROID}:backupAgent(0x0101027f)=".Agent" (Raw: ".Agent")`;
+      for (const variant of ['debug', 'release'] as const) {
+        const withAgent = goodFixture(variant);
+        withAgent.applicationAttributes = [agent, ...withAgent.applicationAttributes];
+        const run =
+          variant === 'debug'
+            ? verify(withAgent, goodFixture('release'))
+            : verify(goodFixture('debug'), withAgent);
+        expectRejected(run, variant, 'backupAgent');
+      }
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
     'passes the good fixture of this file',
     () => {
       expectBothVerified(verify(goodFixture('debug'), goodFixture('release')));
