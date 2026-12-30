@@ -12,7 +12,7 @@ import { shellCopy } from '../shared/i18n/entryFormCopy';
 import type { Language } from '../shared/rules/language';
 import { monthOf, type LocalDate } from '../shared/rules/localDate';
 import { Button } from '../shared/ui/Button';
-import { colors, focusOutline } from '../shared/ui/tokens';
+import { colors, focusOutline, radius, size } from '../shared/ui/tokens';
 import {
   INITIAL_NAVIGATION,
   backToCurrentMonth,
@@ -95,7 +95,7 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
   const [nav, setNav] = useState<Navigation>(() => {
     // A remounted App shows the draft it finds (rule 1: open() when its form is shown).
     const found = store.getState();
-    return found.phase !== 'none' && found.phase !== 'notSaved' ? showAdd(INITIAL_NAVIGATION) : INITIAL_NAVIGATION;
+    return found.phase !== 'none' ? showAdd(INITIAL_NAVIGATION) : INITIAL_NAVIGATION;
   });
   const [keyboard, setKeyboard] = useState(false);
   const todayRef = useRef(today);
@@ -109,10 +109,11 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
     store.takeOutcome(outcome.operationId);
   }, [outcome, store]);
 
-  // Only on mount: later shows of the form call open() where they happen.
+  // Only on mount: later shows of the form call open() where they happen. A draft
+  // that ended between the render and this effect is not opened again.
   const mountedOnAdd = useRef(nav.tab === 'add');
   useEffect(() => {
-    if (mountedOnAdd.current) store.open();
+    if (mountedOnAdd.current && store.getState().phase !== 'none') store.open();
   }, [store]);
 
   // A banner of another save clears "Đã lưu.".
@@ -147,7 +148,9 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
   /** Back, the back arrow and the Ledger tab on the form: the store decides whether to ask. */
   function leaveForm() {
     store.leave();
-    if (!store.getState().dialog) setNav(showLedger);
+    // Only an ended or a left draft shows the Ledger; a closed question keeps the form.
+    const after = store.getState();
+    if (after.phase === 'none' || after.left) setNav(showLedger);
   }
 
   function discard() {
@@ -180,7 +183,11 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
             <Text accessibilityLiveRegion="polite" style={styles.bannerText}>
               {banner === 'saving' ? copy.bannerSaving : banner === 'unknown' ? copy.bannerUnknown : copy.bannerNotSaved}
             </Text>
-            {banner === 'saving' && draft.stall ? <Text style={styles.bannerText}>{copy.bannerAdvice}</Text> : null}
+            {banner === 'saving' && draft.stall ? (
+              <Text accessibilityLiveRegion="polite" style={styles.bannerText}>
+                {copy.bannerAdvice}
+              </Text>
+            ) : null}
             {banner !== 'saving' ? <Button label={copy.bannerOpen} variant="secondary" onPress={openAdd} /> : null}
           </View>
         ) : null}
@@ -202,7 +209,18 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
           refresh={nav.refresh}
         />
       </View>
-      {onAdd ? <EntryForm store={store} port={port} language={language} today={today} onBack={leaveForm} /> : null}
+      {onAdd ? (
+        // accessibilityViewIsModal works on iOS only: on Android the form behind the
+        // question is taken out of TalkBack and touch here.
+        <View
+          style={styles.pane}
+          testID="shell-form"
+          importantForAccessibility={draft.dialog ? 'no-hide-descendants' : 'auto'}
+          pointerEvents={draft.dialog ? 'none' : 'auto'}
+        >
+          <EntryForm store={store} port={port} language={language} today={today} onBack={leaveForm} />
+        </View>
+      ) : null}
       {onAdd && draft.dialog ? (
         <View style={styles.dialog} accessibilityViewIsModal testID="shell-discard">
           <Text accessibilityRole="alert" style={styles.dialogText}>
@@ -250,7 +268,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
   tabText: { color: colors.secondaryText, fontSize: 15 },
   tabSelected: { color: colors.action, fontWeight: '700' },
-  action: { backgroundColor: colors.action },
+  action: { backgroundColor: colors.action, minHeight: size.centralAction, borderRadius: radius.centralAction },
   actionText: { color: colors.onAction, fontSize: 15, fontWeight: '700' },
   focused: { outlineColor: focusOutline.color, outlineWidth: focusOutline.width, outlineOffset: focusOutline.offset },
 });

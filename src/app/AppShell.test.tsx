@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useLayoutEffect } from 'react';
 import { BackHandler, Keyboard, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -6,7 +7,7 @@ import { createDraftStore } from '../features/entry/draftStore';
 import type { EntryCommand, EntryPort, EntrySaveResult } from '../features/entry/ports';
 import type { LedgerPort } from '../features/ledger/ports';
 import type { LocalDate } from '../shared/rules/localDate';
-import { colors } from '../shared/ui/tokens';
+import { colors, radius, size } from '../shared/ui/tokens';
 import { AppShell } from './AppShell';
 
 jest.mock(
@@ -97,6 +98,9 @@ describe('AppShell', () => {
         expect(StyleSheet.flatten(tab.props.style).minHeight).toBeGreaterThanOrEqual(48);
       }
       expect(StyleSheet.flatten(addTab.props.style).backgroundColor).toBe(colors.action);
+      // The central action look: 52 dp high with 18 dp corners.
+      expect(StyleSheet.flatten(addTab.props.style).minHeight).toBe(size.centralAction);
+      expect(StyleSheet.flatten(addTab.props.style).borderRadius).toBe(radius.centralAction);
       // The bottom safe-area inset is added to the bar's padding.
       expect(StyleSheet.flatten(tablist.props.style).paddingBottom).toBeGreaterThanOrEqual(24);
 
@@ -136,6 +140,148 @@ describe('AppShell', () => {
       });
       expect(handled).toBe(true);
       expect(screen.getByRole('tab', { name: 'Sổ' })).toBeSelected();
+    },
+    20_000,
+  );
+
+  it(
+    'keeps the form behind an open question, and shows a remounted draft on Add (second review)',
+    async () => {
+      // A port whose createEntry waits for the test.
+      const answers: ((result: EntrySaveResult) => void)[] = [];
+      let made = 0;
+      const port: LedgerPort & EntryPort = {
+        getState: () => ({ status: 'ready' }),
+        subscribe: () => () => undefined,
+        retry: async () => undefined,
+        repository: {
+          listMonth: async () => ({ ok: true, entries: [] }),
+          monthTotals: async () => ({ ok: true, expense: 0, income: 0 }),
+          createEntry: () => new Promise<EntrySaveResult>((resolve) => answers.push(resolve)),
+          resolveOperation: () => new Promise(() => undefined),
+        },
+      };
+      const newStore = () =>
+        createDraftStore({
+          port,
+          newOperationId: () => `00000000-0000-4000-8000-00000000000${(made += 1)}`,
+          readToday: () => TODAY,
+          timers: { setTimeout: () => ({}), clearTimeout: () => undefined },
+        });
+      const shell = (store: ReturnType<typeof newStore>) => <AppShell port={port} store={store} language="vi" today={TODAY} />;
+      const back = () =>
+        act(async () => {
+          backHandlers.some((handler) => handler({} as never) === true);
+        });
+      const formShown = () => screen.queryByRole('header', { name: 'Ghi nhanh' }) !== null;
+      const question = () => screen.queryByText('Bỏ giao dịch đang nhập?');
+
+      // Finding 1: back, the back arrow or the Ledger tab with the question open closes it and keeps the form.
+      const ways: [string, () => Promise<void>][] = [
+        ['back', back],
+        ['back arrow', () => fireEvent.press(screen.getByRole('button', { name: 'Quay lại' }))],
+        ['Ledger tab', () => fireEvent.press(screen.getByRole('tab', { name: 'Sổ' }))],
+      ];
+      for (const [way, press] of ways) {
+        const store = newStore();
+        const view = await render(shell(store));
+        await fireEvent.press(screen.getByRole('tab', { name: 'Ghi giao dịch' }));
+        await fireEvent.changeText(screen.getByLabelText('Số tiền (₫)'), '45000');
+        await press();
+        expect({ way, question: question() !== null }).toEqual({ way, question: true });
+        // Finding 5: the form behind the question takes no touch and no TalkBack focus.
+        const wrapper = screen.getByTestId('shell-form', { includeHiddenElements: true });
+        expect(wrapper.props.importantForAccessibility).toBe('no-hide-descendants');
+        expect(wrapper.props.pointerEvents).toBe('none');
+        await back();
+        expect({ way, question: question() !== null, form: formShown() }).toEqual({ way, question: false, form: true });
+        expect(screen.getByTestId('shell-form').props.pointerEvents).toBe('auto');
+        expect(store.getState()).toMatchObject({ phase: 'editing', fields: { amount: '45000' } });
+        await view.unmount();
+      }
+
+      // Finding 1: the same for a retryable draft that was never saved.
+      {
+        const store = newStore();
+        const view = await render(shell(store));
+        await fireEvent.press(screen.getByRole('tab', { name: 'Ghi giao dịch' }));
+        await fireEvent.changeText(screen.getByLabelText('Số tiền (₫)'), '45000');
+        await fireEvent.press(screen.getByRole('button', { name: 'Lưu' }));
+        await act(async () => answers[answers.length - 1]!({ status: 'not-committed', reason: 'storage-error' }));
+        await back();
+        expect(question()).not.toBeNull();
+        await back();
+        expect(question()).toBeNull();
+        expect(formShown()).toBe(true);
+        expect(store.getState().phase).toBe('retryable');
+        await view.unmount();
+      }
+
+      // Finding 10: a held save left on the Ledger, then a remount: the form opens the draft,
+      // so a storage error shows on the form as retryable, not as notSaved.
+      {
+        const store = newStore();
+        let view = await render(shell(store));
+        await fireEvent.press(screen.getByRole('tab', { name: 'Ghi giao dịch' }));
+        await fireEvent.changeText(screen.getByLabelText('Số tiền (₫)'), '45000');
+        await fireEvent.press(screen.getByRole('button', { name: 'Lưu' }));
+        await back();
+        expect(store.getState().left).toBe(true);
+        await view.unmount();
+        view = await render(shell(store));
+        expect(formShown()).toBe(true);
+        await act(async () => answers[answers.length - 1]!({ status: 'not-committed', reason: 'storage-error' }));
+        expect(store.getState().phase).toBe('retryable');
+        await view.unmount();
+      }
+
+      // Finding 8: a remounted App shows a notSaved draft on Add, as retryable.
+      {
+        const store = newStore();
+        let view = await render(shell(store));
+        await fireEvent.press(screen.getByRole('tab', { name: 'Ghi giao dịch' }));
+        await fireEvent.changeText(screen.getByLabelText('Số tiền (₫)'), '45000');
+        await fireEvent.press(screen.getByRole('button', { name: 'Lưu' }));
+        await back();
+        await act(async () => answers[answers.length - 1]!({ status: 'not-committed', reason: 'storage-error' }));
+        expect(store.getState().phase).toBe('notSaved');
+        await view.unmount();
+        view = await render(shell(store));
+        expect(screen.getByRole('tab', { name: 'Ghi giao dịch' })).toBeSelected();
+        expect(formShown()).toBe(true);
+        expect(store.getState().phase).toBe('retryable');
+        await view.unmount();
+      }
+
+      // Finding 7: a save that commits between the render of a remounted shell and its effects
+      // leaves no empty draft behind.
+      {
+        const store = newStore();
+        let view = await render(shell(store));
+        await fireEvent.press(screen.getByRole('tab', { name: 'Ghi giao dịch' }));
+        await fireEvent.changeText(screen.getByLabelText('Số tiền (₫)'), '45000');
+        await fireEvent.press(screen.getByRole('button', { name: 'Lưu' }));
+        const operationId = store.getState().operationId!;
+        await view.unmount();
+        const before = made;
+        const Late = () => {
+          useLayoutEffect(() => {
+            store.deliver({ call: 'create', operationId, result: { status: 'committed', replayed: false, entry: null, reason: 'deleted' } });
+          }, []);
+          return null;
+        };
+        view = await render(
+          <>
+            {shell(store)}
+            <Late />
+          </>,
+        );
+        await act(async () => undefined);
+        expect(store.getState().phase).toBe('none');
+        expect(made).toBe(before);
+        expect(screen.getByTestId('shell-notice')).toHaveTextContent('Đã lưu.');
+        await view.unmount();
+      }
     },
     20_000,
   );

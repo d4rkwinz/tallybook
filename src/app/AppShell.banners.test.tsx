@@ -95,6 +95,8 @@ describe('AppShell banners', () => {
         expect(screen.queryByText(ADVICE)).toBeNull();
         await advance(100);
         expect(screen.getByText(ADVICE)).toBeOnTheScreen();
+        // The advice is announced like the banner above it.
+        expect(screen.getByText(ADVICE).props.accessibilityLiveRegion).toBe('polite');
         await view.unmount();
       }
 

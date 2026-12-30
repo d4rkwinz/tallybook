@@ -19,6 +19,7 @@ function formPort() {
     creates: [] as { command: EntryCommand; answer: (result: EntrySaveResult) => void }[],
     resolves: [] as { id: string; answer: (result: EntryResolveResult) => void }[],
     retries: 0,
+    retryRejects: false,
   };
   const port: EntryPort = {
     getState: () => control.state,
@@ -28,6 +29,7 @@ function formPort() {
     },
     retry: async () => {
       control.retries += 1;
+      if (control.retryRejects) throw new Error('reopen failed');
     },
     repository: {
       createEntry: (command) => new Promise((resolve) => control.creates.push({ command, answer: resolve })),
@@ -241,6 +243,73 @@ describe('EntryForm validation', () => {
       focused = [];
       await fireEvent.press(saveButton(language));
       expect(focused).toEqual([entryFormCopy[language].noteLabel]);
+      await screen.unmount();
+    }
+  });
+
+  it('acts with each Try again only where it can do something (second review, findings 3, 4 and 10)', async () => {
+    const failed: EntryOpenerState = { status: 'failed', error: new Error('closed') };
+    const toRetryable = async (control: ReturnType<typeof formPort>['control']) => {
+      await fireEvent.changeText(amount('vi'), '45000');
+      await fireEvent.press(saveButton('vi'));
+      await act(async () => control.creates[0]!.answer({ status: 'not-committed', reason: 'storage-error' }));
+    };
+
+    // Finding 3: in retryable, Try again is disabled while the opener is opening, too new or closed.
+    for (const [state, enabled] of [
+      [{ status: 'opening' }, false],
+      [{ status: 'too-new', version: 9 }, false],
+      [{ status: 'closed' }, false],
+      [{ status: 'ready' }, true],
+      [failed, true],
+    ] as const) {
+      const { control, setState } = await renderForm('vi');
+      await toRetryable(control);
+      await setState(state);
+      const buttons = tryAgainButtons('vi');
+      expect({ status: state.status, count: buttons.length, enabled: !buttons[0]!.props.accessibilityState?.disabled }).toEqual({
+        status: state.status,
+        count: 1,
+        enabled,
+      });
+      await screen.unmount();
+    }
+
+    // Finding 4: in idError with a failed opener, one press retries the opener and makes the ID.
+    {
+      const { control, setState, store } = await renderForm('vi');
+      ids.failing = true;
+      await toRetryable(control);
+      await fireEvent.changeText(amount('vi'), '46000');
+      expect(store.getState().phase).toBe('idError');
+      await setState(failed);
+      expect(tryAgainButtons('vi')).toHaveLength(1);
+      ids.failing = false;
+      const made = ids.made;
+      await fireEvent.press(tryAgainButtons('vi')[0]!);
+      expect(control.retries).toBe(1);
+      expect(ids.made).toBe(made + 1);
+      expect(store.getState().phase).toBe('editing');
+      await screen.unmount();
+    }
+
+    // Finding 10: the opener's own Try again in editing calls retry(), also when it rejects.
+    {
+      const { control, setState, store } = await renderForm('vi');
+      await setState(failed);
+      control.retryRejects = true;
+      await fireEvent.press(tryAgainButtons('vi')[0]!);
+      await act(async () => undefined);
+      expect(control.retries).toBe(1);
+      expect(store.getState().phase).toBe('editing');
+      await screen.unmount();
+    }
+
+    // Finding 10: the parsed line follows the display language.
+    {
+      await renderForm('en');
+      await fireEvent.changeText(amount('en'), '450,000');
+      expect(screen.getByTestId('entry-amount-parsed')).toHaveTextContent('450,000 ₫');
       await screen.unmount();
     }
   });

@@ -124,6 +124,20 @@ export function EntryForm({ store, port, language, today, onBack }: EntryFormPro
   const draftTryAgain = DRAFT_TRY_AGAIN.includes(state.phase);
   const openerTryAgain = !draftTryAgain && opener === 'failed';
   const saveDisabled = locked || state.phase === 'idError' || opener !== 'ready';
+  // A stored command waits for an opener that is ready or can be retried; opening,
+  // too new and closed give the press nothing to do.
+  const waitsForOpener = (state.phase === 'retryable' || state.phase === 'notSaved') && opener !== 'ready' && opener !== 'failed';
+  const draftTryAgainDisabled = !DRAFT_TRY_AGAIN_ACTS.includes(state.phase) || waitsForOpener;
+
+  function retryOpener() {
+    port.retry().catch(() => undefined);
+  }
+
+  /** In idError with a failed opener, one press retries the opener and makes the ID (rule 3). */
+  function draftTryAgainPress() {
+    if (store.getState().phase === 'idError' && port.getState().status === 'failed') retryOpener();
+    store.tryAgain();
+  }
 
   function save() {
     store.save(language);
@@ -206,14 +220,9 @@ export function EntryForm({ store, port, language, today, onBack }: EntryFormPro
           </Text>
         ) : null}
         {draftTryAgain ? (
-          <Button
-            label={copy.tryAgain}
-            variant="secondary"
-            onPress={() => store.tryAgain()}
-            disabled={!DRAFT_TRY_AGAIN_ACTS.includes(state.phase)}
-          />
+          <Button label={copy.tryAgain} variant="secondary" onPress={draftTryAgainPress} disabled={draftTryAgainDisabled} />
         ) : null}
-        {openerTryAgain ? <Button label={copy.tryAgain} variant="secondary" onPress={() => void port.retry()} /> : null}
+        {openerTryAgain ? <Button label={copy.tryAgain} variant="secondary" onPress={retryOpener} /> : null}
         <Button label={copy.save} onPress={save} disabled={saveDisabled} busy={state.phase === 'saving'} />
       </ScrollView>
     </KeyboardAvoidingView>
