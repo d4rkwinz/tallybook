@@ -1,14 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createDatabaseOpener, type DatabaseOpener, type OpenerState } from './openDatabase';
-import type { SqlDriver } from './sqlite/driver';
 import { createCachedFactory } from './testing/cachedFactory';
 import { createFaultFactory } from './testing/faultDriver';
 import { makeTempDir, type TempDir } from './testing/tempDir';
 
 // ledgerDatabase() (in ledgerDatabase.ts) opens 'tallybook.db' through the expo driver; here that
-// name opens a node:sqlite file in the test's directory instead.
+// name opens a node:sqlite file in the test's directory instead, and the
+// device's ID, hash and zone come from Node.
 const mockOpened: string[] = [];
 let mockDir = '';
 jest.mock('./sqlite/expoDriver', () => ({
@@ -18,6 +19,11 @@ jest.mock('./sqlite/expoDriver', () => ({
     return openNodeDriver(jest.requireActual('node:path').join(mockDir, name));
   },
 }));
+jest.mock('../platform/operationId', () => ({ newOperationId: () => jest.requireActual('node:crypto').randomUUID() }));
+jest.mock('../platform/sha256', () => ({
+  sha256Hex: async (text: string) => jest.requireActual('node:crypto').createHash('sha256').update(text, 'utf8').digest('hex'),
+}));
+jest.mock('../platform/locale', () => ({ deviceTimeZone: () => 'Asia/Ho_Chi_Minh' }));
 
 let tmp: TempDir;
 
@@ -187,20 +193,24 @@ it('ledgerDatabase returns one opener per JavaScript context', async () => {
   expect((globalThis as Record<string, unknown>)[key]).toBe(first);
 
   // Two overlapping saves through the two references run one after another.
-  const save = (id: string) => (d: SqlDriver) =>
-    d.run(
-      "INSERT INTO entry VALUES (?, (SELECT coalesce(max(seq), 0) + 1 FROM entry), 'expense', 45000, 'VND', 'food', '2027-05-19', '', 0, 1)",
-      [id],
-    );
-  const [a, b] = await Promise.all([first.write(save('e-a')), second.write(save('e-b'))]);
-  expect(a.status).toBe('committed');
-  expect(b.status).toBe('committed');
+  const save = (opener: DatabaseOpener, amount: number) =>
+    opener.repository.createEntry({
+      operationId: randomUUID(),
+      kind: 'expense',
+      amount,
+      categoryCode: 'food',
+      localDate: '2026-05-19',
+      description: 'Cà phê',
+    });
+  const [a, b] = await Promise.all([save(first, 45000), save(second, 46000)]);
+  expect(a).toMatchObject({ status: 'committed', replayed: false, entry: { amount: 45000, seq: 1 } });
+  expect(b).toMatchObject({ status: 'committed', replayed: false, entry: { amount: 46000, seq: 2 } });
   expect(mockOpened).toEqual(['tallybook.db']);
-  expect(await first.read((d) => d.all('SELECT id, seq FROM entry ORDER BY seq'))).toEqual([
-    { id: 'e-a', seq: 1 },
-    { id: 'e-b', seq: 2 },
+  expect(await first.read((d) => d.all('SELECT amount, seq FROM entry ORDER BY seq'))).toEqual([
+    { amount: 45000, seq: 1 },
+    { amount: 46000, seq: 2 },
   ]);
 
   await first.close();
   delete (globalThis as Record<string, unknown>)[key];
-});
+}, 30_000);
