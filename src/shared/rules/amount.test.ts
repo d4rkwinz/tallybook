@@ -77,6 +77,7 @@ describe('parseAmount', () => {
   it('rejects malformed input', () => {
     const vietnamese: Row[] = [
       ['1.23.456', 'malformed'],
+      ['1234.567', 'malformed'],
       ['12.3456', 'malformed'],
       ['.123', 'malformed'],
       ['123.', 'malformed'],
@@ -101,6 +102,7 @@ describe('parseAmount', () => {
     ];
     const english: Row[] = [
       ['1,23,456', 'malformed'],
+      ['1234,567', 'malformed'],
       ['12,3456', 'malformed'],
       [',123', 'malformed'],
       ['123,', 'malformed'],

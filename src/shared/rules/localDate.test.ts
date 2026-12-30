@@ -39,6 +39,11 @@ describe('local dates', () => {
   it('accepts Gregorian dates and gives a reason for the rest', () => {
     const valid = ['2027-05-21', '2028-02-29', '2000-02-29', '2032-02-29', '2027-12-31', '0001-01-01', '9999-12-31'];
     const invalid = ['2027-02-29', '1900-02-29', '2100-02-29', '2027-04-31', '2027-13-01', '2027-00-10', '2027-05-00'];
+    const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    const lastDays = monthLengths.map((days, index) => `2027-${String(index + 1).padStart(2, '0')}-${days}`);
+    const daysAfter = monthLengths.map((days, index) => `2027-${String(index + 1).padStart(2, '0')}-${days + 1}`);
+    valid.push(...lastDays, '2028-02-29');
+    invalid.push(...daysAfter, '2028-02-30');
     const malformed = [
       '2027-5-21',
       '27-05-21',
