@@ -1,6 +1,6 @@
 # Tasks: lam-dem-components
 
-## Progress: [13/15]
+## Progress: [14/15]
 
 ## 1. Tokens and the Ledger move
 
@@ -26,7 +26,7 @@
 
 - [x] 4.1 Add `src/testing/controls.ts` (`findControls`, `expectNoControls`) counting TextInput, Switch, interactive roles and press handlers (change D), and prove it with wrong and plain trees · Test: `src/testing/controls.test.tsx`
 - [x] 4.2 Use `expectNoControls` in `src/features/ledger/LedgerScreen.test.tsx` (test renamed "renders no control") and in `src/app/App.test.tsx` ("opens no database and renders no control", name kept); check with the command of criterion `no-control-tests-use-detector` (change A) · Test: `src/features/ledger/LedgerScreen.test.tsx`, `src/app/App.test.tsx`
-- [ ] 4.3 Add the `shared/ui` row to `ARCHITECTURE.md` and name `src/shared/ui` and `src/testing` in `.dev/project.md`; checked by reading the diff and the relative links
+- [x] 4.3 Add the `shared/ui` row to `ARCHITECTURE.md` and name `src/shared/ui` and `src/testing` in `.dev/project.md`; checked by reading the diff and the relative links
 - [ ] 4.4 Commit, then run `npm run typecheck`, `npm test -- --maxWorkers=1`, every command of `criteria.draft.json` (the three `checks/*.sh` scripts and the no-control command; `planted-control.sh` reads the committed HEAD), and `shasum -a 256 prototype/lam-dem.html` against README.md
 
 ---
