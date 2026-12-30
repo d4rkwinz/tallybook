@@ -1,10 +1,10 @@
 # Tasks: storage-guards
 
-## Progress: [0/18]
+## Progress: [1/18]
 
 ## 0. Contract
 
-- [ ] 0.1 After the lead approves this revision, propose the contract from `.dev/changes/storage-guards/criteria.draft.json` (22 criteria in rev 1; 28 in rev 2 and rev 3 after the tester's CHANGES) with `orpus contract propose --id storage-guards --branch fix/storage-guards --file <criteria> --owner-review --risk money --risk schema --risk data-migration`, after a `--dry-run`; wait for the tester's ACCEPT. Check: `orpus contract show storage-guards` shows the ACCEPT ack
+- [x] 0.1 After the lead approves this revision, propose the contract from `.dev/changes/storage-guards/criteria.draft.json` (22 criteria in rev 1; 28 in rev 2 and rev 3 after the tester's CHANGES) with `orpus contract propose --id storage-guards --branch fix/storage-guards --file <criteria> --owner-review --risk money --risk schema --risk data-migration`, after a `--dry-run`; wait for the tester's ACCEPT. Check: `orpus contract show storage-guards` shows the ACCEPT ack
 
 ## 1. Runner (F1, tests first)
 
@@ -56,3 +56,8 @@
 - Merge order: this change merges before any `record-entry-ledger` build runs on a device.
 - Command criteria of rev 2 run on macOS (bash) on this branch before any code: pass now: `existing-tests-unchanged`, `lone-surrogate-needs-no-engine-feature`, `spec-states-resolve-rule`, `scanner-existing-callers-unchanged` (29 tests), `scope-untouched`; fail until the work is done: `setup-doc-names-the-device-cases` (exit 1), `documents-match-schema` (exit 1), `device-suite-five-phases-on-node` (exit 0, but the test is skipped, so the `✓` line is missing). The criteria that pass now are guards: they fail when a later edit breaks them.
 - A run "with <file> of main" (rev 3) happens in a scratch copy of the head outside the repository: a new empty directory D, `git archive HEAD | tar -x -C D`, an installed `node_modules` linked at `D/node_modules`, `git show 8cba3e9:<file> > D/<file>`, the same jest command with `--maxWorkers=1` inside D, then D deleted; the tester's worktree is not edited, because a tester may write only under `.orpus/reports/`.
+- Apply base: d2b45da7a7ed7c1f68d2c76ae97de173f00b0470
+- Mode: tdd
+- Test command: npm test -- --maxWorkers=1
+- Review: external (the Orpus tester and reviewer judge the PR against contract storage-guards rev 3)
+- Contract storage-guards rev 3 was accepted by the tester (28 criteria, digest 7db776c699e173a53b1da0e2f05fdac1b36c2346f32c36a448e3d5a06edb6f84).
