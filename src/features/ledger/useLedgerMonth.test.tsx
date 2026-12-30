@@ -5,6 +5,7 @@ import { ledgerCopy } from '../../shared/i18n/ledgerCopy';
 import { strings } from '../../shared/i18n/strings';
 import type { Language } from '../../shared/rules/language';
 import type { LedgerMonthList, LedgerMonthTotals } from './ports';
+import { combineReads } from './useLedgerMonth';
 import { entry, f1, fakePort, Ledger, monthKey, monthOf, renderLedger } from './testing/fakePort';
 
 const LANGUAGES: readonly Language[] = ['vi', 'en'];
@@ -110,6 +111,24 @@ describe('useLedgerMonth', () => {
       fake.totals[1].settle(may.totals);
     });
     expect(screen.getByText('0 ₫')).toBeOnTheScreen();
+
+    // April settling after May's snapshot does not replace it.
+    const late = fakePort();
+    const lateView = await render(<Ledger port={late.port} month={APRIL} />);
+    await lateView.rerender(<Ledger port={late.port} month={MAY} />);
+    await act(() => {
+      late.lists[1].settle(may.list);
+      late.totals[1].settle(may.totals);
+    });
+    expect(screen.getByText('0 ₫')).toBeOnTheScreen();
+    await act(() => {
+      late.lists[0].settle(april.list);
+      late.totals[0].settle(april.totals);
+    });
+    await flush();
+    expect(screen.getByText('0 ₫')).toBeOnTheScreen();
+    expect(screen.queryByText('Đang đọc tháng…')).toBeNull();
+    expect(screen.queryByTestId('transaction-row-april-row')).toBeNull();
   });
 
   it.each(LANGUAGES)('retries a failed month read without a write', async (language) => {
@@ -152,9 +171,11 @@ describe('useLedgerMonth', () => {
     await renderLedger({ port: fake.port, language });
     expect(await screen.findByText(copy.overflow)).toBeOnTheScreen();
     expect(screen.queryByText(/₫/)).toBeNull();
+    expect(screen.queryByText(strings[language].emptyHistory)).toBeNull();
     await fireEvent.press(screen.getByRole('radio', { name: language === 'vi' ? 'Đã thu' : 'Income' }));
     expect(screen.getByText(copy.overflow)).toBeOnTheScreen();
     expect(screen.queryByText(/₫/)).toBeNull();
+    expect(screen.queryByText(strings[language].emptyHistory)).toBeNull();
   });
 
   it('shows only the opener state once the opener leaves ready', async () => {
@@ -256,5 +277,27 @@ describe('useLedgerMonth', () => {
     await renderLedger({ port: rejecting.port });
     await act(() => rejecting.totals[0].settle(data.totals));
     expect(await screen.findByText(ledgerCopy.vi.readError)).toBeOnTheScreen();
+  });
+  it('combines two read problems in a fixed order', () => {
+    const rows: LedgerMonthList = { ok: true, entries: [] };
+    const sums: LedgerMonthTotals = { ok: true, expense: 0, income: 0 };
+    // A read error comes before an overflow, so its retry stays reachable.
+    expect(combineReads({ ok: false, reason: 'storage-error' }, { ok: false, reason: 'overflow', ids: ['o-1'] })).toEqual({
+      status: 'read-error',
+    });
+    expect(combineReads({ ok: false, reason: 'stored-value-problem', ids: ['e-1'] }, { ok: false, reason: 'storage-error' })).toEqual({
+      status: 'read-error',
+    });
+    // A stored value problem comes before an overflow.
+    expect(combineReads({ ok: false, reason: 'stored-value-problem', ids: ['e-1'] }, { ok: false, reason: 'overflow', ids: ['o-1'] })).toEqual({
+      status: 'stored-value-problem',
+      ids: ['e-1'],
+    });
+    // Two stored value problems name the entries of both, once each.
+    expect(
+      combineReads({ ok: false, reason: 'stored-value-problem', ids: ['e-1', 'e-2'] }, { ok: false, reason: 'stored-value-problem', ids: ['e-2', 'e-3'] }),
+    ).toEqual({ status: 'stored-value-problem', ids: ['e-1', 'e-2', 'e-3'] });
+    expect(combineReads(rows, { ok: false, reason: 'overflow', ids: ['o-1'] })).toEqual({ status: 'overflow' });
+    expect(combineReads(rows, sums)).toEqual({ status: 'month', entries: [], totals: { expense: 0, income: 0 } });
   });
 });

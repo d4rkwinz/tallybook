@@ -54,8 +54,10 @@ export function fakePort(options: FakePortOptions = {}): FakePort {
     port: {
       getState: () => state,
       subscribe(listener) {
-        listeners.add(listener);
+        // The change happens before the listener is added, so it is not notified:
+        // only a getState() after subscribe() returns can see it.
         options.onSubscribe?.(fake);
+        listeners.add(listener);
         return () => {
           listeners.delete(listener);
         };

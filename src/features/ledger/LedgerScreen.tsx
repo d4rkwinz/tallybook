@@ -91,7 +91,7 @@ function Summary({
 }) {
   const copy = ledgerCopy[language];
   return (
-    <View style={styles.summary}>
+    <View testID="ledger-summary" style={styles.summary}>
       <View style={styles.summaryGlow} />
       <KindToggle
         options={[

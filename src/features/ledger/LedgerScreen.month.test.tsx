@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { entryCopy } from '../../shared/i18n/entryCopy';
 import { CATEGORY_CODES } from '../../shared/rules/entry';
@@ -42,28 +43,29 @@ function controlNodes(): ControlNode[] {
 }
 
 describe('LedgerScreen month', () => {
-  it('shows F1 by day under each kind toggle in both languages', async () => {
-    for (const language of ['vi', 'en'] as const) {
-      await showMonth(f1(), { language });
-      const vi = language === 'vi';
-      expect(screen.getByRole('radio', { name: SPENT[language] })).toBeChecked();
-      expect(screen.getByText(vi ? '170.000 ₫' : '170,000 ₫')).toBeOnTheScreen();
-      expect(headerNames()).toEqual(vi ? ['Hôm qua, 125.000 ₫', '19 tháng 5, 45.000 ₫'] : ['Yesterday, 125,000 ₫', 'May 19, 45,000 ₫']);
-      for (const name of headerNames()) {
-        const header = dayHeader(name);
-        expect(header.props.accessible).toBe(true);
-        expect(header.children[0]).toMatchObject({ props: { importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } });
-      }
-      expect(rowNames()).toEqual(
-        vi ? ['Điện nước, Sinh hoạt, Chi 125.000 ₫', 'Phở, Ăn uống, Chi 45.000 ₫'] : ['Điện nước, Household, Expense 125,000 ₫', 'Phở, Food, Expense 45,000 ₫'],
-      );
-
-      await selectKind(language, 'income');
-      expect(screen.getByRole('radio', { name: INCOME[language] })).toBeChecked();
-      expect(screen.getByText(vi ? '900.000 ₫' : '900,000 ₫')).toBeOnTheScreen();
-      expect(headerNames()).toEqual(vi ? ['18 tháng 5, 900.000 ₫'] : ['May 18, 900,000 ₫']);
-      expect(rowNames()).toEqual(vi ? ['Lương, Thu nhập, Thu 900.000 ₫'] : ['Lương, Income 900,000 ₫']);
+  it.each(['vi', 'en'] as const)('shows F1 by day under each kind toggle in both languages', async (language) => {
+    await showMonth(f1(), { language });
+    const vi = language === 'vi';
+    expect(screen.getByRole('radio', { name: SPENT[language] })).toBeChecked();
+    expect(screen.getByText(vi ? '170.000 ₫' : '170,000 ₫')).toBeOnTheScreen();
+    // The colours come from the rendered tree: a navy summary with a white total.
+    expect(StyleSheet.flatten(screen.getByTestId('ledger-summary').props.style).backgroundColor).toBe('#10213D');
+    expect(StyleSheet.flatten(screen.getByText(vi ? '170.000 ₫' : '170,000 ₫').props.style).color).toBe('#FFFFFF');
+    expect(headerNames()).toEqual(vi ? ['Hôm qua, 125.000 ₫', '19 tháng 5, 45.000 ₫'] : ['Yesterday, 125,000 ₫', 'May 19, 45,000 ₫']);
+    for (const name of headerNames()) {
+      const header = dayHeader(name);
+      expect(header.props.accessible).toBe(true);
+      expect(header.children[0]).toMatchObject({ props: { importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } });
     }
+    expect(rowNames()).toEqual(
+      vi ? ['Điện nước, Sinh hoạt, Chi 125.000 ₫', 'Phở, Ăn uống, Chi 45.000 ₫'] : ['Điện nước, Household, Expense 125,000 ₫', 'Phở, Food, Expense 45,000 ₫'],
+    );
+
+    await selectKind(language, 'income');
+    expect(screen.getByRole('radio', { name: INCOME[language] })).toBeChecked();
+    expect(screen.getByText(vi ? '900.000 ₫' : '900,000 ₫')).toBeOnTheScreen();
+    expect(headerNames()).toEqual(vi ? ['18 tháng 5, 900.000 ₫'] : ['May 18, 900,000 ₫']);
+    expect(rowNames()).toEqual(vi ? ['Lương, Thu nhập, Thu 900.000 ₫'] : ['Lương, Income 900,000 ₫']);
   });
 
   it('keeps the stored order and sums each day with checked math', async () => {

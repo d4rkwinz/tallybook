@@ -195,9 +195,11 @@ describe('App on a real opener', () => {
     let view = await render(<App />);
     expect(await screen.findByText('Tổng của tháng này quá lớn để hiển thị.')).toBeOnTheScreen();
     expect(screen.queryByText(/₫$/)).toBeNull();
+    expect(screen.queryByText('Không có giao dịch.')).toBeNull();
     await fireEvent.press(screen.getByRole('radio', { name: 'Đã thu' }));
     expect(screen.getByText('Tổng của tháng này quá lớn để hiển thị.')).toBeOnTheScreen();
     expect(screen.queryByText(/₫$/)).toBeNull();
+    expect(screen.queryByText('Không có giao dịch.')).toBeNull();
     await view.unmount();
 
     // (b) A second file: monthTotals reports a bad row before an overflow.

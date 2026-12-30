@@ -55,6 +55,12 @@ describe('LedgerScreen states', () => {
     await fireEvent.press(retry);
     await fireEvent.press(retry);
     expect(fake.retry).toHaveBeenCalledTimes(1);
+
+    // A retry that fails again can be retried.
+    await act(() => fake.setState({ status: 'opening' }));
+    await act(() => fake.setState({ status: 'failed', error: new Error('cannot open again') }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(fake.retry).toHaveBeenCalledTimes(2);
   });
 
   it.each(LANGUAGES)('shows too-new and closed without a retry', async (language) => {
