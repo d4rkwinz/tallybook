@@ -11,14 +11,14 @@
 | `src/data/sqlite/driver.ts`, `queue.ts`, `runner.ts`, `connection.ts`, `expoDriver.ts` | Driver, queue, runner, pragmas, expo adapter | 1 |
 | `src/data/sqlite/runner.test.ts`, `connection.test.ts` | Tests | 1 |
 | `src/data/testing/nodeDriver.ts`, `cachedFactory.ts`, `faultDriver.ts` | Test drivers | 1 |
-| `src/data/migrations.ts`, `openDatabase.ts` and their tests | Migration 1, opener, `ledgerDatabase()` | 2 |
+| `src/data/migrations.ts`, `openDatabase.ts`, `ledgerDatabase.ts` and their tests | Migration 1, opener, `ledgerDatabase()` (own module, so `openDatabase.ts` imports no expo package) | 2 |
 | `src/platform/operationId.ts`, `sha256.ts`, `operationId.test.ts` | ID and hash adapters | 3 |
 | `src/data/commandDigest.ts`, `decodeEntry.ts` and tests | Digest text, row decoder | 3 |
 | `src/data/entryRepository.ts` | Create, resolve, reads | 3 |
 | `src/data/testing/storageSuite.ts`, `src/data/storageSuite.node.test.ts` | Shared suite and its Jest runner | 3 |
 | `src/data/testing/killChild.fixture.ts`, `src/data/kill.node.test.ts` | Process death on Node | 4 |
 | `src/data/testing/deviceSuiteEntry.tsx` | Device runner | 5 |
-| `scripts/device-storage-suite.sh`, `scripts/verify-apk.suite.test.ts` | Device driver; release check test | 5 |
+| `scripts/device-storage-suite.sh`, `scripts/verify-apk.suite.test.ts` | Device driver (force-stops the app before it removes the suite files); release check test | 5 |
 
 ### Files to MODIFY
 | File | Modifications | Phase |
@@ -48,7 +48,7 @@ listMonth(month: LocalMonth): Promise<{ ok: true; entries: StoredEntry[] } | { o
 monthTotals(month: LocalMonth): Promise<{ ok: true; expense: number; income: number } | { ok: false; reason: 'stored-value-problem' | 'overflow'; ids: string[] } | { ok: false; reason: 'storage-error' }>;
 ```
 
-Opener: `ledgerDatabase()` (one per JavaScript context) and `createDatabaseOpener(openDriver, options)` (tests) → `{ getState(), subscribe(listener), retry(), repository }` with states `opening | ready | failed (error) | too-new (version)`.
+Opener: `ledgerDatabase()` (one per JavaScript context) and `createDatabaseOpener(openDriver, options)` (tests) → `{ getState(), subscribe(listener), retry(), settled(), write(work, hooks?), read(work), close(), repository }` with states `opening | ready | failed (error) | too-new (version) | closed`. `ledgerDatabase()` is in `src/data/ledgerDatabase.ts` and reads today through `readToday()`.
 
 ## Errors and Edge Cases
 See the failure table in `proposal.md` and the record-entry contract in `design.md`.
@@ -84,7 +84,7 @@ See the failure table in `proposal.md` and the record-entry contract in `design.
 **Tasks**:
 - [ ] 2.1 Migration 1 and schema check — `src/data/migrations.test.ts`
 - [ ] 2.2 Opener — `src/data/openDatabase.test.ts`
-- [ ] 2.3 `ledgerDatabase()` — `src/data/openDatabase.test.ts`
+- [ ] 2.3 `ledgerDatabase()` — `src/data/openDatabase.test.ts`, `src/data/ledgerDatabase.test.ts`
 
 **Completion Criteria**: migration and opener tests pass
 
