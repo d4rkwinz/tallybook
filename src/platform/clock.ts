@@ -29,8 +29,10 @@ function intlDate(now: Date, timeZone: string | undefined): LocalDate | undefine
   }
 }
 
+// Sources in order: the given zone, the default zone of Intl, then the Date getters.
+// The getters can keep an old zone until a restart, so they come last.
 export function localToday(now: Date = new Date(), timeZone?: string): LocalDate {
-  const fromIntl = intlDate(now, timeZone);
+  const fromIntl = intlDate(now, timeZone) ?? (timeZone === undefined ? undefined : intlDate(now, undefined));
   if (fromIntl !== undefined) {
     return fromIntl;
   }
