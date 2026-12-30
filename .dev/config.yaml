@@ -10,4 +10,4 @@ thresholds:
 # Who may set a proposal's Status to approved: user (default), lead-delegation
 # (a team-ops lead under .team/delegation.md, audited) or off (warn and log).
 # Only the user changes this line, in an editor; the hook denies model writes.
-# approval_guard: user
+approval_guard: lead-delegation
