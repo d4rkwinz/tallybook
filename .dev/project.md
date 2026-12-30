@@ -69,8 +69,8 @@ Run with the Node version in `.nvmrc`. There is no lint or format command yet.
 | `npm run typecheck` | `tsc --noEmit` with strict mode |
 | `npm test` | Jest with the jest-expo preset |
 | `npm run android:prebuild` | Generate `android/` with `expo prebuild` |
-| `npm run android:build` | Build the debug APK with Gradle |
-| `npm run android:verify` | Check the APK package, min SDK and launcher labels |
+| `npm run android:build` | Build the debug APK and the release-variant test APK (`assembleDebug assembleRelease`) with Gradle |
+| `npm run android:verify` | Check both APKs: package, min SDK, launcher labels, backup rules, and for release the embedded bundle and no debuggable flag |
 | `npm run android` | Build, install and run on a device or emulator with Metro |
 | `node .github/pr-naming/standard.cjs test` | Self-test the vendored naming validator |
 | `shasum -a 256 prototype/lam-dem.html` | Compare with the digest in README.md before handoff |

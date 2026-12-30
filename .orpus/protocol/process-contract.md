@@ -12,8 +12,8 @@ A dev runs every gate below on the head it reports, and lists each command with 
 - Install: `npm ci` with the Node version in `.nvmrc` exits 0 and leaves `package-lock.json` unchanged.
 - Types: `npm run typecheck` exits 0.
 - Tests: `npm test` exits 0.
-- Android build: `npm run android:prebuild`, then `npm run android:build`, each exits 0.
-- APK identity: `npm run android:verify` exits 0 and prints `verified com.kobiqx.tallybook`.
+- Android build: `npm run android:prebuild`, then `npm run android:build` (`assembleDebug assembleRelease`), each exits 0.
+- APK identity: `npm run android:verify` exits 0 and prints `verified com.kobiqx.tallybook (debug)` and `verified com.kobiqx.tallybook (release)`.
 
 The app has no format or lint gate yet. The toolchain and the commands are described in `docs/setup.md` and listed in `.dev/project.md`.
 

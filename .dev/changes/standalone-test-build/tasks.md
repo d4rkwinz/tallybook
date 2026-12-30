@@ -1,6 +1,6 @@
 # Tasks: standalone-test-build
 
-## Progress: [7/11]
+## Progress: [8/11]
 
 ## 0. Contract (before any code)
 
@@ -23,7 +23,7 @@
 ## 4. Docs and gates (no machine needed)
 
 - [x] 4.1 `docs/setup.md`: rewrite the Build section for both variants (`npm run android:build` runs `assembleDebug assembleRelease`; both APK paths; `npm run android:verify` checks both and prints a verified line for each). Add how to check and install the release-variant APK locally: `shasum -a 256` on each APK; build-tools `apksigner verify --print-certs` against the template certificate SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`, and not to install on a different signer; `adb install -r` (release over debug works because both use the same package and key); the release APK opens without Metro. State plainly that it is a test build and not a release: the key ships in the public Expo template, anyone can sign with it, and a permanent signing key must be decided before the first build that holds real data, because Android refuses an update signed with another key and there is no backup to restore from. Say that CI builds both variants from the PR head and prints their SHA-256 in the job log but uploads no APK, because publishing a test APK from this public repository waits for the owner's decision; give no download instructions. Say that `versionCode` stays 1, so two builds are told apart by the commit they were built from and their SHA-256. Replace every sentence that says a standalone build is still to come. Record the backup rules: the two sections and the Android 11 and older rule, the nine domains, and that cross-platform transfer stays off because `allowBackup` is false and the app declares no iOS identity, with an explicit section to add when iOS delivery starts. Check: criterion `docs-test-apk-build-verify-install`
-- [ ] 4.2 `docs/context.md`: decision-log rows for the test APK signed with the public template key (builder choice, test only, permanent key pending the owner), the head-SHA build (builder choice), the backup and transfer exclusion plugin (implements the settled no-backup rule), and publishing test APKs as public CI artifacts (pending the owner's decision; CI uploads none). `.orpus/protocol/process-contract.md` Gates: Android build runs `assembleDebug assembleRelease`; APK identity prints `verified com.kobiqx.tallybook` for both variants. `.dev/project.md` Build Commands rows for `android:build` and `android:verify`. Check: criterion `decision-log-and-gates-updated`
+- [x] 4.2 `docs/context.md`: decision-log rows for the test APK signed with the public template key (builder choice, test only, permanent key pending the owner), the head-SHA build (builder choice), the backup and transfer exclusion plugin (implements the settled no-backup rule), and publishing test APKs as public CI artifacts (pending the owner's decision; CI uploads none). `.orpus/protocol/process-contract.md` Gates: Android build runs `assembleDebug assembleRelease`; APK identity prints `verified com.kobiqx.tallybook` for both variants. `.dev/project.md` Build Commands rows for `android:build` and `android:verify`. Check: criterion `decision-log-and-gates-updated`
 
 ## 5. CI and tester checks
 
