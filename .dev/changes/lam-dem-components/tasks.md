@@ -1,6 +1,6 @@
 # Tasks: lam-dem-components
 
-## Progress: [14/15]
+## Progress: [15/15]
 
 ## 1. Tokens and the Ledger move
 
@@ -27,7 +27,7 @@
 - [x] 4.1 Add `src/testing/controls.ts` (`findControls`, `expectNoControls`) counting TextInput, Switch, interactive roles and press handlers (change D), and prove it with wrong and plain trees · Test: `src/testing/controls.test.tsx`
 - [x] 4.2 Use `expectNoControls` in `src/features/ledger/LedgerScreen.test.tsx` (test renamed "renders no control") and in `src/app/App.test.tsx` ("opens no database and renders no control", name kept); check with the command of criterion `no-control-tests-use-detector` (change A) · Test: `src/features/ledger/LedgerScreen.test.tsx`, `src/app/App.test.tsx`
 - [x] 4.3 Add the `shared/ui` row to `ARCHITECTURE.md` and name `src/shared/ui` and `src/testing` in `.dev/project.md`; checked by reading the diff and the relative links
-- [ ] 4.4 Commit, then run `npm run typecheck`, `npm test -- --maxWorkers=1`, every command of `criteria.draft.json` (the three `checks/*.sh` scripts and the no-control command; `planted-control.sh` reads the committed HEAD), and `shasum -a 256 prototype/lam-dem.html` against README.md
+- [x] 4.4 Commit, then run `npm run typecheck`, `npm test -- --maxWorkers=1`, every command of `criteria.draft.json` (the three `checks/*.sh` scripts and the no-control command; `planted-control.sh` reads the committed HEAD), and `shasum -a 256 prototype/lam-dem.html` against README.md
 
 ---
 
@@ -79,3 +79,12 @@
 - Task 4.1: `expectNoControls(screen)` is added to `is read as one item without repeats and is a button with pressed and focused looks only when it has an action` for the row without an action (added line only).
 - Probe 4.1: `src/testing/controls.ts:28`: onClick removed from the press handlers -> `fails for a role-less Pressable or Touchable, a Switch or an interactive role and passes for plain views` fails
 - Task 4.2: test-only task, so no probe; the planted-control script is the fault run (see 4.4).
+- Task 4.4 gates on 60257d4: typecheck passed; `npm test -- --maxWorkers=1` 35 suites and 96 tests passed, then the zone runs passed (Asia/Ho_Chi_Minh, America/Los_Angeles, Pacific/Kiritimati); the four command criteria exit 0 (ledger baseline, no-control tests use the detector, planted control caught, components not connected); all 15 test criteria passed by name; the three script digests match the criterion texts; the prototype digest matches README.md. The ci-check criterion is left to CI.
+- Comment scan: new-comments.js left the TSX files unscanned; a grep of the added lines found no code comment (one hit is a fixture string in boundary.test.ts).
+
+### Reconciliation: Phase 4 (2026-12-30)
+**Planned tasks**: 4
+**Completed**: 4
+**Discovered tasks**: None
+**Risks identified**: feat/entry-storage may also edit ARCHITECTURE.md and .dev/project.md; the edits here are one table row and one sentence.
+**Plan adjustments**: None
