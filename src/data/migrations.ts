@@ -57,6 +57,15 @@ async function readTables(driver: SqlDriver): Promise<string[]> {
   return rows.map((row) => row.name);
 }
 
+export const OLD_VERSION_1 = 'version 1 made before the date check';
+
+async function hasDateCheck(driver: SqlDriver): Promise<boolean> {
+  const row = await driver.get<{ found: unknown }>(
+    "SELECT instr(sql, 'date(localDate)') > 0 AS found FROM sqlite_master WHERE type = 'table' AND name = 'entry'",
+  );
+  return row?.found === 1;
+}
+
 /** Reads the version and the table list; writes nothing. */
 export async function checkSchema(driver: SqlDriver): Promise<SchemaState> {
   const version = await readVersion(driver);
@@ -70,9 +79,8 @@ export async function checkSchema(driver: SqlDriver): Promise<SchemaState> {
   }
   if (version === SCHEMA_VERSION) {
     const missing = REQUIRED_TABLES.filter((name) => !tables.includes(name));
-    return missing.length === 0
-      ? { kind: 'ready' }
-      : { kind: 'failed', reason: `version 1 without ${missing.join(', ')}` };
+    if (missing.length > 0) return { kind: 'failed', reason: `version 1 without ${missing.join(', ')}` };
+    return (await hasDateCheck(driver)) ? { kind: 'ready' } : { kind: 'failed', reason: OLD_VERSION_1 };
   }
   return { kind: 'failed', reason: `user_version ${version}` };
 }
