@@ -5,8 +5,8 @@
 ## 1. Store and phases
 
 - [ ] 1.1 `src/features/entry/ports.ts` (`EntryPort`); `src/app/ledgerStorage.ts` typed as `LedgerPort & EntryPort` · Test: `src/app/storageBoundary.test.ts` (unchanged, must pass)
-- [ ] 1.2 `src/features/entry/draftPhases.ts`: the table of `design.md` with the M1, M5 and M6 rows, the `notSaved` rows after leaving, the resolve that finds another command's entry (answer a), leave and Discard in `idError` (answer b) and the exhaustive message map · Test: `src/features/entry/draftPhases.test.ts`
-- [ ] 1.3 `src/features/entry/draftStore.ts`: ID at open and on renewal, guard, `getState()` and `readToday()` at the press, stored command, outcome slot, counts, 2 s and 15 s timers for a save, a resolve and a `retry()` of `reopening`; `src/app/entryDraft.ts` with the `globalThis` instance only · Test: `src/features/entry/draftStore.test.ts`
+- [ ] 1.2 `src/features/entry/draftPhases.ts`: the table of `design.md` with the M1, M5 and M6 rows, the `notSaved` rows after leaving, the resolve that finds another command's entry (answer a), leave and Discard in `idError` (answer b) and the exhaustive message map · Test: `src/features/entry/draftPhases.test.ts` (`phase-table`, `phase-table-complete`)
+- [ ] 1.3 `src/features/entry/draftStore.ts`: ID at open and on renewal, guard, `getState()` and `readToday()` at the press, stored command, outcome slot, counts, 2 s and 15 s timers for a save, a resolve and a `retry()` of `reopening`; `src/app/entryDraft.ts` with the `globalThis` instance only and an entry for results · Test: `src/features/entry/draftStore.test.ts` (`store-effects`), `src/app/App.idSource.test.tsx` (`id-at-open`)
 
 ## 2. Shell
 
@@ -16,7 +16,7 @@
 
 - [ ] 3.1 `EntryForm`: header, fields, date as text, parsed amount, inline errors, focus by ref, opener state with one "Try again", keyboard-avoiding scroll view; copy in `src/shared/i18n/entryFormCopy.ts`, with the second sentence of the earlier-version notice from `design.md` · Test: `src/features/entry/EntryForm.validation.test.tsx`, `src/shared/i18n/entryFormCopy.test.ts`
 - [ ] 3.2 Guard and opener state at the press · Test: `src/features/entry/EntryForm.save.test.tsx`
-- [ ] 3.3 Results on a fake port: refusals, retryable and its repeat, never settles · Test: `src/features/entry/EntryForm.results.test.tsx`
+- [ ] 3.3 Results on a fake port: refusals, retryable and its repeat, never settles, the resolve compare field by field, a resolve that never settles and timers cleared on settle · Test: `src/features/entry/EntryForm.results.test.tsx`
 
 ## 4. Whole App on a real opener (20 s limit each)
 
@@ -33,6 +33,9 @@
 ---
 
 ## Notes
+
+- Needs `KindToggle` `disabled` from ledger-refresh-and-kit for the locked form (`design.md`, Rev 2).
+- New whole-App tests: `App.idSource.test.tsx`; `App.leave.test.tsx` also holds `discard-in-flight`. Device steps follow `design.md`, Measurement; the AVD's `config.ini` is backed up before a change and restored at the end.
 
 - Needs ledger-refresh-and-kit merged; PR 11 lands on main as one squash commit first.
 - Node 24.24.0; Jest with one worker. No existing test's limit is raised.
