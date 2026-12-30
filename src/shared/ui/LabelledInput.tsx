@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { textStyles } from './textStyles';
@@ -6,8 +6,19 @@ import { colors, disabledOpacity, radius, size, spacing } from './tokens';
 
 export type LabelledInputProps = Omit<
   TextInputProps,
-  'accessibilityLabel' | 'accessibilityHint' | 'editable' | 'style' | 'onFocus' | 'onBlur'
+  | 'accessibilityLabel'
+  | 'accessibilityHint'
+  | 'accessibilityState'
+  | 'aria-label'
+  | 'aria-disabled'
+  | 'readOnly'
+  | 'editable'
+  | 'placeholderTextColor'
+  | 'style'
+  | 'onFocus'
+  | 'onBlur'
 > & {
+  readonly ref?: Ref<TextInput>;
   readonly label: string;
   readonly value: string;
   readonly onChangeText: (text: string) => void;
@@ -37,6 +48,9 @@ export function LabelledInput({
         accessibilityLabel={label}
         accessibilityHint={message === '' ? undefined : message}
         accessibilityState={{ disabled }}
+        aria-label={label}
+        aria-disabled={disabled}
+        readOnly={disabled}
         editable={!disabled}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
