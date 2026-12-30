@@ -1,0 +1,348 @@
+{
+  "vi": {
+    "type": "View",
+    "props": {
+      "style": {
+        "flex": 1,
+        "backgroundColor": "#FFFFFF",
+        "paddingHorizontal": 18,
+        "paddingTop": 12
+      }
+    },
+    "children": [
+      {
+        "type": "View",
+        "props": {
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 10,
+            "minHeight": 48
+          }
+        },
+        "children": [
+          {
+            "type": "View",
+            "props": {
+              "testID": "ledger-mark",
+              "accessibilityElementsHidden": true,
+              "importantForAccessibility": "no-hide-descendants",
+              "style": {
+                "width": 22,
+                "height": 22
+              }
+            },
+            "children": [
+              {
+                "type": "View",
+                "props": {
+                  "style": {
+                    "position": "absolute",
+                    "top": 0,
+                    "left": 0,
+                    "width": 16,
+                    "height": 16,
+                    "borderRadius": 4,
+                    "backgroundColor": "#244EDB",
+                    "opacity": 0.35
+                  }
+                },
+                "children": []
+              },
+              {
+                "type": "View",
+                "props": {
+                  "style": {
+                    "position": "absolute",
+                    "right": 0,
+                    "bottom": 0,
+                    "width": 16,
+                    "height": 16,
+                    "borderRadius": 4,
+                    "borderTopLeftRadius": 0,
+                    "backgroundColor": "#244EDB"
+                  }
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "Text",
+            "props": {
+              "accessibilityRole": "header",
+              "style": {
+                "flexShrink": 1,
+                "color": "#162235",
+                "fontSize": 17,
+                "fontWeight": "700"
+              }
+            },
+            "children": [
+              "Tháng 12, 2026"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "View",
+        "props": {
+          "style": {
+            "marginTop": 16,
+            "padding": 20,
+            "borderRadius": 24,
+            "overflow": "hidden",
+            "backgroundColor": "#10213D"
+          }
+        },
+        "children": [
+          {
+            "type": "View",
+            "props": {
+              "style": {
+                "position": "absolute",
+                "top": -60,
+                "right": -60,
+                "width": 180,
+                "height": 180,
+                "borderRadius": 90,
+                "backgroundColor": "#24467C",
+                "opacity": 0.6
+              }
+            },
+            "children": []
+          },
+          {
+            "type": "Text",
+            "props": {
+              "style": {
+                "color": "#D2DEEF",
+                "fontSize": 14,
+                "fontWeight": "600"
+              }
+            },
+            "children": [
+              "Đã chi"
+            ]
+          },
+          {
+            "type": "Text",
+            "props": {
+              "style": {
+                "marginTop": 6,
+                "color": "#FFFFFF",
+                "fontSize": 34,
+                "fontWeight": "800",
+                "fontVariant": [
+                  "tabular-nums"
+                ]
+              }
+            },
+            "children": [
+              "0",
+              {
+                "type": "Text",
+                "props": {
+                  "style": {
+                    "fontSize": 20,
+                    "fontWeight": "700"
+                  }
+                },
+                "children": [
+                  " ₫"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Text",
+        "props": {
+          "style": {
+            "marginTop": 28,
+            "color": "#526176",
+            "fontSize": 15,
+            "textAlign": "center"
+          }
+        },
+        "children": [
+          "Không có giao dịch."
+        ]
+      }
+    ]
+  },
+  "en": {
+    "type": "View",
+    "props": {
+      "style": {
+        "flex": 1,
+        "backgroundColor": "#FFFFFF",
+        "paddingHorizontal": 18,
+        "paddingTop": 12
+      }
+    },
+    "children": [
+      {
+        "type": "View",
+        "props": {
+          "style": {
+            "flexDirection": "row",
+            "alignItems": "center",
+            "gap": 10,
+            "minHeight": 48
+          }
+        },
+        "children": [
+          {
+            "type": "View",
+            "props": {
+              "testID": "ledger-mark",
+              "accessibilityElementsHidden": true,
+              "importantForAccessibility": "no-hide-descendants",
+              "style": {
+                "width": 22,
+                "height": 22
+              }
+            },
+            "children": [
+              {
+                "type": "View",
+                "props": {
+                  "style": {
+                    "position": "absolute",
+                    "top": 0,
+                    "left": 0,
+                    "width": 16,
+                    "height": 16,
+                    "borderRadius": 4,
+                    "backgroundColor": "#244EDB",
+                    "opacity": 0.35
+                  }
+                },
+                "children": []
+              },
+              {
+                "type": "View",
+                "props": {
+                  "style": {
+                    "position": "absolute",
+                    "right": 0,
+                    "bottom": 0,
+                    "width": 16,
+                    "height": 16,
+                    "borderRadius": 4,
+                    "borderTopLeftRadius": 0,
+                    "backgroundColor": "#244EDB"
+                  }
+                },
+                "children": []
+              }
+            ]
+          },
+          {
+            "type": "Text",
+            "props": {
+              "accessibilityRole": "header",
+              "style": {
+                "flexShrink": 1,
+                "color": "#162235",
+                "fontSize": 17,
+                "fontWeight": "700"
+              }
+            },
+            "children": [
+              "December 2026"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "View",
+        "props": {
+          "style": {
+            "marginTop": 16,
+            "padding": 20,
+            "borderRadius": 24,
+            "overflow": "hidden",
+            "backgroundColor": "#10213D"
+          }
+        },
+        "children": [
+          {
+            "type": "View",
+            "props": {
+              "style": {
+                "position": "absolute",
+                "top": -60,
+                "right": -60,
+                "width": 180,
+                "height": 180,
+                "borderRadius": 90,
+                "backgroundColor": "#24467C",
+                "opacity": 0.6
+              }
+            },
+            "children": []
+          },
+          {
+            "type": "Text",
+            "props": {
+              "style": {
+                "color": "#D2DEEF",
+                "fontSize": 14,
+                "fontWeight": "600"
+              }
+            },
+            "children": [
+              "Spent"
+            ]
+          },
+          {
+            "type": "Text",
+            "props": {
+              "style": {
+                "marginTop": 6,
+                "color": "#FFFFFF",
+                "fontSize": 34,
+                "fontWeight": "800",
+                "fontVariant": [
+                  "tabular-nums"
+                ]
+              }
+            },
+            "children": [
+              "0",
+              {
+                "type": "Text",
+                "props": {
+                  "style": {
+                    "fontSize": 20,
+                    "fontWeight": "700"
+                  }
+                },
+                "children": [
+                  " ₫"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "Text",
+        "props": {
+          "style": {
+            "marginTop": 28,
+            "color": "#526176",
+            "fontSize": 15,
+            "textAlign": "center"
+          }
+        },
+        "children": [
+          "No transactions."
+        ]
+      }
+    ]
+  }
+}
