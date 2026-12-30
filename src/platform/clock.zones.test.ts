@@ -33,4 +33,10 @@ describe(`localToday in ${expectedZone || 'an unnamed zone'}`, () => {
       localTimes.map(([label, , expected]) => [label, expected]),
     );
   });
+
+  it('falls back to the local date at 00:30 and 23:30 for an unknown zone', () => {
+    expect(localTimes.map(([label, at]) => [label, localToday(at, 'Mars/Olympus_Mons')])).toEqual(
+      localTimes.map(([label, , expected]) => [label, expected]),
+    );
+  });
 });

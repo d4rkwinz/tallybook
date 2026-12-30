@@ -8,7 +8,7 @@ const { join, resolve } = require('node:path');
 
 const ZONES = ['Asia/Ho_Chi_Minh', 'America/Los_Angeles', 'Pacific/Kiritimati'];
 const ZONE_TEST_FILE = 'src/platform/clock.zones.test.ts';
-const EXPECTED_PASSED_TESTS = 3;
+const EXPECTED_TESTS = 4;
 
 const root = resolve(__dirname, '..');
 const jestBin = require.resolve('jest/bin/jest', { paths: [root] });
@@ -34,9 +34,9 @@ function runZone(zone, outputFile) {
     console.error(`zone run ${zone} wrote no readable Jest report: ${error.message}`);
     return 1;
   }
-  if (report.numPassedTests !== EXPECTED_PASSED_TESTS) {
+  if (report.numPassedTests !== EXPECTED_TESTS || report.numTotalTests !== EXPECTED_TESTS) {
     console.error(
-      `zone run ${zone} passed ${report.numPassedTests} tests, expected ${EXPECTED_PASSED_TESTS}: a zone test was skipped, removed or added`,
+      `zone run ${zone} passed ${report.numPassedTests} of ${report.numTotalTests} tests, expected ${EXPECTED_TESTS} of ${EXPECTED_TESTS}: a zone test was skipped, removed or added`,
     );
     return 1;
   }
