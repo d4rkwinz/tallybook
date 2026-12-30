@@ -50,7 +50,7 @@ The system SHALL run all reads and writes on the connection through one in-proce
 - THEN no `ROLLBACK` is sent and the result is `not-committed`
 
 ### Requirement: Broken connection replaced
-The system SHALL treat the connection as broken when `ROLLBACK` throws, when `inTransaction()` throws, when it still reports an open transaction after `ROLLBACK`, after a resolved `COMMIT` or after a failed `BEGIN`. In the same queue slot, before any other job, the runner SHALL close the connection and open a new one with the pragmas and the `user_version` read of the opener. If that fails, the opener state becomes `failed` and every queued job ends without touching the old connection. The result already decided for the save does not change.
+The system SHALL treat the connection as broken when `ROLLBACK` throws, when `inTransaction()` throws, when it still reports an open transaction after `ROLLBACK`, after a resolved `COMMIT` or after a failed `BEGIN`, and when `BEGIN IMMEDIATE` resolves but `inTransaction()` then does not report an open transaction. In that last case the runner SHALL end the job as `not-committed` before the work runs, so no statement of the job runs outside a transaction, and SHALL send no `ROLLBACK`. In the same queue slot, before any other job, the runner SHALL close the connection and open a new one with the pragmas and the `user_version` read of the opener. If that fails, the opener state becomes `failed` and every queued job ends without touching the old connection. The result already decided for the save does not change.
 
 #### Scenario: COMMIT and ROLLBACK both throw
 - WHEN `COMMIT` throws without committing and the following `ROLLBACK` throws
@@ -62,12 +62,20 @@ The system SHALL treat the connection as broken when `ROLLBACK` throws, when `in
 - WHEN `BEGIN IMMEDIATE` throws while `inTransaction()` reports true or throws, or `inTransaction()` throws after a work error
 - THEN no `ROLLBACK` follows the failed `BEGIN`, the save is `not-committed`, and the connection is replaced before the next job
 
+#### Scenario: BEGIN resolves without a transaction
+- WHEN `BEGIN IMMEDIATE` resolves without opening a transaction, or resolves and `inTransaction()` then throws
+- THEN the work function is never called, no `ROLLBACK` is sent, the save is `not-committed`, no entry or receipt is stored, the connection is replaced before the next job, and the same operation ID commits once on the new connection
+
+#### Scenario: Silent statements never store an entry twice
+- WHEN a seeded run on `node:sqlite` makes `BEGIN IMMEDIATE`, `COMMIT` or `ROLLBACK` silently do nothing, mixed with thrown errors on the inserts, on `COMMIT` and on `inTransaction()`, failed opens and failed closes, across creates, retries with reused operation IDs and resolves
+- THEN a separate connection finds exactly one receipt for every entry and one entry for every receipt, every operation ID answered `committed` has its receipt, and the run counts each kind of fault that actually fired, so it cannot pass with the faults unarmed
+
 #### Scenario: The new connection cannot be opened
 - WHEN the connection is broken and the reopen fails
 - THEN the opener state is `failed` and no queued job runs on the old connection
 
 ### Requirement: Three save results
-The system SHALL end every write as `committed`, `not-committed` or `unknown`. An error thrown by `COMMIT`, or by anything after it in the same job, and a `COMMIT` that resolves while a transaction is still reported open, SHALL give `unknown`. `not-committed` from `createEntry` says that this attempt wrote nothing; only `not-committed` from `resolveOperation` clears an earlier `unknown`. `resolveOperation(operationId)` SHALL read the receipt through the same queue and return `committed` when it exists, `not-committed` only after a receipt read that succeeded outside any transaction and found nothing, and `unknown` when the read fails or the opener is not ready.
+The system SHALL end every write as `committed`, `not-committed` or `unknown`. An error thrown by `COMMIT`, or by anything after it in the same job, and a `COMMIT` that resolves while a transaction is still reported open, SHALL give `unknown`. `not-committed` from `createEntry` says that this attempt wrote nothing; only `not-committed` from `resolveOperation` clears an earlier `unknown`. `resolveOperation(operationId)` SHALL read the receipt through the same queue and return `committed` when it exists, `not-committed` only after a receipt read that succeeded outside any transaction and found nothing, and `unknown` when the read fails or the opener is not ready. A caller SHALL NOT call `resolveOperation` for an ID while a `createEntry` with that ID is pending. Because `createEntry` takes its queue slot when it is called and hashes inside it, jobs run in the order of the calls: a resolve or a month read sent after a create runs after that create has settled.
 
 #### Scenario: COMMIT fails after the data is stored
 - WHEN `COMMIT` succeeds in SQLite but the driver call then throws
@@ -83,6 +91,14 @@ The system SHALL end every write as `committed`, `not-committed` or `unknown`. A
 - WHEN the entry read throws after a matching receipt was found in `createEntry`
 - THEN the create returns `unknown`, never `not-committed`
 
+#### Scenario: Calls run in call order
+- WHEN `createEntry(X)` is called and `resolveOperation(X)` is called directly after it, without waiting
+- THEN the resolve answers `committed` with the entry the create stored
+- WHEN the create is refused (amount 0) and the resolve is sent the same way
+- THEN the resolve answers `not-committed`
+- WHEN `listMonth` of the entry's month is called directly after a create, without waiting
+- THEN the list holds the new entry
+
 #### Scenario: Real engine failures
 - WHEN `COMMIT` is refused by a deferred foreign key in the suite's own database
 - THEN the save is `unknown`, `resolveOperation` returns `not-committed`, and the next save commits
@@ -90,11 +106,15 @@ The system SHALL end every write as `committed`, `not-committed` or `unknown`. A
 - THEN the save is `not-committed`, entries equal receipts, and the same operation ID commits after the limit is raised
 
 ### Requirement: Migration 1
-The system SHALL create in migration 1 only the tables `entry` and `mutation` and set `PRAGMA user_version = 1` in one `BEGIN IMMEDIATE` transaction, after `PRAGMA quick_check` and `PRAGMA foreign_key_check` pass inside it. `entry` has `id`, a creation sequence `seq`, `kind`, `amount`, `currency`, `categoryCode`, `localDate`, `description`, `createdAt` and `revision`; `mutation` has `operationId`, `commandType`, `commandDigest`, `resultId` and `committedAt`, with no foreign key to `entry`. `CHECK` constraints SHALL cover only `kind` and the integer type and range of `amount`, `seq` and `revision`; category codes, the currency and the 9,999,999,999 ceiling are checked by the rules and the repository. Version 0 with no table SHALL be migrated, version 1 with both tables used as is; version above 1 SHALL give `too-new`; a negative version, version 0 with any table, or version 1 without both tables SHALL give `failed`; none of these writes. An empty file is a new database to SQLite and is migrated. The opener SHALL never delete, rename or recreate a database file.
+The system SHALL create in migration 1 only the tables `entry` and `mutation` and the index `entry_month_order`, and set `PRAGMA user_version = 1`, in one `BEGIN IMMEDIATE` transaction. Before `COMMIT` it SHALL read back inside that transaction that `user_version` is 1, that both tables and the index exist, and that `PRAGMA quick_check` and `PRAGMA foreign_key_check` pass; if any of these fails, the migration throws, rolls back and leaves version 0 with no table, so `retry()` can migrate. `entry` has `id`, a creation sequence `seq`, `kind`, `amount`, `currency`, `categoryCode`, `localDate`, `description`, `createdAt` and `revision`; `mutation` has `operationId`, `commandType`, `commandDigest`, `resultId` and `committedAt`, with no foreign key to `entry`. `CHECK` constraints SHALL cover only `kind`, the integer type and range of `amount`, `seq` and `revision`, and `localDate`, which SHALL match `[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]`, equal `date(localDate)` and be at least `0001`, so that only a real calendar date from year 0001 in that form is stored; category codes, the currency, the supported years and the 9,999,999,999 ceiling are checked by the rules and the repository. Migration 1 was changed in place to add the date check, before any real data existed (decision log in `docs/context.md`); there is no migration 2. For version 1 with both tables, the schema check SHALL also read whether the `sql` of `entry` in `sqlite_master` contains `date(localDate)`; when it does not, the file was made with the earlier migration 1 and the opener state SHALL be `failed` with the reason `version 1 made before the date check`. The app SHALL NOT change, wipe or migrate such a file; a tester removes it by uninstalling the app. Version 0 with no table SHALL be migrated, version 1 with both tables and the date check used as is; version above 1 SHALL give `too-new`; a negative version, version 0 with any table, or version 1 without both tables SHALL give `failed`; none of these writes. An empty file is a new database to SQLite and is migrated. The opener SHALL never delete, rename or recreate a database file.
 
 #### Scenario: Interrupted migration runs again
 - WHEN a statement after the DDL fails, or `COMMIT` and `ROLLBACK` of the migration both throw
 - THEN `user_version` in the file is 0 and no table exists, and the retry reads version 0 from the file and migrates to version 1
+
+#### Scenario: A statement of migration 1 silently does nothing
+- WHEN the `BEGIN IMMEDIATE`, the `CREATE TABLE mutation`, the `CREATE INDEX entry_month_order` or the `PRAGMA user_version = 1` of migration 1 resolves without doing anything
+- THEN the opener is `failed`, the file has `user_version` 0 and no table, and `retry()` reaches `ready` with both tables, the index and version 1
 
 #### Scenario: Unknown versions refused without writing
 - WHEN a cleanly closed database has `user_version` 2
@@ -102,9 +122,15 @@ The system SHALL create in migration 1 only the tables `entry` and `mutation` an
 - WHEN a cleanly closed database has `user_version` -1, version 0 with a table, or version 1 without `mutation`
 - THEN the opener state is `failed` and the file bytes are unchanged
 
-#### Scenario: Checks cover kind and integer range only
+#### Scenario: Version 1 made before the date check
+- WHEN a cleanly closed database was made with the earlier migration 1 (no date check) and holds a row dated `19/05/2027`
+- THEN the opener state is `failed` with the reason `version 1 made before the date check`, no read or write job runs, and the file bytes are unchanged
+
+#### Scenario: Checks cover kind, integer range and the date
 - WHEN rows are inserted directly in SQL with kind `gift`, amount 0, amount 9,007,199,254,740,992, and category `unknown-code`
 - THEN the first three are refused by a constraint and the fourth is accepted by SQL
+- WHEN rows are inserted directly in SQL with the dates `2027-05-32`, `2027-02-29`, `2027-05-00`, `2027-13-01`, `2027-5-19`, `19/05/2027`, ` 2027-05-19`, `2027-05-19T10:00`, `0000-05-19` and an empty text
+- THEN each is refused by a constraint, while `2027-05-19`, `2028-02-29` and `0001-01-01` are accepted
 
 ### Requirement: Database opener states
 The system SHALL expose from the opener the states `opening`, `ready`, `failed` and `too-new`, notify subscribers on each change, and offer `retry()` that runs the whole open again only from `failed`. It SHALL also offer `close()`, a queued job that closes the connection and ends in the state `closed`; `settled()`, which resolves with the state once every job queued so far has settled; `write(work, hooks)`, which runs a write job through the runner and gives `not-committed` when the state is not `ready`; and `read(work)`, which runs a read job and rejects when the state is not `ready`. Every path that ends in `failed` or `too-new` SHALL close its connection before the state changes; the first error is the one reported, and an error of that close is not kept. `closed` is final: an open queued before or after `close()`, also by `retry()`, does nothing once the state is `closed`. A subscriber that throws SHALL NOT change the result of a save or the state of the opener: each subscriber is called inside a guard, its error is reported with `console.error`, which cannot throw into the opener, and the other subscribers are still called. The opener is not connected to `App` in this change.
@@ -138,7 +164,7 @@ The system SHALL expose from the opener the states `opening`, `ready`, `failed` 
 - THEN the opener ends in `closed` and opens no connection
 
 ### Requirement: Create an entry once per operation ID
-The system SHALL let the create command take an operation ID, kind, amount, category code, local date and description, and SHALL compute before the job the SHA-256 (lowercase hex, injected hash function) of the digest string `["create-entry",1,null,null,kind,amount,"VND",categoryCode,localDate,description in NFC]`. Inside one write job it SHALL, in this order: look up the receipt of the operation ID; with the same digest return `committed` and write nothing; with another digest return `not-committed` with `operation-reused`; if the hash could not be computed, return `unknown` when a receipt exists and `not-committed` with `device-error` when none exists; else validate with `checkEntryKind`, `checkAmount`, `parseLocalDate`, `checkEntryDate` against a today read inside the job, `checkCategoryForKind` and `checkDescription`, check that the month total of that kind plus the amount is a safe integer, generate the entry ID, and insert the entry with the next `seq` (the stored maximum plus one; a stored `seq` that is not a safe integer, or whose successor would not be one, gives `not-committed` with `stored-value-problem` naming those entries), `revision` 1, currency VND and the description as typed, and the receipt with `commandType` `create-entry`. A clock or ID source that throws gives `not-committed` with `device-error`. In the app the clock SHALL be `readToday()` of `src/platform/today.ts`, read inside the job at each save, so the device zone of that moment decides the future-date check. A zone reading that fails SHALL fall back to the default zone of `Intl` inside `readToday()` and does not refuse the save; `device-error` remains for a clock that gives no supported date, which `readToday()` reports by throwing.
+The system SHALL let the create command take an operation ID, kind, amount, category code, local date and description. `createEntry` SHALL take its queue slot when it is called, and SHALL compute inside that write job, before anything else, the SHA-256 (lowercase hex, injected hash function) of the digest string `["create-entry",1,null,null,kind,amount,"VND",categoryCode,localDate,description in NFC]`; a hash that never settles therefore holds the queue. Inside the same write job it SHALL then, in this order: look up the receipt of the operation ID; with the same digest return `committed` and write nothing; with another digest return `not-committed` with `operation-reused`; if the hash could not be computed, return `unknown` when a receipt exists and `not-committed` with `device-error` when none exists; else validate with `checkEntryKind`, `checkAmount`, `parseLocalDate`, `checkEntryDate` against a today read inside the job, `checkCategoryForKind` and `checkDescription` (whose reasons include `lone-surrogate`), check that the month total of that kind plus the amount is a safe integer, generate the entry ID, and insert the entry with the next `seq` (the stored maximum plus one; a stored `seq` that is not a safe integer, or whose successor would not be one, gives `not-committed` with `stored-value-problem` naming those entries), `revision` 1, currency VND and the description as typed, and the receipt with `commandType` `create-entry`. A clock or ID source that throws gives `not-committed` with `device-error`. In the app the clock SHALL be `readToday()` of `src/platform/today.ts`, read inside the job at each save, so the device zone of that moment decides the future-date check. A zone reading that fails SHALL fall back to the default zone of `Intl` inside `readToday()` and does not refuse the save; `device-error` remains for a clock that gives no supported date, which `readToday()` reports by throwing.
 
 #### Scenario: Zone change between two saves
 - WHEN the instant is 2027-05-19T20:00:00Z, a command for 2027-05-20 is saved through `ledgerDatabase()` while the device zone reads America/Los_Angeles, and the same command with a new operation ID is saved while it reads Asia/Ho_Chi_Minh
@@ -163,6 +189,12 @@ The system SHALL let the create command take an operation ID, kind, amount, cate
 #### Scenario: Invalid commands write nothing
 - WHEN a command has amount 0, amount 10,000,000,000, a date after today, 2027-02-29, category `income` for an expense, an unknown category, kind `gift`, a description of 101 characters, or a clock that throws
 - THEN the results are `not-committed` with `zero`, `too-large`, `future`, `invalid-date`, `category-kind-mismatch`, `unknown-category`, `unknown-kind`, `too-long` and `device-error` in that order, and no entry or receipt is stored
+
+#### Scenario: Half an emoji
+- WHEN a create's description ends in the first half of 🎉, or starts with its second half
+- THEN the result is `not-committed` with `lone-surrogate`, and no entry or receipt is stored
+- WHEN the same description holds the whole 🎉
+- THEN it commits and reads back byte for byte
 
 #### Scenario: Hash and ID failures
 - WHEN the hash function throws and no receipt exists
@@ -215,7 +247,7 @@ The system SHALL leave no entry and no receipt when the process is killed betwee
 - THEN one entry and one receipt exist, and a retry with the same ID returns `committed` with that entry and stores nothing new
 
 ### Requirement: Month reads
-The system SHALL return from `listMonth(month)` the entries of that month ordered by `localDate` descending, then `seq` descending, and from `monthTotals(month)` the expense and income totals folded with checked addition. The SQL SHALL return an amount only when its stored type is integer and its value is in 1 to 9,007,199,254,740,991; any other stored amount, or a total that is not a safe integer, SHALL be reported as a problem that names the entry IDs, never as a number.
+The system SHALL return from `listMonth(month)` the entries of that month ordered by `localDate` descending, then `seq` descending, and from `monthTotals(month)` the expense and income totals folded with checked addition. A month read, and the month-total check of `createEntry`, SHALL select every row whose `localDate` starts with the month and a hyphen (`localDate >= 'YYYY-MM-' AND localDate < 'YYYY-MM.'`, the same index range as the calendar days), so a stored row of that month whose day does not exist, or that has text after the day, is read, counted in the overflow check of a save in that month, and reported, never left out without a word. The SQL SHALL return an amount only when its stored type is integer and its value is in 1 to 9,007,199,254,740,991; any other stored amount, a stored date that is not a valid local date, a currency other than VND, or a total that is not a safe integer, SHALL be reported as a problem that names the entry IDs, never as a number, by `listMonth` and by `monthTotals` alike. A stored row that does not start with a valid month and a hyphen is read by no month read: a month part `00` or `13` to `19` (`2027-13-01`, `2027-00-10`), another form (`19/05/2027`, `2027-5-19`, ` 2027-05-19`), year `0000` (`0000-05-19`, which no valid month names) and an empty date. The date `CHECK` refuses each of them, so such a row can exist only in a damaged file or one written with checks off, and a version 1 file made before that check is refused at open.
 
 #### Scenario: Stable order and F1 totals
 - WHEN three entries share 2027-05-20 and one is dated 2027-05-21
@@ -237,6 +269,12 @@ The system SHALL return from `listMonth(month)` the entries of that month ordere
 - WHEN one month holds rows of 5,000,000,000,000,000 and 4,007,199,254,740,992
 - THEN `monthTotals` reports `overflow` with no number
 
+#### Scenario: Day that does not exist and another currency are reported
+- WHEN a row dated `2027-05-32`, a row dated `2027-05-19T10:00` and a row in currency `USD` dated `2027-05-20` are stored with `ignore_check_constraints` next to a valid May entry
+- THEN `listMonth('2027-05')` and `monthTotals('2027-05')` each report `stored-value-problem` naming exactly the IDs of those three rows and return no list and no totals
+- WHEN an expense of 9,007,199,254,740,991 VND dated `2027-05-32` is stored the same way and an expense of 1 VND is created for 2027-05-19
+- THEN the create gives `not-committed` with `overflow` and writes nothing
+
 #### Scenario: A failing month read
 - WHEN the driver throws on the month read
 - THEN `listMonth` and `monthTotals` return `ok: false` with `storage-error`, never an empty list or zero totals
@@ -253,7 +291,7 @@ The system SHALL return from `newOperationId()` in `src/platform` the value of e
 - THEN `expo-sqlite` and `expo-crypto` have exactly the ranges named there
 
 ### Requirement: Shared storage suite on Node and Android
-The system SHALL run one suite of storage cases on `node:sqlite` in Jest and on expo-sqlite in the Android debug app, through a test-only entry point that `index.ts` reaches only when `__DEV__` is true and `EXPO_PUBLIC_STORAGE_SUITE` is `1` at bundle time. The suite's opener SHALL refuse any database name that does not start with `storage-suite-`, and it keeps its phase in `storage-suite-state.db`. `scripts/verify-apk.sh` SHALL print `mismatch release:storage-suite` and fail when the release bundle contains `tallybook-storage-suite` or cannot be read. The device run SHALL need no second application ID and no new permission. The host driver `scripts/device-storage-suite.sh` force-stops the app before it removes the suite files.
+The system SHALL run one suite of storage cases on `node:sqlite` in Jest and on expo-sqlite in the Android debug app, through a test-only entry point that `index.ts` reaches only when `__DEV__` is true and `EXPO_PUBLIC_STORAGE_SUITE` is `1` at bundle time. The suite's opener SHALL refuse any database name that does not start with `storage-suite-`, and it keeps its phase in `storage-suite-state.db`. `scripts/verify-apk.sh` SHALL print `mismatch release:storage-suite` and fail when the release bundle contains `tallybook-storage-suite` or cannot be read. The device run SHALL need no second application ID and no new permission. The host driver `scripts/device-storage-suite.sh` force-stops the app before it removes the suite files. The device run SHALL also prove on expo-sqlite the three recovery paths that ran only on Node: a broken connection replaced after `COMMIT` and `ROLLBACK` both fail, a process killed inside migration 1, and a process killed before `COMMIT` after pages of the open transaction were written to the main database file. For the last one the suite logs the committed file size before the transaction, and the host driver SHALL fail the run, naming the pause, unless the database file listed at that pause is larger than that size and its journal is not empty, and also when `stat` for the file or its journal exits non-zero or prints something that is not a number; on success it prints one line `spill-check <file> size=<size> grow-past=<n> journal=<journal> ok`. Phase 1 SHALL print `tallybook-storage-suite sqlite <version>` with the result of `sqlite_version()`, so the log records which engine enforced the date `CHECK`. The suite SHALL also prove on the device that a version 1 file made with the earlier migration 1 is refused at open.
 
 #### Scenario: Release bundle checked
 - WHEN the release APK's bundle contains `tallybook-storage-suite`, also in a bundle above 1 MiB with NUL bytes and the marker in its first bytes, or the bundle is missing or empty
@@ -265,4 +303,22 @@ The system SHALL run one suite of storage cases on `node:sqlite` in Jest and on 
 
 #### Scenario: Device run of the suite
 - WHEN a tester follows the device procedure in `docs/setup.md` with one build on one emulator session
-- THEN the driver prints one pass or fail line per case, including both kill cases, the operation ID case and the digest literal case, and a summary with 0 failed
+- THEN the driver prints one pass or fail line per case, including the four guard cases, the four kill cases (`kill-before-commit`, `kill-after-commit`, `kill-inside-migration-1`, `kill-before-commit-spilled`), the operation ID case and the digest literal case, and the line `tallybook-storage-suite sqlite <version>`; every phase line comes from a new process, and the summary has 0 failed with N equal to the shared cases plus 4 guard cases plus 6 device-only cases
+- WHEN the driver runs a second time in the same emulator session without reinstalling
+- THEN it exits 0 again
+
+#### Scenario: Version 1 file made before the date check, on the device
+- WHEN a raw driver runs the text of the earlier migration 1 and `PRAGMA user_version = 1` on a `storage-suite-` name and is closed before the opener starts
+- THEN the opener gives `failed` with `version 1 made before the date check`, and a raw read afterwards shows version 1 and the same `sqlite_master` text as before
+
+#### Scenario: Killed inside migration 1
+- WHEN the process is killed after the DDL of migration 1 and before its `COMMIT`, and the file is opened again
+- THEN the listing at that pause shows a non-empty `-journal` for `storage-suite-kill-migration.db`, a raw read after the restart, closed before the opener starts, finds `user_version` 0 and no table, the opener migrates to version 1, `integrity_check` is ok and a save commits
+
+#### Scenario: Killed before COMMIT with pages in the main file
+- WHEN a write job with `PRAGMA cache_size = 1` updates every row of a committed filler table and inserts enough rows that the database file grows, and the process is killed at the pause before `COMMIT`
+- THEN the host driver sees a database file larger than the logged committed size and a non-empty journal, and after the restart the filler rows read back as committed, no entry or receipt of the killed job exists, and `integrity_check` is ok
+- WHEN the listed database file is not larger than the logged size, or the journal is empty, or `stat` for either exits non-zero or prints something that is not a number
+- THEN the host driver fails the run and names the pause
+- WHEN the file is larger and the journal is not empty
+- THEN the host driver prints `spill-check storage-suite-kill-spilled.db size=<size> grow-past=<n> journal=<journal> ok` and goes on

@@ -59,11 +59,13 @@ it('runs overlapping jobs one after another on the one connection', async () => 
   await closeJob;
   expect(driver.calls).toEqual([
     'BEGIN IMMEDIATE',
+    'inTransaction',
     'INSERT INTO t VALUES (?)',
     'INSERT INTO t VALUES (?)',
     'COMMIT',
     'inTransaction',
     'BEGIN IMMEDIATE',
+    'inTransaction',
     'INSERT INTO t VALUES (?)',
     'INSERT INTO t VALUES (?)',
     'COMMIT',
@@ -90,7 +92,7 @@ it('rolls back only a transaction it began and keeps the first error', async () 
     throw workError;
   });
   expect(failed).toEqual({ status: 'not-committed', error: workError, broken: false });
-  expect(driver.calls).toEqual(['BEGIN IMMEDIATE', 'INSERT INTO t VALUES (1)', 'inTransaction', 'ROLLBACK', 'inTransaction']);
+  expect(driver.calls).toEqual(['BEGIN IMMEDIATE', 'inTransaction', 'INSERT INTO t VALUES (1)', 'inTransaction', 'ROLLBACK', 'inTransaction']);
   expect(await count(driver)).toBe(0);
 
   // ROLLBACK also throws: the result still carries the first error.
