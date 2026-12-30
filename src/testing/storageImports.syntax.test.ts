@@ -58,7 +58,10 @@ describe('finds each literal import form, and in static-only mode only the stati
 it('finds nothing for the forms Metro does not bundle either', () => {
   expect(scan("const r = require;\nr('expo-sqlite');")).toEqual([]);
   expect(scan("module.require('expo-sqlite');")).toEqual([]);
+  expect(scan("// import 'expo-sqlite'\nconst s = \"require('expo-sqlite')\";\nconst r = /require('expo-sqlite')/;")).toEqual([]);
+});
+
+it('known limit: misses a constant specifier that is not a plain literal, which Metro bundles', () => {
   expect(scan("require('expo-' + 'sqlite');")).toEqual([]);
   expect(scan("const name = 'expo-sqlite';\nrequire(name);")).toEqual([]);
-  expect(scan("// import 'expo-sqlite'\nconst s = \"require('expo-sqlite')\";\nconst r = /require('expo-sqlite')/;")).toEqual([]);
 });

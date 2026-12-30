@@ -10,6 +10,8 @@ it('checkDescription refuses a lone surrogate and keeps whole emoji', () => {
     `${LOW} tiệc`,
     `${LOW}${HIGH}`,
     `${'a'.repeat(100)}${HIGH}`,
+    `Tiệc ${HIGH}a tối`,
+    `Tiệc a${LOW} tối`,
   ];
   for (const text of refused) {
     expect(checkDescription(text)).toEqual({ ok: false, reason: 'lone-surrogate', text });
