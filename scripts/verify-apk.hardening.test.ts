@@ -187,6 +187,9 @@ afterEach(() => {
 
 function writeApk(name: string, fixture: Fixture): string {
   const fixtureDirectory = join(workDirectory, 'fake', name);
+  const contentDirectory = join(workDirectory, 'content', name);
+  const apk = join(workDirectory, `${name}.apk`);
+  for (const stale of [fixtureDirectory, contentDirectory, apk]) rmSync(stale, { recursive: true, force: true });
   mkdirSync(join(fixtureDirectory, 'xmltree'), { recursive: true });
   mkdirSync(join(fixtureDirectory, 'fail'), { recursive: true });
   writeFileSync(join(fixtureDirectory, 'badging.txt'), `${fixture.badging.join('\n')}\n`);
@@ -199,13 +202,11 @@ function writeApk(name: string, fixture: Fixture): string {
     writeFileSync(join(fixtureDirectory, 'fail', failing.split('/').join('_')), '');
   }
 
-  const contentDirectory = join(workDirectory, 'content', name);
   for (const entry of fixture.zipEntries) {
     const target = join(contentDirectory, entry);
     mkdirSync(join(target, '..'), { recursive: true });
     writeFileSync(target, 'x');
   }
-  const apk = join(workDirectory, `${name}.apk`);
   const zip = spawnSync('zip', ['-q', '-r', apk, ...fixture.zipEntries], { cwd: contentDirectory });
   expect(zip.status).toBe(0);
   return apk;
@@ -394,6 +395,84 @@ describe('verify-apk.sh hardening', () => {
         '          E: exclude (line=4)',
       ]);
       expectBothVerified(verify(goodFixture('debug'), namespaced));
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'fails on each rule fault the earlier tests left out',
+    () => {
+      const paths = rulePaths('release');
+      const failing = (dump: string): Fixture => ({ ...goodFixture('release'), failing: [dump] });
+      expectRejected(verify(goodFixture('debug'), failing('badging.txt')), 'release', 'badging');
+      expectRejected(verify(goodFixture('debug'), failing('xmltree/AndroidManifest.xml')), 'release', 'manifest');
+      expectRejected(verify(goodFixture('debug'), failing('resources.txt')), 'release', 'resources');
+
+      const rulesUnreadable = verify(goodFixture('debug'), failing(`xmltree/${paths.rules}`));
+      expectRejected(rulesUnreadable, 'release', `data_extraction_rules: cannot read ${paths.rules}`);
+      const backupUnreadable = verify(goodFixture('debug'), failing(`xmltree/${paths.backup}`));
+      expectRejected(backupUnreadable, 'release', `full_backup_content: cannot read ${paths.backup}`);
+
+      const withFile = (path: string, tree: XmlNode): Fixture => ({
+        ...goodFixture('release'),
+        files: { ...goodFixture('release').files, [path]: xmlTree(tree) },
+      });
+      expectRejected(
+        verify(goodFixture('debug'), withFile(paths.rules, { ...dataExtraction(), tag: 'wrong-root' })),
+        'release',
+        'data_extraction_rules:root',
+      );
+      expectRejected(
+        verify(
+          goodFixture('debug'),
+          withFile(
+            paths.rules,
+            dataExtraction([section('cloud-backup'), section('device-transfer'), section('cross-platform-transfer')]),
+          ),
+        ),
+        'release',
+        'data_extraction_rules:unexpected-cross-platform-transfer',
+      );
+      expectRejected(
+        verify(
+          goodFixture('debug'),
+          withFile(paths.backup, fullBackup([...excludeAll(), { tag: 'include', attrs: [['domain', 'file'], ['path', '.']] }])),
+        ),
+        'release',
+        'full_backup_content:include',
+      );
+      expectRejected(
+        verify(
+          goodFixture('debug'),
+          withFile(
+            paths.rules,
+            dataExtraction([
+              section('cloud-backup', [exclude('root', 'db'), ...excludeAll().slice(1)]),
+              section('device-transfer'),
+            ]),
+          ),
+        ),
+        'release',
+        'data_extraction_rules:cloud-backup:root',
+      );
+
+      const otherResource = goodFixture('release');
+      otherResource.applicationAttributes = otherResource.applicationAttributes.map((attribute) =>
+        attribute.replace(`dataExtractionRules(0x0101063e)=@${RULES_ID}`, `dataExtractionRules(0x0101063e)=@${LOCALES_ID}`),
+      );
+      expectRejected(verify(goodFixture('debug'), otherResource), 'release', 'dataExtractionRules-resource');
+
+      const wrongLabel = goodFixture('release');
+      wrongLabel.badging = wrongLabel.badging.map((line) =>
+        line === "application-label:'Tallybook'" ? "application-label:'Wrong'" : line,
+      );
+      expectRejected(verify(goodFixture('debug'), wrongLabel), 'release', 'application-label');
+
+      const wrongDebugPackage = goodFixture('debug');
+      wrongDebugPackage.badging[0] = "package: name='com.example.wrong' versionCode='1' versionName='0.1.0'";
+      const debugOnly = verify(wrongDebugPackage, goodFixture('release'));
+      expectRejected(debugOnly, 'debug', 'package');
+      expect(debugOnly.stdout).toContain('verified com.kobiqx.tallybook (release)');
     },
     TIMEOUT_MS,
   );
