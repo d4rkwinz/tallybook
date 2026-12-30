@@ -328,6 +328,77 @@ describe('verify-apk.sh hardening', () => {
   );
 
   it(
+    'fails when the rules differ from the expected list in order or nesting, or allowBackup false is not on application',
+    () => {
+      const paths = rulePaths('release');
+      const withRules = (rules: XmlNode): Fixture => ({
+        ...goodFixture('release'),
+        files: { ...goodFixture('release').files, [paths.rules]: xmlTree(rules) },
+      });
+      const withBackup = (backup: XmlNode): Fixture => ({
+        ...goodFixture('release'),
+        files: { ...goodFixture('release').files, [paths.backup]: xmlTree(backup) },
+      });
+      const swapped = (): XmlNode[] => {
+        const excludes = excludeAll();
+        return [excludes[1], excludes[0], ...excludes.slice(2)];
+      };
+      const doubled = (): XmlNode[] => [...excludeAll(), exclude('database')];
+
+      const rulesCases: XmlNode[] = [
+        dataExtraction([section('cloud-backup', []), section('device-transfer', []), ...excludeAll()]),
+        dataExtraction([section('cloud-backup', [...excludeAll(), section('device-transfer')])]),
+        dataExtraction([section('device-transfer'), section('cloud-backup')]),
+        dataExtraction([section('cloud-backup', swapped()), section('device-transfer')]),
+        dataExtraction([section('cloud-backup'), section('device-transfer', doubled())]),
+      ];
+      for (const rules of rulesCases) {
+        expectRejected(verify(goodFixture('debug'), withRules(rules)), 'release', 'data_extraction_rules:layout');
+      }
+
+      const nested = excludeAll().filter((node) => node.attrs?.[0][1] !== 'database');
+      nested[1] = { ...exclude('file'), children: [exclude('database')] };
+      const backupCases: XmlNode[] = [fullBackup(swapped()), fullBackup(nested), fullBackup(doubled())];
+      for (const backup of backupCases) {
+        expectRejected(verify(goodFixture('debug'), withBackup(backup)), 'release', 'full_backup_content:layout');
+      }
+
+      const allowedOnApplication = goodFixture('release');
+      allowedOnApplication.applicationAttributes = allowedOnApplication.applicationAttributes.map((attribute) =>
+        attribute.replace('allowBackup(0x01010280)=false', 'allowBackup(0x01010280)=true'),
+      );
+      allowedOnApplication.activityAttributes = [
+        ...allowedOnApplication.activityAttributes,
+        `A: ${ANDROID}:allowBackup(0x01010280)=false`,
+      ];
+      expectRejected(verify(goodFixture('debug'), allowedOnApplication), 'release', 'allowBackup');
+
+      const rulesOnActivity = goodFixture('release');
+      const rulesAttribute = rulesOnActivity.applicationAttributes.find((attribute) =>
+        attribute.includes('dataExtractionRules'),
+      ) as string;
+      rulesOnActivity.applicationAttributes = rulesOnActivity.applicationAttributes.filter(
+        (attribute) => attribute !== rulesAttribute,
+      );
+      rulesOnActivity.activityAttributes = [...rulesOnActivity.activityAttributes, rulesAttribute];
+      expectRejected(verify(goodFixture('debug'), rulesOnActivity), 'release', 'dataExtractionRules');
+
+      const namespaced = {
+        ...goodFixture('release'),
+        files: { ...goodFixture('release').files, [paths.rules]: xmlTree(dataExtraction(), true) },
+      };
+      expect(namespaced.files[paths.rules].split('\n').slice(0, 4)).toEqual([
+        `N: android=${ANDROID} (line=1)`,
+        '  E: data-extraction-rules (line=2)',
+        '      E: cloud-backup (line=3)',
+        '          E: exclude (line=4)',
+      ]);
+      expectBothVerified(verify(goodFixture('debug'), namespaced));
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
     'passes the good fixture of this file',
     () => {
       expectBothVerified(verify(goodFixture('debug'), goodFixture('release')));
