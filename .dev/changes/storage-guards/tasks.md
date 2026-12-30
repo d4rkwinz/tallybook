@@ -129,3 +129,6 @@
 **Discovered tasks**: None
 **Risks identified**: the device criteria are untested until the tester's session
 **Plan adjustments**: None
+- Fault runs on the committed head, one at a time, each restored with `git checkout --` and followed by an empty `git status --short`: the runner of main fails the 3 tests of `runner.beginCheck.test.ts` and the seeded run (97 violations); the repository of main fails `a resolve or month read sent directly after a create runs after it` (and the bad-day guard case); the migrations of main fail the date check, silent statement and old schema tests; the scanner of main fails 23 of the 28 tests of `storageImports.syntax.test.ts`; the swapped tick order fails `schedules the next minute before it reads today, so a tick whose reading throws does not stop the timer`.
+- Archived with `--force` on the coordinator's instruction while task 8.3, the tester's device session, is still open.
+- Verified: Incomplete d706d93 `npm test -- --maxWorkers=1` - every test passed; task 8.3 (the device session for `device-suite-run` and `device-spill-observed`) waits for the tester
