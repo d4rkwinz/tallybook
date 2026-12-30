@@ -1,6 +1,6 @@
 # Tasks: apk-check-hardening
 
-## Progress: [4/11]
+## Progress: [5/11]
 
 ## 1. Tests first
 
@@ -8,7 +8,7 @@
 - [x] 1.2 In the same file, write "fails when the APK in the debug slot is not debuggable" (debug badging without `application-debuggable`; the release fixture given in both slots; asserts `mismatch debug:debuggable`, no verified line for the debug slot, exit 1) and "fails when the manifest declares a backup agent", for the debug APK and for the release APK, with the attribute printed as aapt2 36.0.0 prints a string attribute: `http://schemas.android.com/apk/res/android:backupAgent(0x0101027f)=".Agent" (Raw: ".Agent")`; expects `mismatch <variant>:backupAgent` · Test: `scripts/verify-apk.hardening.test.ts`
 - [x] 1.3 In the same file, write "fails when the rules differ from the expected list in order or nesting, or allowBackup false is not on application". The manifest fixture prints the attributes of `<application>` at one indent and the child `E: activity` and its attributes deeper, as aapt2 prints them. Cases in `data_extraction_rules`, each `mismatch <variant>:data_extraction_rules:layout`: empty sections followed by excludes under the root; `device-transfer` nested in `cloud-backup`; `device-transfer` before `cloud-backup`; two excludes in another order; one exclude listed twice. Cases in `full_backup_content`, each `mismatch <variant>:full_backup_content:layout`: two excludes in another order; one exclude nested in another; one exclude listed twice. `allowBackup` true on `<application>` with false on an `<activity>` gives `mismatch <variant>:allowBackup`; `dataExtractionRules` only on an `<activity>` gives `mismatch <variant>:dataExtractionRules`. Positive case: the same correct `data_extraction_rules` file printed with an `N: android=http://schemas.android.com/apk/res/android` line above the root and every indent 2 deeper (root 2, section 6, exclude 10, `A:` 12), as aapt2 36.0.0 prints a file that declares `xmlns:android`, still gives a verified line · Test: `scripts/verify-apk.hardening.test.ts`
 - [x] 1.4 In the same file, write "fails on each rule fault the earlier tests left out" (all caught by the current script): fake aapt2 failing `dump badging` (`<variant>:badging`), the manifest dump (`:manifest`), `dump resources` (`:resources`), a rule file dump (`mismatch <variant>:data_extraction_rules` and `<variant>:full_backup_content`, each with `cannot read`); wrong root element (`:root`); unexpected `cross-platform-transfer` section; `include` in `full-backup-content`; exclude with `path="db"` instead of `.`; `dataExtractionRules` pointing to the id of `xml/locales_config` (`-resource`); wrong `application-label`; a wrong package only in the debug APK (`debug:package`) with `verified com.kobiqx.tallybook (release)` still printed · Test: `scripts/verify-apk.hardening.test.ts`
-- [ ] 1.5 Run the new file with one worker against the current script and save the output: the tests of 1.1, 1.2 and 1.3 fail; 1.4 passes · Test: `npx jest --maxWorkers=1 --verbose scripts/verify-apk.hardening.test.ts`
+- [x] 1.5 Run the new file with one worker against the current script and save the output: the tests of 1.1, 1.2 and 1.3 fail; 1.4 passes · Test: `npx jest --maxWorkers=1 --verbose scripts/verify-apk.hardening.test.ts`
 
 ## 2. Script
 
@@ -39,3 +39,4 @@
 - Mode: tdd
 - Test command: npx jest --maxWorkers=1
 - Review: external (the team reviewer reviews the PR under Orpus)
+- Task 1.5 (2026-12-30, Node 24.24.0, one worker): on the script of 8cba3e9 the four new-check tests fail and 'fails on each rule fault the earlier tests left out' and the fixture check pass (4 failed, 2 passed). The file clears each APK fixture directory before writing it, so fail markers and old zip entries do not leak between runs of one test.
