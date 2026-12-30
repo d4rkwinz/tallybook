@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
+import { expectNoControls } from '../../testing/controls';
 import { entryCopy } from '../i18n/entryCopy';
 import type { Language } from '../rules/language';
 import { TransactionRow, type TransactionEntry } from './TransactionRow';
@@ -135,6 +136,7 @@ describe('TransactionRow', () => {
     expect(row().props.role).toBeUndefined();
     expect(row().props.onClick).toBeUndefined();
     expect(screen.queryByRole('button')).toBeNull();
+    expectNoControls(screen);
     expect(screen.getByTestId('transaction-row-badge', { includeHiddenElements: true }).props).toMatchObject({
       accessibilityElementsHidden: true,
       importantForAccessibility: 'no-hide-descendants',

@@ -1,6 +1,6 @@
 # Tasks: lam-dem-components
 
-## Progress: [11/15]
+## Progress: [12/15]
 
 ## 1. Tokens and the Ledger move
 
@@ -24,7 +24,7 @@
 
 ## 4. No-control check and docs
 
-- [ ] 4.1 Add `src/testing/controls.ts` (`findControls`, `expectNoControls`) counting TextInput, Switch, interactive roles and press handlers (change D), and prove it with wrong and plain trees · Test: `src/testing/controls.test.tsx`
+- [x] 4.1 Add `src/testing/controls.ts` (`findControls`, `expectNoControls`) counting TextInput, Switch, interactive roles and press handlers (change D), and prove it with wrong and plain trees · Test: `src/testing/controls.test.tsx`
 - [ ] 4.2 Use `expectNoControls` in `src/features/ledger/LedgerScreen.test.tsx` (test renamed "renders no control") and in `src/app/App.test.tsx` ("opens no database and renders no control", name kept); check with the command of criterion `no-control-tests-use-detector` (change A) · Test: `src/features/ledger/LedgerScreen.test.tsx`, `src/app/App.test.tsx`
 - [ ] 4.3 Add the `shared/ui` row to `ARCHITECTURE.md` and name `src/shared/ui` and `src/testing` in `.dev/project.md`; checked by reading the diff and the relative links
 - [ ] 4.4 Commit, then run `npm run typecheck`, `npm test -- --maxWorkers=1`, every command of `criteria.draft.json` (the three `checks/*.sh` scripts and the no-control command; `planted-control.sh` reads the committed HEAD), and `shasum -a 256 prototype/lam-dem.html` against README.md
@@ -75,3 +75,6 @@
 **Discovered tasks**: None
 **Risks identified**: None
 **Plan adjustments**: None
+- Task 4.1 RED tests changed in one way, a test bug, not a spec change: the `view.unmount()` calls between renders are removed, because after an unmount the next render result in RNTL 14 exposed an empty tree, so the wrong trees did not throw. Each new render replaces the previous tree.
+- Task 4.1: `expectNoControls(screen)` is added to `is read as one item without repeats and is a button with pressed and focused looks only when it has an action` for the row without an action (added line only).
+- Probe 4.1: `src/testing/controls.ts:28`: onClick removed from the press handlers -> `fails for a role-less Pressable or Touchable, a Switch or an interactive role and passes for plain views` fails
