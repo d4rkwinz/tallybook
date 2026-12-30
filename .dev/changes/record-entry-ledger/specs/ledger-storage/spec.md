@@ -2,6 +2,8 @@
 
 The merge critique of PR 7, item F8: the sentence "The opener is not connected to `App` in this change." becomes false when the composition root opens the ledger database, so it is deleted. Nothing else in the requirement changes.
 
+The merge critique of PR 9, item F5: in "Three save results" the sentence that forbade a `resolveOperation` while a create with the same ID is pending contradicted the scenario "Calls run in call order". The sentence now says that such a call waits for the create; the scenario and the rest of the requirement are unchanged.
+
 ## MODIFIED Requirements
 
 ### Requirement: Database opener states
@@ -34,3 +36,34 @@ The system SHALL expose from the opener the states `opening`, `ready`, `failed` 
 #### Scenario: Retry after close
 - WHEN the opener is `failed`, and `close()` and then `retry()` are called without waiting
 - THEN the opener ends in `closed` and opens no connection
+
+### Requirement: Three save results
+The system SHALL end every write as `committed`, `not-committed` or `unknown`. An error thrown by `COMMIT`, or by anything after it in the same job, and a `COMMIT` that resolves while a transaction is still reported open, SHALL give `unknown`. `not-committed` from `createEntry` says that this attempt wrote nothing; only `not-committed` from `resolveOperation` clears an earlier `unknown`. `resolveOperation(operationId)` SHALL read the receipt through the same queue and return `committed` when it exists, `not-committed` only after a receipt read that succeeded outside any transaction and found nothing, and `unknown` when the read fails or the opener is not ready. A call of `resolveOperation` for an ID while a `createEntry` with that ID is pending SHALL wait for that create and answer after it has settled. Because `createEntry` takes its queue slot when it is called and hashes inside it, jobs run in the order of the calls: a resolve or a month read sent after a create runs after that create has settled.
+
+#### Scenario: COMMIT fails after the data is stored
+- WHEN `COMMIT` succeeds in SQLite but the driver call then throws
+- THEN the save result is `unknown`, and `resolveOperation` with the same ID returns `committed` with the one stored entry
+
+#### Scenario: COMMIT fails before the data is stored
+- WHEN `COMMIT` throws without committing
+- THEN the save result is `unknown`, `resolveOperation` returns `not-committed`, and no entry or receipt is stored
+
+#### Scenario: A failing resolve stays unknown
+- WHEN an entry is stored and the receipt read throws
+- THEN `resolveOperation` returns `unknown`, and `committed` once the driver works again
+- WHEN the entry read throws after a matching receipt was found in `createEntry`
+- THEN the create returns `unknown`, never `not-committed`
+
+#### Scenario: Calls run in call order
+- WHEN `createEntry(X)` is called and `resolveOperation(X)` is called directly after it, without waiting
+- THEN the resolve answers `committed` with the entry the create stored
+- WHEN the create is refused (amount 0) and the resolve is sent the same way
+- THEN the resolve answers `not-committed`
+- WHEN `listMonth` of the entry's month is called directly after a create, without waiting
+- THEN the list holds the new entry
+
+#### Scenario: Real engine failures
+- WHEN `COMMIT` is refused by a deferred foreign key in the suite's own database
+- THEN the save is `unknown`, `resolveOperation` returns `not-committed`, and the next save commits
+- WHEN `max_page_count` is reached during a save
+- THEN the save is `not-committed`, entries equal receipts, and the same operation ID commits after the limit is raised
