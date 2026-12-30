@@ -43,7 +43,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -53,7 +53,7 @@ jobs:
       - run: npm run android:build
       - run: npm run android:verify
       # Test builds only: the release variant is signed with the public Expo template key.
-      # No APK is uploaded; publishing a test APK waits for the owner's decision.
+      # No APK goes on GitHub, as an artifact or a release: the owner decided so because the repository is public.
       - name: Print the head SHA and the APK digests
         shell: bash
         env:

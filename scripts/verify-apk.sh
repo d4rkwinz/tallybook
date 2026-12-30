@@ -104,6 +104,9 @@ check_badging() {
   if [[ "$variant" == release ]] && has_line "$badging" "application-debuggable"; then
     mismatch "${variant}:debuggable" "the release APK is debuggable"
   fi
+  if [[ "$variant" == debug ]] && ! has_line "$badging" "application-debuggable"; then
+    mismatch "${variant}:debuggable" "the debug APK is not debuggable"
+  fi
 }
 
 # attribute_reference <manifest tree> <attribute>: prints the @0x... reference, if any.
@@ -118,24 +121,90 @@ attribute_reference() {
   return 0
 }
 
-# resource_file <resources dump> <id> <name>: prints the (file) path of that resource.
-resource_file() {
-  local found=0 line path
+application_attributes() {
+  local line trimmed in_application=0
   while IFS= read -r line; do
+    trimmed="${line#"${line%%[! ]*}"}"
+    case "$trimmed" in
+      "E: application" | "E: application "*) in_application=1 ;;
+      "E: "*) in_application=0 ;;
+      "A: "*)
+        if [[ "$in_application" -eq 1 ]]; then
+          printf '%s\n' "$trimmed"
+        fi
+        ;;
+    esac
+  done <<<"$1"
+  return 0
+}
+
+resource_values() {
+  local found=0 line trimmed
+  while IFS= read -r line; do
+    trimmed="${line#"${line%%[! ]*}"}"
     if [[ "$found" -eq 1 ]]; then
-      if [[ "$line" == *"(file) "* ]]; then
-        path="${line#*"(file) "}"
-        printf '%s\n' "${path%% type=*}"
-        return 0
-      fi
-      if [[ "$line" == *"resource 0x"* ]]; then
-        return 0
-      fi
-    elif [[ "$line" == *"resource $2 $3" || "$line" == *"resource $2 $3 "* ]]; then
+      case "$trimmed" in
+        "resource 0x"* | "type "*) return 0 ;;
+        "") ;;
+        *) printf '%s\n' "$trimmed" ;;
+      esac
+    elif [[ "$trimmed" == "resource $2 $3" || "$trimmed" == "resource $2 $3 "* ]]; then
       found=1
     fi
   done <<<"$1"
   return 0
+}
+
+rule_layout() {
+  local line trimmed indent tag root_indent="" pending="" domain="-" path="-"
+  while IFS= read -r line; do
+    trimmed="${line#"${line%%[! ]*}"}"
+    indent=$((${#line} - ${#trimmed}))
+    case "$trimmed" in
+      "E: "*)
+        if [[ -n "$pending" ]]; then
+          printf '%s %s %s\n' "$pending" "$domain" "$path"
+        fi
+        tag="${trimmed#E: }"
+        tag="${tag%% *}"
+        if [[ -z "$root_indent" ]]; then
+          root_indent="$indent"
+        fi
+        pending="$((indent - root_indent)) ${tag}"
+        domain="-"
+        path="-"
+        ;;
+      'A: domain="'*)
+        domain="${trimmed#A: domain=\"}"
+        domain="${domain%\" (Raw: *}"
+        ;;
+      'A: path="'*)
+        path="${trimmed#A: path=\"}"
+        path="${path%\" (Raw: *}"
+        ;;
+      "A: "*) pending="${pending} ${trimmed}" ;;
+    esac
+  done <<<"$1"
+  if [[ -n "$pending" ]]; then
+    printf '%s %s %s\n' "$pending" "$domain" "$path"
+  fi
+}
+
+expected_layout() {
+  local section domain
+  printf '0 %s - -\n' "$1"
+  if [[ -z "$2" ]]; then
+    for domain in $domains; do
+      printf '4 exclude %s .\n' "$domain"
+    done
+    return 0
+  fi
+  for section in $2; do
+    printf '4 %s - -\n' "$section"
+    for domain in $domains; do
+      printf '8 exclude %s .\n' "$domain"
+    done
+  done
 }
 
 # rule_facts <xmltree of a rule file>: prints "root <tag>", "section <tag>",
@@ -213,23 +282,31 @@ check_rules() {
   done
 }
 
-# check_rule_file <variant> <apk> <manifest tree> <resources dump> <attribute> <resource> <root> <sections>
 check_rule_file() {
   local variant="$1" apk="$2" manifest="$3" resources="$4" attribute="$5" resource="$6" root="$7" sections="$8"
-  local reference path tree
+  local reference values path tree
   reference="$(attribute_reference "$manifest" "$attribute")"
   if [[ -z "$reference" ]]; then
     mismatch "${variant}:${attribute}" "no android:${attribute} reference on <application>"
     return 0
   fi
-  path="$(resource_file "$resources" "$reference" "xml/${resource}")"
-  if [[ -z "$path" ]]; then
+  values="$(resource_values "$resources" "$reference" "xml/${resource}")"
+  if [[ -z "$values" ]]; then
     mismatch "${variant}:${attribute}-resource" "android:${attribute} does not point to the resource xml/${resource}"
     return 0
   fi
+  if [[ "$values" == *$'\n'* || "$values" != "() (file) "*" type=XML" ]]; then
+    mismatch "${variant}:${resource}-variants" "expected one file in the default configuration, found: ${values//$'\n'/; }"
+    return 0
+  fi
+  path="${values#"() (file) "}"
+  path="${path% type=XML}"
   if ! tree="$("$aapt2" dump xmltree --file "$path" "$apk")"; then
     mismatch "${variant}:${resource}" "cannot read ${path}"
     return 0
+  fi
+  if [[ "$(rule_layout "$tree")" != "$(expected_layout "$root" "$sections")" ]]; then
+    mismatch "${variant}:${resource}:layout" "the rules differ from the expected list in order or nesting"
   fi
   check_rules "$variant" "$resource" "$(rule_facts "$tree")" "$root" "$sections"
 }
@@ -254,7 +331,7 @@ check_bundle_marker() {
 }
 
 check_apk() {
-  local variant="$1" apk="$2" badging manifest resources entries
+  local variant="$1" apk="$2" badging manifest application resources entries
   apk_failures=0
 
   if ! badging="$("$aapt2" dump badging "$apk")"; then
@@ -268,12 +345,19 @@ check_apk() {
   elif ! resources="$("$aapt2" dump resources "$apk")"; then
     mismatch "${variant}:resources" "aapt2 dump resources failed"
   else
-    if ! grep -qE 'android:allowBackup\(0x01010280\)=false$' <<<"$manifest"; then
-      mismatch "${variant}:allowBackup" "expected android:allowBackup(0x01010280)=false"
+    if [[ "$(grep -cE '^ *E: application( |$)' <<<"$manifest")" != 1 ]]; then
+      mismatch "${variant}:application" "expected exactly one <application> element"
     fi
-    check_rule_file "$variant" "$apk" "$manifest" "$resources" \
+    application="$(application_attributes "$manifest")"
+    if ! grep -qE 'android:allowBackup\(0x01010280\)=false$' <<<"$application"; then
+      mismatch "${variant}:allowBackup" "expected android:allowBackup(0x01010280)=false on <application>"
+    fi
+    if [[ "$manifest" == *"android:backupAgent("* ]]; then
+      mismatch "${variant}:backupAgent" "the manifest declares android:backupAgent"
+    fi
+    check_rule_file "$variant" "$apk" "$application" "$resources" \
       dataExtractionRules data_extraction_rules data-extraction-rules "cloud-backup device-transfer"
-    check_rule_file "$variant" "$apk" "$manifest" "$resources" \
+    check_rule_file "$variant" "$apk" "$application" "$resources" \
       fullBackupContent full_backup_content full-backup-content ""
   fi
 
