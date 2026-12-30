@@ -1,6 +1,6 @@
 # Setup, build and checks
 
-This guide builds the Tallybook debug app and the release-variant test APK for Android and runs their checks. The app opens an empty Ledger in Vietnamese or English, following the device language. Storage, entries and every other screen come in later milestones.
+This guide builds the Tallybook debug app and the release-variant test APK for Android and runs their checks. The app opens an empty Ledger in Vietnamese or English, following the device language. The storage layer in `src/data` stores entries on the device and has its own checks, but no screen uses it yet: recording entries and every other screen come in later milestones.
 
 Expo SDK 57 with minimum Android API 24 is the **current default, not an owner approval** ([technology choices](../TECHSTACK.md)).
 
@@ -31,7 +31,9 @@ Each version is the one `package-lock.json` resolves.
 | Package | Kind | Version |
 | --- | --- | --- |
 | expo | dependency | 57.0.34 |
+| expo-crypto | dependency | 57.0.4 |
 | expo-localization | dependency | 57.0.2 |
+| expo-sqlite | dependency | 57.0.7 |
 | expo-status-bar | dependency | 57.0.1 |
 | react | dependency | 19.2.3 |
 | react-native | dependency | 0.86.3 |
@@ -45,6 +47,8 @@ Each version is the one `package-lock.json` resolves.
 | test-renderer | devDependency | 1.2.0 |
 | typescript | devDependency | 6.0.3 |
 
+`expo-sqlite` and `expo-crypto` were added with `npx expo install`; `package.json` keeps the ranges of Expo SDK 57 (`~57.0.6` and `~57.0.4`). Neither needs a config plugin: the expo-sqlite plugin only sets build properties when it is given options, so `app.json` lists none. Neither adds an Android permission.
+
 `test-renderer` stays on 1.2.x: 1.3.x needs React 19.3 through react-reconciler 0.34, and Expo SDK 57 pins React 19.2.3.
 
 ## Install and check
@@ -55,7 +59,7 @@ npm run typecheck
 npm test
 ```
 
-`npm run typecheck` runs `tsc --noEmit` with `strict: true`. `npm test` runs Jest with the `jest-expo` preset. After Jest passes, `npm test` runs the clock zone tests in `src/platform/clock.zones.test.ts` once each in Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati (`scripts/jest-time-zones.cjs`) and prints `zone runs passed: ...`. `npx jest <file>` runs one test file without the zone runs. `npm test --ignore-scripts` skips the zone runs, so it is not a full check.
+`npm run typecheck` runs `tsc --noEmit` with `strict: true`. `npm test` runs Jest with the `jest-expo` preset. After Jest passes, `npm test` runs the clock zone tests in `src/platform/clock.zones.test.ts` once each in Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati (`scripts/jest-time-zones.cjs`) and prints `zone runs passed: ...`. The storage tests run on Node's built-in `node:sqlite`: `src/data/storageSuite.node.test.ts` runs the shared storage cases, and `src/data/kill.node.test.ts` starts a child Jest process three times and kills it with `SIGKILL` before and after `COMMIT` and inside migration 1. `npx jest <file>` runs one test file without the zone runs. `npm test --ignore-scripts` skips the zone runs, so it is not a full check.
 
 ## Build both APKs
 
@@ -69,7 +73,7 @@ npm run android:verify
 - `android:build` runs `./gradlew assembleDebug assembleRelease` in `android/` and builds two APKs:
   - the debug APK `android/app/build/outputs/apk/debug/app-debug.apk`, which loads its JavaScript from Metro;
   - the release-variant test APK `android/app/build/outputs/apk/release/app-release.apk`, which embeds the JavaScript bundle and opens without Metro.
-- `android:verify` runs `scripts/verify-apk.sh` on the debug APK, then the release APK. With build-tools 36.0.0 `aapt2` it checks, in each APK, the package `com.kobiqx.tallybook`, the line `minSdkVersion:'24'`, `application-label:'Tallybook'`, `application-label-vi:'Sổ Kỳ'`, `allowBackup` false and both backup rule files (see [Backup and transfer](#backup-and-transfer)). In the release APK it also checks the embedded bundle `assets/index.android.bundle` and that the APK is not debuggable. It prints `verified com.kobiqx.tallybook (debug)` and `verified com.kobiqx.tallybook (release)`, or one `mismatch <variant>:<field>` line per difference, and exits 1 on any mismatch and 2 on a usage error. To check that it can fail, set `EXPECT_PACKAGE`, `EXPECT_MIN_SDK`, `EXPECT_LABEL` or `EXPECT_LABEL_VI` to a wrong value. The script runs on bash 3.2 (macOS) and later. Its tests in `scripts/verify-apk.test.ts` use a fake `aapt2`, so `npm test` needs no Android SDK.
+- `android:verify` runs `scripts/verify-apk.sh` on the debug APK, then the release APK. With build-tools 36.0.0 `aapt2` it checks, in each APK, the package `com.kobiqx.tallybook`, the line `minSdkVersion:'24'`, `application-label:'Tallybook'`, `application-label-vi:'Sổ Kỳ'`, `allowBackup` false and both backup rule files (see [Backup and transfer](#backup-and-transfer)). In the release APK it also checks the embedded bundle `assets/index.android.bundle`, that the bundle can be read, is not empty and does not contain `tallybook-storage-suite` (`mismatch release:storage-suite`; a missing bundle also gives `mismatch release:bundle`), and that the APK is not debuggable. It reads the bundle into a temporary file that it removes and searches that file, never a pipe. It prints `verified com.kobiqx.tallybook (debug)` and `verified com.kobiqx.tallybook (release)`, or one `mismatch <variant>:<field>` line per difference, and exits 1 on any mismatch and 2 on a usage error. To check that it can fail, set `EXPECT_PACKAGE`, `EXPECT_MIN_SDK`, `EXPECT_LABEL` or `EXPECT_LABEL_VI` to a wrong value. The script runs on bash 3.2 (macOS) and later. Its tests in `scripts/verify-apk.test.ts` and `scripts/verify-apk.suite.test.ts` use a fake `aapt2`, so `npm test` needs no Android SDK.
 
 CI runs the same three commands in the job `android-debug-build` on the PR head, not on the merge commit. Its last step prints the head SHA and the SHA-256 of both APKs in the job log (`gh run view <run-id> --log`) and in the job summary. CI uploads no APK: the repository is public, so an uploaded artifact would be a public download, and publishing a test APK waits for the owner's decision.
 
@@ -95,6 +99,28 @@ The owner settled that data stays on the device with no backup ([decision log](c
 Cross-platform transfer (Android 16 QPR2 and later) gets no section of its own. It stays off because `allowBackup` is false and the app declares no iOS identity. Add an explicit `<cross-platform-transfer>` section when iOS delivery starts.
 
 The release build shortens resource paths (for example `res/xml/data_extraction_rules.xml` becomes `res/4j.xml`), so `scripts/verify-apk.sh` finds both files by resource name in `aapt2 dump resources`, never by path.
+
+## Storage suite on Android
+
+The device storage suite runs the shared storage cases of `src/data/testing/storageSuite.ts` on expo-sqlite, plus four device-only cases: `operation-id-uuid-v4`, `digest-literal`, `kill-before-commit` and `kill-after-commit`. It is dev-only: `index.ts` requires it only when `__DEV__` is true and `EXPO_PUBLIC_STORAGE_SUITE` is `1`, and it opens only database names that start with `storage-suite-`, never `tallybook.db`. A normal build never sets `EXPO_PUBLIC_STORAGE_SUITE`.
+
+From a clean clone of the commit under test, with Node 24.24.0 and `ANDROID_HOME` set:
+
+1. In one shell, `export EXPO_PUBLIC_STORAGE_SUITE=1`, then run `npm ci`, `npm run android:prebuild`, `npm run android:build` and `npm run android:verify`, and record both `verified` lines. The variable is exported for the build so that the release bundle is made with it set: the marker check then proves that the `__DEV__` gate, not a missing variable, keeps the suite out of a release build. The debug APK embeds no bundle, so nothing else changes.
+2. Check the release bundle: `unzip -p android/app/build/outputs/apk/release/app-release.apk assets/index.android.bundle > <tmp>/bundle`, then `LC_ALL=C grep -a -c -F 'No transactions.' <tmp>/bundle` prints 1 or more and `LC_ALL=C grep -a -c -F tallybook-storage-suite <tmp>/bundle` prints 0.
+3. Start the emulator with `$ANDROID_HOME/emulator/emulator -avd Pixel_API_36 &`. `adb wait-for-device` does not wait for boot, so wait in a bounded loop until boot completes, for example `for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done`. Then run `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` and `adb reverse tcp:8081 tcp:8081`.
+4. In a second terminal, start Metro with the suite: `EXPO_PUBLIC_STORAGE_SUITE=1 npx expo start --clear`.
+5. Run `scripts/device-storage-suite.sh`. It:
+   - stops the app, removes earlier suite files with `adb shell run-as com.kobiqx.tallybook sh -c "rm -f files/SQLite/storage-suite-*"` (the glob must expand inside `run-as`, as the app user) and lists `files/SQLite`, so an aborted run leaves no phase behind;
+   - runs `adb logcat -c` before the first launch, so no old line can be read;
+   - launches the app with `adb shell am start -n com.kobiqx.tallybook/.MainActivity` (`monkey` launches nothing on this image);
+   - follows `adb logcat -s ReactNativeJS` for `tallybook-storage-suite` lines and fails unless the first is `tallybook-storage-suite start` and the first phase line is phase 1;
+   - at each `PAUSE` line lists `files/SQLite` with sizes, reads the process ID with `pidof`, kills it with `adb shell run-as com.kobiqx.tallybook kill -9 <pid>` (falling back to `adb shell am force-stop com.kobiqx.tallybook`), prints the method and the old process ID, and starts the app again with `am start` unless Android already did;
+   - waits for the next phase line from a process ID other than the old one;
+   - exits 0 only after `tallybook-storage-suite summary: <n> passed, 0 failed`, and writes the full log to the file it names (the first argument, or a new file under `$TMPDIR`).
+6. `adb shell run-as com.kobiqx.tallybook ls files/SQLite` prints a list that includes `storage-suite-state.db`, and every name starts with `storage-suite-`.
+
+The suite runs in three phases kept in `storage-suite-state.db`, one per app process. Phase 1 runs every shared case and the operation ID and digest cases, then starts a save that pauses before `COMMIT`: the listing shows a non-empty `-journal` file. Phase 2 checks that nothing was stored and that the retry stores one entry, then starts a save that pauses after `COMMIT`: the listing shows the database with no `-journal`. Phase 3 checks that the entry is stored once and that the retry returns it, and prints the summary. Each pass line names its case exactly as its Jest test is named. `src/data/testing/deviceSuite.test.ts` runs the three phases on Node, and `scripts/device-storage-suite.test.ts` runs the script against a fake `adb`; the device run itself is manual.
 
 ## Run on the emulator
 
