@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [11/16]
+## Progress: [12/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -31,7 +31,7 @@
 - [x] 5.1 Write `src/platform/clock.zones.test.ts`: a guard that compares the offsets of `new Date(2027, 0, 15)` and `new Date(2027, 6, 15)` with the expected pair for `EXPECTED_TZ` (Asia/Ho_Chi_Minh -420/-420, America/Los_Angeles 480/420, Pacific/Kiritimati -840/-840), and the local date at 00:30 and 23:30 local time through `localToday` with and without the zone argument. Update `src/platform/clock.test.ts` for `localToday` (machine zone, explicit zones, unknown zone falls back). Run red, then replace `currentLocalMonth` with `localToday(now, timeZone)` in `src/platform/clock.ts` and add `deviceTimeZone()` to `src/platform/locale.ts` · Test: `src/platform/clock.zones.test.ts`
 - [x] 5.2 Write `scripts/jest-time-zones.cjs`. For each of Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati it runs `spawnSync(process.execPath, [<local jest/bin/jest.js>, 'src/platform/clock.zones.test.ts', '--ci', '--json', '--outputFile', <temp file>, '--testPathIgnorePatterns', '/node_modules/'])` with `TZ` and `EXPECTED_TZ` set only in the child's `env`, files first and the option last. It fails with the child's exit code, or with 1 and a message about the test count when the number of PASSED tests in the JSON (`numPassedTests`) differs from the expected count, so a skipped or missing test fails the run. On success it prints `zone runs passed: Asia/Ho_Chi_Minh, America/Los_Angeles, Pacific/Kiritimati`. In `package.json` add only `"posttest": "node scripts/jest-time-zones.cjs"` and the Jest option `"testPathIgnorePatterns": ["/node_modules/", "\\.zones\\.test\\.tsx?$"]`. Check: `npm test` prints the line and exits 0, the three steps of C20 and both steps of `zone-runs-count-and-guard` hold in a scratch copy, and `npm test -- --ci` prints the same line
 - [x] 5.3 Write `src/platform/useLocalToday.test.tsx` with "refreshes today when the app returns to the foreground", "refreshes today at local midnight while open", "follows a clock or zone change within a minute while open" and "removes its listener and timer on unmount" (fake timers with a set system time, mocked `AppState` and a mocked `deviceTimeZone`). Run red, then implement `src/platform/useLocalToday.ts`: a refresh when the effect starts, a refresh on AppState `active`, and one self-renewing timeout of `60000 - (Date.now() % 60000)` · Test: `src/platform/useLocalToday.test.tsx`
-- [ ] 5.4 Write `src/app/App.month.test.tsx` with "updates the shown month when local today moves to the next month". Run red, then switch `src/app/App.tsx` to `useLocalToday`, `monthOf` and the moved `formatMonth`, and update the clock mock in `src/app/App.test.tsx`. The three tests "shows the empty Ledger in the device language", "shows the month of the local clock in each language" and "opens no database and renders no control" keep these exact names, because the contract names them · Test: `src/app/App.month.test.tsx`
+- [x] 5.4 Write `src/app/App.month.test.tsx` with "updates the shown month when local today moves to the next month". Run red, then switch `src/app/App.tsx` to `useLocalToday`, `monthOf` and the moved `formatMonth`, and update the clock mock in `src/app/App.test.tsx`. The three tests "shows the empty Ledger in the device language", "shows the month of the local clock in each language" and "opens no database and renders no control" keep these exact names, because the contract names them · Test: `src/app/App.month.test.tsx`
 
 ## 6. Docs and handoff
 
@@ -113,3 +113,12 @@
 - Probe 5.2: n/a by the task rule (no single test path; the code is a script outside the src area); the scratch proofs above break the script's inputs instead.
 - Test change 5.3, after RED: the RED cleanup test asserted `jest.getTimerCount()` is 1 before unmount and 0 straight after it. React and the test renderer keep their own timers pending (with an empty hook: 3 after render, 4 after unmount, 0 once they run), so no code could pass it. The test now asserts a timer before unmount, then runs the pending timers after unmount and asserts 0: a hook that leaked its timeout re-arms it on that run. Checked: without `clearTimeout` the test fails with 1. The criterion's check, 0 timers after unmount and the subscription removed, is unchanged.
 - Probe 5.3: `src/platform/useLocalToday.ts:34`: the refresh listens for `background` instead of `active` -> `refreshes today when the app returns to the foreground` fails
+- Tests 5.4: the month test mocks `useLocalToday` with a state hook that the test moves from 2026-12-31 to 2027-01-01 inside `act`, so App re-renders as it would on the minute tick. `src/app/App.test.tsx` now mocks `useLocalToday`; its six tests keep their names.
+- Probe 5.4: `src/app/App.tsx:15`: App keeps the first value of `useLocalToday()` in its own state -> `updates the shown month when local today moves to the next month` fails
+
+### Reconciliation: Phase 5 (2026-12-30)
+**Planned tasks**: 4
+**Completed**: 4
+**Discovered tasks**: None
+**Risks identified**: The PR 4 tester shares this Mac, so Jest runs one file or one full run at a time with one worker; no test timed out.
+**Plan adjustments**: None. Typecheck and `npm test -- --maxWorkers=1` pass (55 tests and the three zone runs); no new TODO comment.

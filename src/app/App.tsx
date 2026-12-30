@@ -3,8 +3,8 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { LedgerScreen } from '../features/ledger/LedgerScreen';
-import { localToday } from '../platform/clock';
 import { useDeviceLanguageCodes } from '../platform/locale';
+import { useLocalToday } from '../platform/useLocalToday';
 import { formatMonth } from '../shared/rules/formatMonth';
 import { monthOf } from '../shared/rules/localDate';
 import { resolveLanguage } from './i18n/language';
@@ -12,7 +12,7 @@ import { strings } from '../shared/i18n/strings';
 
 export default function App() {
   const language = resolveLanguage(useDeviceLanguageCodes());
-  const monthLabel = formatMonth(monthOf(localToday()), language);
+  const monthLabel = formatMonth(monthOf(useLocalToday()), language);
 
   return (
     <SafeAreaProvider>
