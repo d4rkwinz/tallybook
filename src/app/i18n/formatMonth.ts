@@ -1,9 +1,5 @@
-import type { Language } from './language';
-
-export type LocalMonth = {
-  readonly year: number;
-  readonly month: number;
-};
+import type { Language } from '../../shared/rules/language';
+import type { LocalMonth } from '../../shared/rules/localDate';
 
 const ENGLISH_MONTH_NAMES = [
   'January',

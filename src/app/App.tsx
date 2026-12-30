@@ -7,7 +7,7 @@ import { currentLocalMonth } from '../platform/clock';
 import { useDeviceLanguageCodes } from '../platform/locale';
 import { formatMonth } from './i18n/formatMonth';
 import { resolveLanguage } from './i18n/language';
-import { strings } from './i18n/strings';
+import { strings } from '../shared/i18n/strings';
 
 export default function App() {
   const language = resolveLanguage(useDeviceLanguageCodes());

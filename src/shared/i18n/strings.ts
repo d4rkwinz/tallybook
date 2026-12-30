@@ -1,4 +1,4 @@
-import type { Language } from './language';
+import type { Language } from '../rules/language';
 
 export type Strings = {
   readonly appName: string;

@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [1/16]
+## Progress: [2/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -9,7 +9,7 @@
 
 ## 1. Shared types and boundary (tests first)
 
-- [ ] 1.1 Write `src/shared/rules/boundary.test.ts` with "keeps rules pure and src/app imported by nobody" (scan files with `node:fs`, like `src/app/App.test.tsx:46-54`). Run red. Move `LANGUAGES` and `Language` to `src/shared/rules/language.ts`, `DeviceLanguageCode` to `src/platform/locale.ts`, and `Strings` with the tables and their test to `src/shared/i18n/strings.ts` and `src/shared/i18n/strings.test.ts` (`git mv`). Update every importer: `src/app/i18n/language.ts`, `src/app/i18n/language.test.ts`, `src/app/App.tsx`, `src/platform/locale.ts`, `src/platform/clock.ts`, `src/features/ledger/LedgerScreen.tsx`, `src/features/ledger/LedgerScreen.test.tsx`. Check: `npm run typecheck` exits 0 · Test: `src/shared/rules/boundary.test.ts`
+- [x] 1.1 Write `src/shared/rules/boundary.test.ts` with "keeps rules pure and src/app imported by nobody" (scan files with `node:fs`, like `src/app/App.test.tsx:46-54`). Run red. Move `LANGUAGES` and `Language` to `src/shared/rules/language.ts`, `DeviceLanguageCode` to `src/platform/locale.ts`, and `Strings` with the tables and their test to `src/shared/i18n/strings.ts` and `src/shared/i18n/strings.test.ts` (`git mv`). Update every importer: `src/app/i18n/language.ts`, `src/app/i18n/language.test.ts`, `src/app/App.tsx`, `src/platform/locale.ts`, `src/platform/clock.ts`, `src/features/ledger/LedgerScreen.tsx`, `src/features/ledger/LedgerScreen.test.tsx`. Check: `npm run typecheck` exits 0 · Test: `src/shared/rules/boundary.test.ts`
 
 ## 2. Amount rules (tests first)
 
@@ -59,3 +59,11 @@
   - `12-29 21:41:57.788  3876  3922 I ReactNativeJS: TBPROBE {"tag":"tick","t":1798609317776,"app":"active","off":-420,"local":"2026-12-30-12-41","cal":"America/Los_Angeles","intlDefault":"America/Los_Angeles","intlCal":"12/29/2026, 21:41","nfc":true,"nfcLen":10,"hermes":"object"}`
 - Probe 0.1, debug banner: the warning behind "Open debugger to view warnings" is the Expo dev client's `Cannot connect to Expo CLI.` with `URL: 10.0.2.2:8081` and `Error: undefined`, logged at the return from the background while Metro ran with `CI=1`. Not fixed here.
 - Lead decision 0.2, 2026-12-30: the contract is proposed on base b5e6881 without waiting for standalone-test-build. When standalone-test-build merges, `origin/main` is merged into this branch and the `package.json`, `docs/setup.md`, `.dev/project.md` and `docs/context.md` hunks are rechecked before `[PR ready]`.
+- Apply base: 8a76714a40ce8a662b238f2675527743d3b3bf48
+- Mode: tdd
+- Review: external
+- Test command: npm test -- --maxWorkers=2 (Node 24.24.0 from .nvmrc)
+- Companion skills: loaded none; not installed react-native-skills
+- Divergence 1.1: `LocalMonth` leaves `src/app/i18n/formatMonth.ts` for `src/shared/rules/localDate.ts` in this task, still as the `{ year, month }` object, because `src/platform/clock.ts` imports it and the boundary test forbids that import. Task 3.1 replaces it with the branded string.
+- Divergence 1.1: `src/app/appConfig.test.ts` also imported the old strings path and is updated. The boundary test file holds a second test, "defines Language, LocalMonth and Strings outside src/app".
+- Probe 1.1: `src/platform/clock.ts:1`: import `LocalMonth` from `../app/i18n/formatMonth` again -> `keeps rules pure and src/app imported by nobody` fails
