@@ -1,0 +1,105 @@
+import type { SqlDriver } from './sqlite/driver';
+import { writeJob, type WriteHooks, type WriteResult } from './sqlite/runner';
+
+// The schema version lives in PRAGMA user_version. checkSchema only reads;
+// migrate runs migration 1 in one write job, so an interrupted migration
+// leaves version 0 and no table, and the next open runs it again.
+
+export const SCHEMA_VERSION = 1;
+
+export const MIGRATION_1: readonly string[] = [
+  `CREATE TABLE entry (
+  id TEXT PRIMARY KEY NOT NULL,
+  seq INTEGER NOT NULL UNIQUE CHECK (typeof(seq) = 'integer' AND seq >= 1),
+  kind TEXT NOT NULL CHECK (kind IN ('expense', 'income')),
+  amount INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount BETWEEN 1 AND 9007199254740991),
+  currency TEXT NOT NULL,
+  categoryCode TEXT NOT NULL,
+  localDate TEXT NOT NULL,
+  description TEXT NOT NULL,
+  createdAt INTEGER NOT NULL,
+  revision INTEGER NOT NULL CHECK (typeof(revision) = 'integer' AND revision >= 1)
+) STRICT`,
+  'CREATE INDEX entry_month_order ON entry (localDate DESC, seq DESC)',
+  `CREATE TABLE mutation (
+  operationId TEXT PRIMARY KEY NOT NULL,
+  commandType TEXT NOT NULL,
+  commandDigest TEXT NOT NULL,
+  resultId TEXT NOT NULL,
+  committedAt INTEGER NOT NULL
+) STRICT`,
+  `PRAGMA user_version = ${SCHEMA_VERSION}`,
+];
+
+const REQUIRED_TABLES = ['entry', 'mutation'] as const;
+
+export type SchemaState =
+  | { kind: 'new' }
+  | { kind: 'ready' }
+  | { kind: 'too-new'; version: number }
+  | { kind: 'failed'; reason: string };
+
+export class MigrationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MigrationError';
+  }
+}
+
+async function readVersion(driver: SqlDriver): Promise<unknown> {
+  return (await driver.get('PRAGMA user_version'))?.user_version;
+}
+
+async function readTables(driver: SqlDriver): Promise<string[]> {
+  const rows = await driver.all<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+  );
+  return rows.map((row) => row.name);
+}
+
+/** Reads the version and the table list; writes nothing. */
+export async function checkSchema(driver: SqlDriver): Promise<SchemaState> {
+  const version = await readVersion(driver);
+  if (typeof version !== 'number' || !Number.isInteger(version)) {
+    return { kind: 'failed', reason: `user_version reads ${String(version)}` };
+  }
+  const tables = await readTables(driver);
+  if (version > SCHEMA_VERSION) return { kind: 'too-new', version };
+  if (version === 0) {
+    return tables.length === 0 ? { kind: 'new' } : { kind: 'failed', reason: 'version 0 with tables' };
+  }
+  if (version === SCHEMA_VERSION) {
+    const missing = REQUIRED_TABLES.filter((name) => !tables.includes(name));
+    return missing.length === 0
+      ? { kind: 'ready' }
+      : { kind: 'failed', reason: `version 1 without ${missing.join(', ')}` };
+  }
+  return { kind: 'failed', reason: `user_version ${version}` };
+}
+
+/** Migration 1 and its checks in one write job, on a database checkSchema found new. */
+export async function migrate(driver: SqlDriver, hooks?: WriteHooks): Promise<WriteResult<void>> {
+  return writeJob(
+    driver,
+    async (d) => {
+      // Read again under the write lock: another connection may have migrated.
+      const version = await readVersion(d);
+      const tables = await readTables(d);
+      if (version !== 0 || tables.length > 0) {
+        throw new MigrationError(`not a new database (version ${String(version)}, ${tables.length} tables)`);
+      }
+      for (const statement of MIGRATION_1) {
+        await d.exec(statement);
+      }
+      const integrity = await d.all('PRAGMA quick_check');
+      if (integrity.length !== 1 || integrity[0]?.quick_check !== 'ok') {
+        throw new MigrationError('quick_check did not return ok');
+      }
+      const orphans = await d.all('PRAGMA foreign_key_check');
+      if (orphans.length > 0) {
+        throw new MigrationError('foreign_key_check found rows');
+      }
+    },
+    hooks,
+  );
+}
