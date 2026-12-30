@@ -103,7 +103,7 @@ The system SHALL create in migration 1 only the tables `entry` and `mutation` an
 - THEN the first three are refused by a constraint and the fourth is accepted by SQL
 
 ### Requirement: Database opener states
-The system SHALL expose from the opener the states `opening`, `ready`, `failed` and `too-new`, notify subscribers on each change, and offer `retry()` that runs the whole open again only from `failed`. It SHALL also offer `close()`, a queued job that closes the connection and ends in the state `closed`; `settled()`, which resolves with the state once every job queued so far has settled; `write(work, hooks)`, which runs a write job through the runner and gives `not-committed` when the state is not `ready`; and `read(work)`, which runs a read job and rejects when the state is not `ready`. Every path that ends in `failed` or `too-new` SHALL close its connection before the state changes; a close error is kept as extra information and does not replace the first error. The opener is not connected to `App` in this change.
+The system SHALL expose from the opener the states `opening`, `ready`, `failed` and `too-new`, notify subscribers on each change, and offer `retry()` that runs the whole open again only from `failed`. It SHALL also offer `close()`, a queued job that closes the connection and ends in the state `closed`; `settled()`, which resolves with the state once every job queued so far has settled; `write(work, hooks)`, which runs a write job through the runner and gives `not-committed` when the state is not `ready`; and `read(work)`, which runs a read job and rejects when the state is not `ready`. Every path that ends in `failed` or `too-new` SHALL close its connection before the state changes; the first error is the one reported, and an error of that close is not kept. `closed` is final: an open queued before or after `close()`, also by `retry()`, does nothing once the state is `closed`. A subscriber that throws SHALL NOT change the result of a save or the state of the opener: each subscriber is called inside a guard, its error is reported with `console.error`, which cannot throw into the opener, and the other subscribers are still called. The opener is not connected to `App` in this change.
 
 #### Scenario: Open, fail and retry with a cached handle
 - WHEN the driver factory returns the same handle for a name that is still open, the first open fails and the retry succeeds
@@ -123,8 +123,18 @@ The system SHALL expose from the opener the states `opening`, `ready`, `failed` 
 - WHEN the database file is not a SQLite database
 - THEN the state is `failed`, the file bytes are unchanged and no other file is created in its place
 
+#### Scenario: A subscriber that throws
+- WHEN a subscriber throws on every state change and the connection breaks after `COMMIT` of a save
+- THEN `createEntry` gives `unknown`, the opener reaches `ready` on a new connection, `resolveOperation` of the same ID gives `committed`, and the error is reported with `console.error`
+- WHEN a subscriber throws on `ready` during a normal open
+- THEN the opener stays `ready` on the same connection, the other subscribers are called, and a save commits
+
+#### Scenario: Retry after close
+- WHEN the opener is `failed`, and `close()` and then `retry()` are called without waiting
+- THEN the opener ends in `closed` and opens no connection
+
 ### Requirement: Create an entry once per operation ID
-The system SHALL let the create command take an operation ID, kind, amount, category code, local date and description, and SHALL compute before the job the SHA-256 (lowercase hex, injected hash function) of the digest string `["create-entry",1,null,null,kind,amount,"VND",categoryCode,localDate,description in NFC]`. Inside one write job it SHALL, in this order: look up the receipt of the operation ID; with the same digest return `committed` and write nothing; with another digest return `not-committed` with `operation-reused`; if the hash could not be computed, return `unknown` when a receipt exists and `not-committed` with `device-error` when none exists; else validate with `checkEntryKind`, `checkAmount`, `parseLocalDate`, `checkEntryDate` against a today read inside the job, `checkCategoryForKind` and `checkDescription`, check that the month total of that kind plus the amount is a safe integer, generate the entry ID, and insert the entry with the next `seq`, `revision` 1, currency VND and the description as typed, and the receipt with `commandType` `create-entry`. A clock or ID source that throws gives `not-committed` with `device-error`. In the app the clock SHALL be `readToday()` of `src/platform/today.ts`, read inside the job at each save, so the device zone of that moment decides the future-date check. A zone reading that fails SHALL fall back to the default zone of `Intl` inside `readToday()` and does not refuse the save; `device-error` remains for a clock that gives no supported date, which `readToday()` reports by throwing.
+The system SHALL let the create command take an operation ID, kind, amount, category code, local date and description, and SHALL compute before the job the SHA-256 (lowercase hex, injected hash function) of the digest string `["create-entry",1,null,null,kind,amount,"VND",categoryCode,localDate,description in NFC]`. Inside one write job it SHALL, in this order: look up the receipt of the operation ID; with the same digest return `committed` and write nothing; with another digest return `not-committed` with `operation-reused`; if the hash could not be computed, return `unknown` when a receipt exists and `not-committed` with `device-error` when none exists; else validate with `checkEntryKind`, `checkAmount`, `parseLocalDate`, `checkEntryDate` against a today read inside the job, `checkCategoryForKind` and `checkDescription`, check that the month total of that kind plus the amount is a safe integer, generate the entry ID, and insert the entry with the next `seq` (the stored maximum plus one; a stored `seq` that is not a safe integer, or whose successor would not be one, gives `not-committed` with `stored-value-problem` naming those entries), `revision` 1, currency VND and the description as typed, and the receipt with `commandType` `create-entry`. A clock or ID source that throws gives `not-committed` with `device-error`. In the app the clock SHALL be `readToday()` of `src/platform/today.ts`, read inside the job at each save, so the device zone of that moment decides the future-date check. A zone reading that fails SHALL fall back to the default zone of `Intl` inside `readToday()` and does not refuse the save; `device-error` remains for a clock that gives no supported date, which `readToday()` reports by throwing.
 
 #### Scenario: Zone change between two saves
 - WHEN the instant is 2027-05-19T20:00:00Z, a command for 2027-05-20 is saved through `ledgerDatabase()` while the device zone reads America/Los_Angeles, and the same command with a new operation ID is saved while it reads Asia/Ho_Chi_Minh
@@ -159,6 +169,10 @@ The system SHALL let the create command take an operation ID, kind, amount, cate
 #### Scenario: Stored columns
 - WHEN the fixed command (expense, 45,000, food, 2027-05-19, "Cà phê") commits
 - THEN the receipt has `commandType` `create-entry`, the digest literal and `resultId` equal to the entry ID, and no column holds 45000 or "Cà phê"; the entry has currency VND, revision 1 and seq 1, and a second entry has seq 2
+
+#### Scenario: Unsafe stored seq
+- WHEN the stored entries hold a `seq` of 9,007,199,254,740,991, or one of 9,007,199,254,740,992
+- THEN a create gives `not-committed` with `stored-value-problem` naming that entry and writes nothing; `listMonth` reports the second as a problem naming that entry
 
 #### Scenario: Description stored as typed
 - WHEN a description is given in NFD, as an empty string, or with 100 characters
@@ -204,6 +218,10 @@ The system SHALL return from `listMonth(month)` the entries of that month ordere
 - THEN the 2027-05-21 entry comes first, then the three in reverse order of creation, even with equal or decreasing `createdAt`, and entries dated 2027-04-30 and 2027-06-01 are not listed
 - WHEN the F1 entries are created (May 18 income 900,000, May 19 Food 45,000, May 20 Household 125,000)
 - THEN on a fresh database with those entries plus one on 2027-04-30 and one on 2027-06-01, `monthTotals('2027-05')` returns expense 170,000 and income 900,000
+
+#### Scenario: Last day of a month
+- WHEN entries are stored on 2027-05-31, 2027-05-01 and 2027-06-01
+- THEN `listMonth('2027-05')` lists the 31 May entry and then the 1 May entry, and `monthTotals('2027-05')` includes both and not the June one
 
 #### Scenario: Round trip after reopening
 - WHEN an income of 1,234,567 VND with the description "Lương tháng 5 🎉" is created, the connection is closed and the database opened again
