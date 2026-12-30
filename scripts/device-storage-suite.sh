@@ -73,6 +73,40 @@ launch() {
   run "adb shell am start -n ${activity}" "$adb" shell am start -n "$activity"
 }
 
+file_size() {
+  local out
+  out="$("$adb" shell run-as "$package" stat -c %s "files/SQLite/$1" 2>&1)" || {
+    printf '%s' "${out//$'\r'/}"
+    return 1
+  }
+  printf '%s' "${out//$'\r'/}"
+}
+
+spill_check() {
+  local pause="$1" name grow file size journal
+  name="${pause%% grow-past=*}"
+  grow="${pause##* grow-past=}"
+  grow="${grow%% *}"
+  file="${pause##* file=}"
+  file="${file%% *}"
+  size="$(file_size "$file")" || finish 1 "${name}: stat of ${file} failed: ${size}"
+  journal="$(file_size "${file}-journal")" || finish 1 "${name}: stat of ${file}-journal failed: ${journal}"
+  say "${name}: ${file} size=${size} journal=${journal} grow-past=${grow}"
+  local value
+  for value in "$grow" "$size" "$journal"; do
+    if [[ ! "$value" =~ ^[0-9]+$ ]]; then
+      finish 1 "${name}: '${value}' is not a number of bytes"
+    fi
+  done
+  if (( size <= grow )); then
+    finish 1 "${name}: ${file} is ${size} bytes, not larger than ${grow}"
+  fi
+  if (( journal == 0 )); then
+    finish 1 "${name}: ${file}-journal is empty"
+  fi
+  say "spill-check ${file} size=${size} grow-past=${grow} journal=${journal} ok"
+}
+
 say "log: ${log_file}"
 say "device: $("$adb" shell getprop ro.build.fingerprint 2>&1 | tr -d '\r')"
 
@@ -133,6 +167,9 @@ handle_line() {
     "PAUSE "*)
       say "== ${rest}: files/SQLite"
       list_files
+      if [[ "$rest" == *" grow-past="*" file="* ]]; then
+        spill_check "$rest"
+      fi
       old_pid="$(app_pid)"
       if [[ -z "$old_pid" ]]; then
         finish 1 "no process to kill at ${rest}"
