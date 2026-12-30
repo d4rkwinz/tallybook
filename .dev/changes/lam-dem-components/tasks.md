@@ -1,6 +1,6 @@
 # Tasks: lam-dem-components
 
-## Progress: [9/15]
+## Progress: [10/15]
 
 ## 1. Tokens and the Ledger move
 
@@ -19,7 +19,7 @@
 
 ## 3. Transaction row and touch targets
 
-- [ ] 3.1 Add `src/shared/ui/TransactionRow.tsx` (fill-only badge hidden from accessibility (decision 2); title rule and hidden caption when the title is the category name (decision 4); signed amount with `formatAmountDigits`; wrap and stacking from font scale 1.3 (decision 3); one accessible item with a name that says no part twice (decision 8); button with pressed and focused looks only with an action, no role without one (change G)) · Test: `src/shared/ui/TransactionRow.test.tsx`
+- [x] 3.1 Add `src/shared/ui/TransactionRow.tsx` (fill-only badge hidden from accessibility (decision 2); title rule and hidden caption when the title is the category name (decision 4); signed amount with `formatAmountDigits`; wrap and stacking from font scale 1.3 (decision 3); one accessible item with a name that says no part twice (decision 8); button with pressed and focused looks only with an action, no role without one (change G)) · Test: `src/shared/ui/TransactionRow.test.tsx`
 - [ ] 3.2 Check that every control is at least 48 dp high and every button at least 48 dp wide (change F) · Test: `src/shared/ui/touchTarget.test.tsx`
 
 ## 4. No-control check and docs
@@ -64,3 +64,6 @@
 **Discovered tasks**: None
 **Risks identified**: None
 **Plan adjustments**: None
+- Task 3.1 RED tests changed in two places, both test bugs, not spec changes: the long-text fixture was 99 code points and is padded to exactly 100; the RangeError check was not awaited and now is.
+- Probe 3.1: `src/shared/ui/TransactionRow.tsx:11`: STACKING_FONT_SCALE 1.3 -> 1.25 -> `keeps the full amount visible with a long description and stacks it from font scale 1.3` fails
+- Task 3.1: the row-accessibility check with the shared no-control helper is added in task 4.1, because the helper is written there.
