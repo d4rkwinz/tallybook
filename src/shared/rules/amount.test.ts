@@ -259,4 +259,27 @@ describe('parseAmount', () => {
       [Number.NEGATIVE_INFINITY, 'not-safe-integer'],
     ]);
   });
+  it('reads a long paste of spaces without a slowdown', () => {
+    const spaces = ' '.repeat(50_000);
+    const nbsps = NBSP.repeat(50_000);
+    const generousBoundMs = 1_000;
+    const cases: [Language, string, Outcome][] = [
+      ['vi', `1${spaces}1`, 'malformed'],
+      ['vi', `1${spaces}1 ₫`, 'malformed'],
+      ['vi', `1${spaces}1₫`, 'malformed'],
+      ['vi', `1${nbsps}₫`, 1],
+      ['vi', `${spaces}45.000${spaces}₫${spaces}`, 45000],
+      ['en', `1${spaces}1`, 'malformed'],
+      ['en', `1${nbsps}1 ₫`, 'malformed'],
+      ['en', `${nbsps}45,000${spaces}`, 45000],
+    ];
+
+    for (const [language, input, expected] of cases) {
+      const started = performance.now();
+      const outcome = outcomeOf(input, language);
+      const elapsedMs = performance.now() - started;
+      expect([input.length, outcome]).toEqual([input.length, expected]);
+      expect(elapsedMs).toBeLessThan(generousBoundMs);
+    }
+  });
 });

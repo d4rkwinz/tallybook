@@ -23,8 +23,7 @@ const MARKS: Readonly<Record<Language, Marks>> = {
   en: { grouping: ',', decimal: '.' },
 };
 
-const OUTER_SPACES = /^[ \u00A0]+|[ \u00A0]+$/g;
-const SPACES_BEFORE_DONG_SIGN = /[ \u00A0]*₫$/;
+const DONG_SIGN = '₫';
 const SIGNS = new Set(['+', '-', '\u2212']);
 const EXPONENT = /^[0-9]+[eE][0-9]+$/;
 
@@ -50,6 +49,31 @@ const GRAMMAR: Readonly<Record<Language, { readonly whole: RegExp; readonly frac
   en: grammarFor(MARKS.en),
 };
 
+function isOuterSpace(character: string | undefined): boolean {
+  return character === ' ' || character === '\u00A0';
+}
+
+function withoutOuterForms(text: string): string | undefined {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isOuterSpace(text[start])) {
+    start += 1;
+  }
+  while (end > start && isOuterSpace(text[end - 1])) {
+    end -= 1;
+  }
+  if (start === end) {
+    return undefined;
+  }
+  if (text[end - 1] === DONG_SIGN) {
+    end -= 1;
+    while (end > start && isOuterSpace(text[end - 1])) {
+      end -= 1;
+    }
+  }
+  return text.slice(start, end);
+}
+
 function assertCeiling(ceiling: number): void {
   if (!Number.isSafeInteger(ceiling) || ceiling <= 0) {
     throw new RangeError(`ceiling must be a positive safe integer, got ${ceiling}`);
@@ -68,11 +92,10 @@ export function parseAmount(text: string, language: Language, options: ParseAmou
   const ceiling = options.ceiling ?? DEFAULT_AMOUNT_CEILING;
   assertCeiling(ceiling);
 
-  const trimmed = text.replace(OUTER_SPACES, '');
-  if (trimmed === '') {
+  const body = withoutOuterForms(text);
+  if (body === undefined) {
     return { ok: false, reason: 'empty' };
   }
-  const body = trimmed.endsWith('₫') ? trimmed.replace(SPACES_BEFORE_DONG_SIGN, '') : trimmed;
 
   if (SIGNS.has(body.charAt(0))) {
     return { ok: false, reason: 'sign' };
