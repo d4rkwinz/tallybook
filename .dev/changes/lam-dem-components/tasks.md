@@ -1,10 +1,10 @@
 # Tasks: lam-dem-components
 
-## Progress: [0/15]
+## Progress: [1/15]
 
 ## 1. Tokens and the Ledger move
 
-- [ ] 1.1 Merge `origin/main` after `clock-zone-and-storage-boundary` lands; run `npm run typecheck` and `npm test -- --maxWorkers=1` on the merge before any code
+- [x] 1.1 Merge `origin/main` after `clock-zone-and-storage-boundary` lands; run `npm run typecheck` and `npm test -- --maxWorkers=1` on the merge before any code
 - [ ] 1.2 Record `src/features/ledger/ledgerBaseline.json` (full host tree in vi and en) from the unchanged Ledger, write `LedgerScreen.baseline.test.tsx` (imports only LedgerScreen, strings and the JSON), and see `checks/ledger-baseline.sh` pass on the base commit copy · Test: `src/features/ledger/LedgerScreen.baseline.test.tsx`
 - [ ] 1.3 Add `src/shared/ui/tokens.ts` with the light-surface colours, the category pairs, the focus outline (#244EDB, width 2, offset 2; decision 1), spacing, radii, text sizes, rounded font weights, touch target, pressed scale and disabled opacity, and no narrow-width token (change C); the test compares whole groups · Test: `src/shared/ui/tokens.test.ts`
 - [ ] 1.4 Add `src/shared/ui/contrast.ts` (`contrastRatio`); check every text pair at 4.5:1 and the focus outline at 3:1 on white and inset · Test: `src/shared/ui/contrast.test.ts`
@@ -36,3 +36,8 @@
 - No new dependency. Category badges have no glyph (decision 2).
 - Device checks at the M1 exit, not provable in Jest: TalkBack reading order and the live-region announcement, 200 % text on a narrow phone, keyboard focus with the 2 dp gap.
 - Design review list: focus outline #244EDB (decision 1), input fill (decision 5), Ledger sizes (decision 6).
+- Apply base: b0e65bd
+- Mode: tdd
+- Test command: npm test -- --maxWorkers=1
+- Review: external (the Orpus tester and reviewer evaluate the PR against contract rev 3)
+- Companion skills: loaded none; not installed react-native-skills
