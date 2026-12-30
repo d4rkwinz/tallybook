@@ -1,0 +1,38 @@
+# Tasks: lam-dem-components
+
+## Progress: [0/15]
+
+## 1. Tokens and the Ledger move
+
+- [ ] 1.1 Merge `origin/main` after `clock-zone-and-storage-boundary` lands; run `npm run typecheck` and `npm test -- --maxWorkers=1` on the merge before any code
+- [ ] 1.2 Record `src/features/ledger/ledgerBaseline.json` (full host tree in vi and en) from the unchanged Ledger, write `LedgerScreen.baseline.test.tsx` (imports only LedgerScreen, strings and the JSON), and see `checks/ledger-baseline.sh` pass on the base commit copy · Test: `src/features/ledger/LedgerScreen.baseline.test.tsx`
+- [ ] 1.3 Add `src/shared/ui/tokens.ts` with the light-surface colours, the category pairs, the focus outline (#244EDB, width 2, offset 2; decision 1), spacing, radii, text sizes, rounded font weights, touch target, pressed scale and disabled opacity, and no narrow-width token (change C); the test compares whole groups · Test: `src/shared/ui/tokens.test.ts`
+- [ ] 1.4 Add `src/shared/ui/contrast.ts` (`contrastRatio`); check every text pair at 4.5:1 and the focus outline at 3:1 on white and inset · Test: `src/shared/ui/contrast.test.ts`
+- [ ] 1.5 Replace the colour table in `src/features/ledger/LedgerScreen.tsx` and the white in `src/app/App.tsx` with tokens; sizes unchanged (decision 6); add `LedgerScreen.tokens.test.tsx`, which mocks the summary token and expects a different tree · Test: `src/features/ledger/LedgerScreen.baseline.test.tsx`, `src/features/ledger/LedgerScreen.tokens.test.tsx`
+- [ ] 1.6 Add the UI boundary test: allowed imports, no hex literal outside tokens, no `allowFontScaling={false}` and no `maxFontSizeMultiplier` (change E); no rule against importing components (change B) · Test: `src/shared/ui/boundary.test.ts`
+
+## 2. Copy, text styles, button and input
+
+- [ ] 2.1 Add `src/shared/i18n/entryCopy.ts` with the seven category names and the kind words in both languages · Test: `src/shared/i18n/entryCopy.test.ts`
+- [ ] 2.2 Add `src/shared/ui/textStyles.ts` and `src/shared/ui/Button.tsx` (variants; pressed scale; focus outline with gap; disabled at 0.38; busy with a spinner before the label, label kept, opacity 1 (decision 7); role, name and state) · Test: `src/shared/ui/Button.test.tsx`
+- [ ] 2.3 Add `src/shared/ui/LabelledInput.tsx` (label as name, focus border, error message as hint, an always-mounted polite live region that holds only the message (change H), disabled, amount emphasis) · Test: `src/shared/ui/LabelledInput.test.tsx`
+
+## 3. Transaction row and touch targets
+
+- [ ] 3.1 Add `src/shared/ui/TransactionRow.tsx` (fill-only badge hidden from accessibility (decision 2); title rule and hidden caption when the title is the category name (decision 4); signed amount with `formatAmountDigits`; wrap and stacking from font scale 1.3 (decision 3); one accessible item with a name that says no part twice (decision 8); button with pressed and focused looks only with an action, no role without one (change G)) · Test: `src/shared/ui/TransactionRow.test.tsx`
+- [ ] 3.2 Check that every control is at least 48 dp high and every button at least 48 dp wide (change F) · Test: `src/shared/ui/touchTarget.test.tsx`
+
+## 4. No-control check and docs
+
+- [ ] 4.1 Add `src/testing/controls.ts` (`findControls`, `expectNoControls`) counting TextInput, Switch, interactive roles and press handlers (change D), and prove it with wrong and plain trees · Test: `src/testing/controls.test.tsx`
+- [ ] 4.2 Use `expectNoControls` in `src/features/ledger/LedgerScreen.test.tsx` (test renamed "renders no control") and in `src/app/App.test.tsx` ("opens no database and renders no control", name kept); check with the command of criterion `no-control-tests-use-detector` (change A) · Test: `src/features/ledger/LedgerScreen.test.tsx`, `src/app/App.test.tsx`
+- [ ] 4.3 Add the `shared/ui` row to `ARCHITECTURE.md` and name `src/shared/ui` and `src/testing` in `.dev/project.md`; checked by reading the diff and the relative links
+- [ ] 4.4 Commit, then run `npm run typecheck`, `npm test -- --maxWorkers=1`, every command of `criteria.draft.json` (the three `checks/*.sh` scripts and the no-control command; `planted-control.sh` reads the committed HEAD), and `shasum -a 256 prototype/lam-dem.html` against README.md
+
+---
+
+## Notes
+- The components are connected to no screen in this change; the no-control tests prove it. Record-entry imports them later.
+- No new dependency. Category badges have no glyph (decision 2).
+- Device checks at the M1 exit, not provable in Jest: TalkBack reading order and the live-region announcement, 200 % text on a narrow phone, keyboard focus with the 2 dp gap.
+- Design review list: focus outline #244EDB (decision 1), input fill (decision 5), Ledger sizes (decision 6).
