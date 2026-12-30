@@ -50,3 +50,6 @@
 - Done in code; the device criteria (`device-shared-suite`, `device-kill-cases`) and the CI checks wait for the tester. Tasks 3.4 and 3.5 share one commit, because the suite is the repository's test. `ledgerDatabase()` lives in `src/data/ledgerDatabase.ts`, so `openDatabase.ts` imports nothing from expo.
 - Gates before `[PR ready]`: `npm run typecheck`, `npx jest --maxWorkers=2`, `node .github/pr-naming/standard.cjs check --branch 'feat/entry-storage' --title 'feat(data): store entries in SQLite without loss or duplicates'`.
 - The dev runs no Gradle and no emulator; the two device criteria wait for the tester's machine slot.
+- After PR 6 merged: the save clock is `readToday` (a failing zone reading falls back to the default zone; `device-error` stays for no supported date), and `src/testing/indexStorageImports.test.ts` lets `index.ts` reach storage only through the suite gate. Fault probes in the worktree, one at a time and restored: a clock read once fails `reads today in the device zone at each save`; an unconditional `require`, an `import x = require` or an `import()` of `./src/data/ledgerDatabase` added to `index.ts` each fails `index.ts reaches storage only through the device suite gate`. The runner, queue and opener did not change after the earlier fault runs.
+
+Verified: Complete e5aba42 `npm test -- --maxWorkers=2`
