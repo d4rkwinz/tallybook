@@ -1,7 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { createCachedFactory } from '../testing/cachedFactory';
-import { withFaults, type FaultDriver } from '../testing/faultDriver';
+import { createDatabaseOpener } from '../openDatabase';
+import { createFaultFactory, withFaults, type FaultDriver } from '../testing/faultDriver';
 import { openNodeDriver } from '../testing/nodeDriver';
 import { makeTempDir, type TempDir } from '../testing/tempDir';
 import type { SqlDriver } from './driver';
@@ -205,4 +206,124 @@ it('reports unknown when COMMIT or a later step fails', async () => {
   expect(await real.inTransaction()).toBe(false);
   expect(await real.get('SELECT count(*) AS n FROM child')).toEqual({ n: 0 });
   await real.close();
+});
+
+const saveEntry = (id: string) => async (d: SqlDriver) => {
+  await d.run(
+    "INSERT INTO entry VALUES (?, (SELECT coalesce(max(seq), 0) + 1 FROM entry), 'expense', 45000, 'VND', 'food', '2027-05-19', '', 0, 1)",
+    [id],
+  );
+  await d.run("INSERT INTO mutation VALUES (?, 'create-entry', 'digest', ?, 0)", [`op-${id}`, id]);
+  return id;
+};
+
+function storedOnDisk(file: string): string[] {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const entries = db.prepare('SELECT id FROM entry ORDER BY seq').all() as { id: string }[];
+    const receipts = db.prepare('SELECT resultId FROM mutation ORDER BY resultId').all() as { resultId: string }[];
+    expect(receipts.map((r) => r.resultId).sort()).toEqual(entries.map((e) => e.id).sort());
+    return entries.map((e) => e.id);
+  } finally {
+    db.close();
+  }
+}
+
+async function readyOpener(name: string) {
+  const file = tmp.file(name);
+  const cached = createCachedFactory();
+  const factory = createFaultFactory(() => cached.open(file));
+  const opener = createDatabaseOpener(factory.open);
+  await opener.settled();
+  expect(opener.getState().status).toBe('ready');
+  return { file, cached, factory, opener, old: factory.drivers[0] };
+}
+
+type Case = {
+  name: string;
+  arm?: (d: FaultDriver) => void;
+  /** Faults armed from inside the work, after BEGIN ran normally. */
+  armInWork?: (d: FaultDriver) => void;
+  workThrows?: boolean;
+  status: 'not-committed' | 'unknown';
+  kept: boolean;
+  rollbackSent?: boolean;
+};
+
+const cases: Case[] = [
+  { name: 'COMMIT and ROLLBACK both throw', arm: (d) => (d.failOn('COMMIT'), d.failOn('ROLLBACK')), status: 'unknown', kept: false },
+  { name: 'inTransaction stays true after ROLLBACK', armInWork: (d) => d.inTransactionFault(true), workThrows: true, status: 'not-committed', kept: false, rollbackSent: true },
+  { name: 'inTransaction throws after ROLLBACK', armInWork: (d) => (d.inTransactionFault(true, 1), d.inTransactionFault('throw')), workThrows: true, status: 'not-committed', kept: false, rollbackSent: true },
+  { name: 'inTransaction throws after a work error', armInWork: (d) => d.inTransactionFault('throw'), workThrows: true, status: 'not-committed', kept: false, rollbackSent: false },
+  { name: 'COMMIT resolves with the transaction open', arm: (d) => d.failOn('COMMIT', 'noop', 1), status: 'unknown', kept: false },
+  { name: 'inTransaction throws after COMMIT', armInWork: (d) => d.inTransactionFault('throw'), status: 'unknown', kept: true },
+  { name: 'BEGIN throws with a transaction open', arm: (d) => d.failOn('BEGIN', 'after', 1), status: 'not-committed', kept: false, rollbackSent: false },
+  { name: 'BEGIN and inTransaction throw', arm: (d) => (d.failOn('BEGIN', 'before', 1), d.inTransactionFault('throw')), status: 'not-committed', kept: false, rollbackSent: false },
+];
+
+it('replaces a broken connection before the next job', async () => {
+  for (const c of cases) {
+    const { file, cached, factory, opener, old } = await readyOpener(`${c.name.replace(/\W+/g, '-')}.db`);
+    c.arm?.(old);
+
+    const broken = opener.write(async (d) => {
+      await saveEntry('broken')(d);
+      c.armInWork?.(old);
+      if (c.workThrows) throw new Error('work failed');
+      return 'broken';
+    });
+    // Queued before the broken job settles: it must run on a new connection.
+    let seenByNext: { oldClosed: boolean; onNew: boolean; handles: number } | undefined;
+    const next = opener.write(async (d) => {
+      seenByNext = { oldClosed: old.closed, onNew: d === factory.drivers[1], handles: cached.opens(file) };
+      return saveEntry('next')(d);
+    });
+
+    const result = await broken;
+    expect({ name: c.name, status: result.status, broken: result.broken }).toEqual({ name: c.name, status: c.status, broken: true });
+    expect({ name: c.name, next: await next }).toEqual({ name: c.name, next: { status: 'committed', value: 'next', broken: false } });
+    expect({ name: c.name, ...seenByNext }).toEqual({ name: c.name, oldClosed: true, onNew: true, handles: 2 });
+    expect(old.calls.at(-1)).toBe('close');
+    if (c.rollbackSent !== undefined) expect({ name: c.name, rollback: old.calls.includes('ROLLBACK') }).toEqual({ name: c.name, rollback: c.rollbackSent });
+
+    // The new connection and a separate one agree on what is stored.
+    const receipts = await opener.read((d) => d.all<{ operationId: string }>('SELECT operationId FROM mutation ORDER BY operationId'));
+    expect({ name: c.name, receipts: receipts.map((r) => r.operationId) }).toEqual({
+      name: c.name,
+      receipts: c.kept ? ['op-broken', 'op-next'] : ['op-next'],
+    });
+    expect(opener.getState().status).toBe('ready');
+    await opener.close();
+    expect({ name: c.name, stored: storedOnDisk(file) }).toEqual({ name: c.name, stored: c.kept ? ['broken', 'next'] : ['next'] });
+  }
+
+  // The new connection cannot be opened: the opener is failed and no job runs on the old one.
+  {
+    const { file, factory, opener, old } = await readyOpener('reopen.db');
+    old.failOn('COMMIT');
+    old.failOn('ROLLBACK');
+    factory.failOpens(1);
+    const states: string[] = [];
+    opener.subscribe((s) => states.push(s.status));
+
+    const broken = opener.write(saveEntry('broken'));
+    const queuedWrite = opener.write(saveEntry('queued'));
+    const queuedRead = opener.read((d) => d.all('SELECT id FROM entry'));
+
+    expect((await broken).status).toBe('unknown');
+    const write = await queuedWrite;
+    expect(write.status).toBe('not-committed');
+    expect(write.status !== 'committed' && String(write.error)).toMatch(/not ready/);
+    await expect(queuedRead).rejects.toThrow(/not ready/);
+    expect(states).toEqual(['opening', 'failed']);
+    expect(old.calls.at(-1)).toBe('close');
+    expect(factory.drivers).toHaveLength(1);
+
+    await opener.retry();
+    expect(opener.getState().status).toBe('ready');
+    expect((await opener.write(saveEntry('after-retry'))).status).toBe('committed');
+    expect(old.calls.at(-1)).toBe('close');
+    await opener.close();
+    expect(storedOnDisk(file)).toEqual(['after-retry']);
+  }
 });

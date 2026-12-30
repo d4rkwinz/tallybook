@@ -100,6 +100,20 @@ export function createDatabaseOpener(openDriver: OpenDriver, options: OpenerOpti
     }
   }
 
+  /**
+   * Closes a connection the runner reported broken and opens a new one. On
+   * failure the opener is failed and later jobs never reach the old
+   * connection. Returns the close error, if any, for logs.
+   */
+  async function replaceConnection(): Promise<unknown> {
+    const old = connection;
+    connection = null;
+    const closeError = old ? await closeQuietly(old) : undefined;
+    setState({ status: 'opening' });
+    await open();
+    return closeError;
+  }
+
   void queue.run(open);
 
   return {
@@ -124,7 +138,12 @@ export function createDatabaseOpener(openDriver: OpenDriver, options: OpenerOpti
         if (state.status !== 'ready' || !connection) {
           return { status: 'not-committed', error: new OpenerNotReadyError(state), broken: false };
         }
-        return writeJob(connection, work, hooks);
+        const result = await writeJob(connection, work, hooks);
+        if (result.status === 'committed' || !result.broken) return result;
+        // Same queue slot: no job runs on the old connection after this one.
+        const closeError = await replaceConnection();
+        if (closeError === undefined) return result;
+        return { ...result, details: [...(result.details ?? []), closeError] };
       });
     },
     read<T>(work: (driver: SqlDriver) => Promise<T>) {
