@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [2/18]
+## Progress: [3/18]
 
 ## 0. Contract
 
@@ -9,7 +9,7 @@
 ## 1. Runner (F1, tests first)
 
 - [x] 1.1 In `src/data/testing/faultDriver.ts` add a count of consumed faults per kind (statement match and mode, `inTransaction`, open) and a close fault (`failClose(times)`); keep every existing method and its behavior. Write `src/data/sqlite/runner.beginCheck.test.ts` (silent `BEGIN` and a throwing `inTransaction` after a resolved `BEGIN`, through the runner and through the opener) and `src/data/sqlite/runner.silentFaults.node.test.ts` (seed 20271230, mulberry32, at least 150 runs, no timers; faults: silent `BEGIN`/`COMMIT`/`ROLLBACK`, throws on the inserts and `COMMIT`, throwing `inTransaction()`, failed open, failed close; 0 violations and the minimum fired counts of the criterion; a `DatabaseSync` opened on each file, never through the opener, counts at least 100 entries and as many receipts in total and at least 20 operation IDs answered `not-committed` or `unknown` once and committed later); see both fail on the runner of `main`. Measured for rev 2 with a temporary version of this test and the check applied (both removed): seed 20271230, 150 runs, 0 violations, 352 entries and 352 receipts, 191 IDs committed after an earlier failure, fired 75 silent `BEGIN`, 23 silent `COMMIT`, 54 silent `ROLLBACK`, 62 throwing `inTransaction()`, 66 failed opens and 85 failed closes, 4.4 s; with the runner of `main` 17 violations. Silent `COMMIT` is closest to its minimum of 20: raise the run count (300 runs gave 43 in 8.8 s) rather than lower a minimum · Test: `src/data/sqlite/runner.beginCheck.test.ts`, `src/data/sqlite/runner.silentFaults.node.test.ts`, `src/data/testing/testDrivers.test.ts` unedited
-- [ ] 1.2 Add the `inTransaction()` check after `BEGIN IMMEDIATE` in `src/data/sqlite/runner.ts`; update the runner header comment; make only the edits named in `proposal.md` Constraints in `src/data/sqlite/runner.test.ts` and `src/data/openDatabase.subscribers.test.ts` · Test: `src/data/sqlite/runner.test.ts`, `src/data/openDatabase.subscribers.test.ts`
+- [x] 1.2 Add the `inTransaction()` check after `BEGIN IMMEDIATE` in `src/data/sqlite/runner.ts`; update the runner header comment; make only the edits named in `proposal.md` Constraints in `src/data/sqlite/runner.test.ts` and `src/data/openDatabase.subscribers.test.ts` · Test: `src/data/sqlite/runner.test.ts`, `src/data/openDatabase.subscribers.test.ts`
 
 ## 2. Migration 1 (F3, S2, S6, M1)
 
@@ -60,4 +60,6 @@
 - Mode: tdd
 - Test command: npm test -- --maxWorkers=1
 - Review: external (the Orpus tester and reviewer judge the PR against contract storage-guards rev 3)
+- Divergence: task 1.2 leaves the runner header comment as it is: it stays true with the check, and the comment rule of dev-workflow forbids rewording a comment.
+- Task 1.2: the seeded run of 150 runs measured 194 silent `BEGIN`, 67 silent `COMMIT`, 162 silent `ROLLBACK`, 168 throwing `inTransaction()`, 145 failed opens, 138 failed closes, 198 entries, 128 IDs committed later; it took 26 s on a machine with load average 82 and is I/O bound (`synchronous = EXTRA`), so the 30 s limit of the criterion is tight only on a loaded machine.
 - Contract storage-guards rev 3 was accepted by the tester (28 criteria, digest 7db776c699e173a53b1da0e2f05fdac1b36c2346f32c36a448e3d5a06edb6f84).

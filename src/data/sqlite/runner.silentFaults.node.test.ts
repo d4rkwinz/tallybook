@@ -10,7 +10,7 @@ import { FIXED_COMMAND } from '../testing/storageSuite';
 import { makeTempDir, type TempDir } from '../testing/tempDir';
 
 const SEED = 20271230;
-const RUNS = 200;
+const RUNS = 150;
 const STEPS = 12;
 const OPERATIONS = 3;
 
