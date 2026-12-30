@@ -7,6 +7,7 @@ The owner selected feature-first MVVM in one offline-first application. The foll
 | app | Wire navigation, locale, repositories, clock and device services. Complete migration before exposing records. |
 | features/ledger, budget, recurring, analysis | Each feature owns screens and a view-model hook. Ledger owns entry editing. Recurring owns reminder choices. |
 | shared/rules | Pure TypeScript parsing, checked arithmetic, date expansion and projections. No device, UI or database imports. |
+| shared/ui | Lam Đêm design tokens and presentational components (button, labelled input, transaction row). No device, data or feature imports, and no colour outside the tokens. |
 | data | Repository operations, SQLite queries, constraints and migrations following the [data model](DATA_MODEL.md). |
 | platform | Clock and time zone, notification bridge, lifecycle events and OS backup settings. Implement Android first and add iOS behind the same contracts. |
 

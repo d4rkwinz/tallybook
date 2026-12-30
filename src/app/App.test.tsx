@@ -6,6 +6,7 @@ import { useLocales, type Locale } from 'expo-localization';
 
 import { useLocalToday } from '../platform/useLocalToday';
 import type { LocalDate } from '../shared/rules/localDate';
+import { expectNoControls } from '../testing/controls';
 import { sourceFiles, storageImports } from '../testing/storageImports';
 import App from './App';
 
@@ -108,8 +109,6 @@ describe('App', () => {
 
     deviceLanguages('vi');
     await render(<App />);
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
-    expect(screen.root?.queryAll((node) => node.type === 'TextInput') ?? []).toHaveLength(0);
+    expectNoControls(screen);
   });
 });

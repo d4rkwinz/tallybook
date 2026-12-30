@@ -1,17 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { Strings } from '../../shared/i18n/strings';
-
-const colors = {
-  canvas: '#FFFFFF',
-  mainText: '#162235',
-  secondaryText: '#526176',
-  summary: '#10213D',
-  summaryGlow: '#24467C',
-  summaryAmount: '#FFFFFF',
-  summaryLabel: '#D2DEEF',
-  action: '#244EDB',
-} as const;
+import { colors } from '../../shared/ui/tokens';
 
 export type LedgerScreenProps = {
   readonly strings: Strings;

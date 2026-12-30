@@ -1,0 +1,191 @@
+{
+  "criteria": [
+    {
+      "id": "ci-typecheck-and-test",
+      "text": "The CI job typecheck-and-test, which runs npm ci, npm run typecheck and npm test, is green on the head",
+      "verify": {
+        "kind": "ci-check",
+        "name": "typecheck-and-test"
+      }
+    },
+    {
+      "id": "tokens-match-prototype",
+      "text": "src/shared/ui/tokens.ts holds exactly, with no extra key, the light-surface colours of prototype/lam-dem.html and DESIGN.md (canvas #FFFFFF, inset #F1F5FB, divider #E5EBF2, main text #162235, secondary text #526176, summary #10213D, glow #24467C, summary label #D2DEEF, action #244EDB, remaining #99F2DF, over limit #FFC2B7, error #B42332, income #12684F, warning #894900, #C0CDE3, #79E6D3, #84A8ED, #7994B8 and the seven category fill and glyph pairs: food #FFF0DF/#A44916, shopping #EEE9FF/#6643C2, transport #E5EDFF/#2957C3, household #E0F5ED/#197058, entertainment #FFE7EF/#B53C68, other #F0F1F5/#51566A, income #E1F4EB/#17734C), the focus outline #244EDB with width 2 and offset 2 (lead decision 1), the side padding 18, summary radius 24, input radius 15, central action radius 18, row height 59, input height 48, touch target 48, pressed scale 0.966 and disabled opacity 0.38, and no narrow-width token (change C); the test fails if any value differs or a key is added",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/tokens.test.ts",
+        "name": "holds every Lam Dem colour, size and radius from the approved prototype"
+      }
+    },
+    {
+      "id": "ledger-looks-the-same",
+      "text": "The full host tree of LedgerScreen (screen.toJSON(): type, props, flattened style and text) in Vietnamese and in English equals src/features/ledger/ledgerBaseline.json; the test file imports only LedgerScreen, the strings and the JSON, never the tokens",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/ledger/LedgerScreen.baseline.test.tsx",
+        "name": "renders the recorded tree of the base commit in Vietnamese and English"
+      }
+    },
+    {
+      "id": "ledger-baseline-matches-base-commit",
+      "text": "The baseline test and ledgerBaseline.json, copied into a copy of the base commit 84ec18320848 outside the repository with node_modules linked, pass there: the base code renders the recorded tree. The script is evidence only and is not part of npm test or the app. The script checks/ledger-baseline.sh is found in .dev/changes/lam-dem-components or, after the archive, in .dev/archive/<date>-lam-dem-components, and has sha256 31aea14b87248bc6f3bcdb957b6e0ad3cd4b6f2f5f7373ff9b1b97ad7ff68383",
+      "verify": {
+        "kind": "command",
+        "run": "sh \"$(ls -d .dev/changes/lam-dem-components .dev/archive/*-lam-dem-components 2>/dev/null | head -1)/checks/ledger-baseline.sh\"",
+        "expect": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "id": "ledger-follows-tokens",
+      "text": "With the tokens module mocked so that the summary colour is another value, the rendered Ledger tree no longer equals ledgerBaseline.json and the summary node carries the mocked colour: the Ledger reads its colours from the tokens",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/ledger/LedgerScreen.tokens.test.tsx",
+        "name": "renders a different tree when the summary token changes"
+      }
+    },
+    {
+      "id": "contrast-pairs",
+      "text": "contrastRatio gives 21 for #FFFFFF on #000000 and 1 for #FFFFFF on #FFFFFF; every text pair the components render (main text, secondary text, action, error and income on white and on the inset, white on action) and each category glyph colour on its fill reach at least 4.5:1; the focus outline colour reaches at least 3:1 on white and on the inset; the on-navy colours #D2DEEF, #99F2DF, #FFC2B7, #C0CDE3, #79E6D3, #84A8ED and #7994B8 on #10213D, and the warning #894900 on #FFFFFF and on #F1F5FB, reach at least 4.5:1 (computed 5.16 to 12.33, and 6.96 and 6.36)",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/contrast.test.ts",
+        "name": "every text pair reaches 4.5:1 and the focus outline 3:1"
+      }
+    },
+    {
+      "id": "button-states",
+      "text": "The button has the role button and its text as its name; one press runs the handler once; a disabled button ignores presses, reports disabled: true and has opacity 0.38; a busy button ignores presses, reports busy: true, shows an ActivityIndicator before the label, keeps the label and the name and has opacity 1 (lead decision 7); for the primary, secondary and destructive variants the computed style holds the pressed scale when pressed and an outline of width 2, colour #244EDB and offset 2 when focused. Styles are read from the flattened style of the rendered host node with the role button, never from an exported style function: pressed while held after fireEvent(node, 'responderGrant', touchEvent) and until fireEvent(node, 'responderRelease', touchEvent), focused after fireEvent(node, 'focus') and until fireEvent(node, 'blur') (a probe on Node 24.24.0 with RNTL 14.2 showed that these change the rendered style of a Pressable; fireEvent(node, 'pressIn') changes nothing, because Pressable passes no onPressIn to its host view); at rest, after the release and after blur there is no scale transform and no outline; primary has backgroundColor #244EDB with a #FFFFFF label, secondary #F1F5FB with #162235, destructive transparent with #B42332",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/Button.test.tsx",
+        "name": "reports role, label and state, ignores presses while disabled or busy, and styles each state from the tokens"
+      }
+    },
+    {
+      "id": "input-states",
+      "text": "The labelled input is found by its label 'Số tiền (₫)'; with the error 'Chỉ nhập số tiền bằng đồng.' the message shows in #B42332 and is the field's accessibility hint; without an error no message text and no hint show; the border is #244EDB only while focused; disabled makes it not editable with disabled: true. The label is also visible text; the rendered field has backgroundColor #F1F5FB, borderRadius 15, padding 14 and fontSize 16; the focus border is read from the rendered field after fireEvent(node, 'focus') and is gone after fireEvent(node, 'blur'); without an error accessibilityHint is undefined",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/LabelledInput.test.tsx",
+        "name": "labels the field and shows its focused, error and disabled states"
+      }
+    },
+    {
+      "id": "input-live-region-mounted",
+      "text": "Rendered without an error, the input already has a polite live region with no text; rerendered with the error 'Chỉ nhập số tiền bằng đồng.', the same region (same test ID, still polite) holds the message (change H; whether TalkBack announces it is a device check at the M1 exit)",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/LabelledInput.test.tsx",
+        "name": "keeps the live region mounted and changes only its message"
+      }
+    },
+    {
+      "id": "touch-targets",
+      "text": "Each button variant, the labelled input and a transaction row with an action have a flattened minimum height of at least 48, and each button variant also a minimum width of at least 48 (change F). Sizes are measured on the node that receives the press (the host node with the press handler, or the TextInput), which has no height or maxHeight below 48; the row has minHeight 59",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/touchTarget.test.tsx",
+        "name": "gives every control a touch target of at least 48 dp"
+      }
+    },
+    {
+      "id": "row-empty-description",
+      "text": "A Food expense with an empty description shows 'Ăn uống' in Vietnamese and 'Food' in English exactly once, as the title with no caption (lead decision 4), and the entry object passed in still has the description ''; a Vietnamese Food expense 'Phở' shows the title 'Phở' and the caption 'Ăn uống'",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/TransactionRow.test.tsx",
+        "name": "shows the category name once in place of an empty description and leaves the entry empty"
+      }
+    },
+    {
+      "id": "row-amounts",
+      "text": "The row shows '−45.000 ₫' for a Vietnamese expense of 45000, '+900,000 ₫' in #12684F for an English income of 900000, and '−9.999.999.999 ₫' and '−9,999,999,999 ₫' in full for an expense of 9999999999, using U+2212 for the minus sign; the ₫ unit is its own Text with a smaller fontSize than the digits; an expense amount is not in #12684F",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/TransactionRow.test.tsx",
+        "name": "formats signed amounts in each language up to 9,999,999,999"
+      }
+    },
+    {
+      "id": "row-long-and-large-text",
+      "text": "With a 100-character description and the amount 9999999999, the title has no line limit and may shrink while the amount has no line limit and does not shrink; at font scale 1 and 1.15 the amount sits beside the title, and at 1.3 and 2 it sits on its own line under the title with its full text (lead decision 3). The font scale is set through the API the component reads (a mock of useWindowDimensions or PixelRatio.getFontScale), not through a prop; 1.29 sits beside; the rendered row node has flexDirection column when stacked and row when beside; no Text in the row sets numberOfLines, adjustsFontSizeToFit or ellipsizeMode",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/TransactionRow.test.tsx",
+        "name": "keeps the full amount visible with a long description and stacks it from font scale 1.3"
+      }
+    },
+    {
+      "id": "row-accessibility",
+      "text": "Row names say no part twice (lead decision 8): 'Phở, Ăn uống, Chi 45.000 ₫', 'Ăn uống, Chi 45.000 ₫' for an empty Vietnamese Food description, 'Salary, Income 900,000 ₫' and 'Income 900,000 ₫' for an empty English income description, 'Lunch, Food, Expense 45,000 ₫', 'Lương, Thu nhập, Thu 900.000 ₫', 'Thu nhập, Thu 900.000 ₫' for an empty Vietnamese income description, and 'Food, Expense 45,000 ₫' with no caption for an English Food expense whose typed description is 'Food'; with an action the row has the role button, one press runs the action once, and its computed style holds the pressed scale when pressed and the focus outline (width 2, #244EDB, offset 2) when focused; without an action it is one accessible element with the same name and no role and passes the shared no-control check (change G); the badge is hidden from accessibility. The pressed and focused looks are read from the rendered row node after fireEvent(node, 'responderGrant', touchEvent) and fireEvent(node, 'focus'), and are gone after fireEvent(node, 'responderRelease', touchEvent) and fireEvent(node, 'blur')",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/TransactionRow.test.tsx",
+        "name": "is read as one item without repeats and is a button with pressed and focused looks only when it has an action"
+      }
+    },
+    {
+      "id": "entry-copy",
+      "text": "src/shared/i18n/entryCopy.ts has the same keys in both languages with no empty value: Ăn uống, Mua sắm, Di chuyển, Sinh hoạt, Giải trí, Khác, Thu nhập, Chi, Thu and Food, Shopping, Transport, Household, Entertainment, Other, Income, Expense, Income, one name per category code",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/i18n/entryCopy.test.ts",
+        "name": "holds the category and kind names in Vietnamese and English"
+      }
+    },
+    {
+      "id": "no-control-detector",
+      "text": "expectNoControls from src/testing/controls.ts throws, naming the kind of control, for a Pressable without a role, a TouchableOpacity without a role, a TouchableHighlight, a TouchableWithoutFeedback around a View, a Text with onPress, a Switch, and a View with the role checkbox, switch, radio, tab or menuitem (change D); it also throws for a View or Pressable with the role prop (role=\"button\", \"link\", \"checkbox\"), a Pressable with only onLongPress, only onPressIn or only onPressOut, a View with accessibilityActions and onAccessibilityAction, and a role-less Pressable inside a subtree hidden by accessibilityElementsHidden or importantForAccessibility=\"no-hide-descendants\"; it passes for a hidden View without a handler, for a tree of View, Text, Image and ScrollView without handlers and for an accessible, labelled View with no role",
+      "verify": {
+        "kind": "test",
+        "ref": "src/testing/controls.test.tsx",
+        "name": "fails for a role-less Pressable or Touchable, a Switch or an interactive role and passes for plain views"
+      }
+    },
+    {
+      "id": "no-control-tests-use-detector",
+      "text": "Both 'no control' tests call expectNoControls and pass in one run of their two files: 'LedgerScreen renders no control' and 'App opens no database and renders no control'; the command fails if either test is missing, skipped (pending) or failing, or if any test of the two files fails (change A)",
+      "verify": {
+        "kind": "command",
+        "run": "grep -q expectNoControls src/features/ledger/LedgerScreen.test.tsx && grep -q expectNoControls src/app/App.test.tsx && f=$(mktemp) && { npx jest src/features/ledger/LedgerScreen.test.tsx src/app/App.test.tsx --maxWorkers=1 --json --outputFile=\"$f\" >/dev/null 2>&1; node -e 'const r=JSON.parse(require(\"fs\").readFileSync(process.argv[1],\"utf8\"));const want=[\"LedgerScreen renders no control\",\"App opens no database and renders no control\"];const all=r.testResults.flatMap(s=>s.assertionResults);const ok=r.success&&want.every(n=>all.some(a=>a.fullName===n&&a.status===\"passed\"));console.log(ok?\"both no-control tests passed\":\"missing, skipped or failing: \"+JSON.stringify(want.map(n=>[n,(all.find(a=>a.fullName===n)||{}).status||\"missing\"])));process.exit(ok?0:1)' \"$f\"; }",
+        "expect": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "id": "no-control-tests-catch-a-planted-control",
+      "text": "In a copy of the committed head outside the repository with node_modules linked, a Pressable without a role planted at the top of LedgerScreen.tsx (the script checks that the file changed) makes both 'LedgerScreen renders no control' and 'App opens no database and renders no control' fail; the script exits 0 only if both fail. The script is evidence only and is not part of npm test or the app. The script checks/planted-control.sh is found in .dev/changes/lam-dem-components or, after the archive, in .dev/archive/<date>-lam-dem-components, and has sha256 e9e1d4af8aabd0cfacdd0ae9602b268f0ad259e21f5e1434f771a02a8b6e318e",
+      "verify": {
+        "kind": "command",
+        "run": "sh \"$(ls -d .dev/changes/lam-dem-components .dev/archive/*-lam-dem-components 2>/dev/null | head -1)/checks/planted-control.sh\"",
+        "expect": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "id": "components-not-connected",
+      "text": "Outside src/shared/ui, no non-test file under src or index.ts names src/shared/ui except to import the tokens module (pattern: grep -rEn \"shared/ui|/ui/\" src index.ts, less lines of src/shared/ui/ files, of test files and of imports from shared/ui/tokens); evidence for this rev only, not a repository test (lead decision B stands). The script checks/components-not-connected.sh is found in .dev/changes/lam-dem-components or, after the archive, in .dev/archive/<date>-lam-dem-components, and has sha256 07676e916e793940ad83aebf8d5ea2237593f14d43c654bd0e6b1b2f0ab53c00",
+      "verify": {
+        "kind": "command",
+        "run": "sh \"$(ls -d .dev/changes/lam-dem-components .dev/archive/*-lam-dem-components 2>/dev/null | head -1)/checks/components-not-connected.sh\"",
+        "expect": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "id": "ui-boundary",
+      "text": "Files in src/shared/ui import only react, react-native, src/shared/rules, src/shared/i18n and each other, where imports include static import, require(...), dynamic import(...) and export ... from; no non-test source file under src outside src/shared/ui/tokens.ts holds a colour literal: a 3, 4, 6 or 8 digit hex (#RGB, #RGBA, #RRGGBB, #RRGGBBAA), rgb(, rgba(, hsl(, hsla(, or the quoted colour values 'white' and 'black' in either quote style (transparent is allowed, and white or black as words in names or comments are not literals); no file in src/shared/ui sets allowFontScaling to false or sets maxFontSizeMultiplier (change E); each failing case, given as a fixture string, is reported with its file, and the allowed cases (react-native, ../rules/formatAmount, ../i18n/entryCopy, 'transparent', a name such as whiteSpace or a comment saying black) are not flagged",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/boundary.test.ts",
+        "name": "keeps the UI kit free of screens and device APIs, stray colours and font-scale limits"
+      }
+    }
+  ]
+}

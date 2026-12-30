@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 
 import type { Language } from '../../shared/rules/language';
 import { strings } from '../../shared/i18n/strings';
+import { expectNoControls } from '../../testing/controls';
 import { LedgerScreen } from './LedgerScreen';
 
 const otherLanguage: Record<Language, Language> = { vi: 'en', en: 'vi' };
@@ -38,12 +39,10 @@ describe('LedgerScreen', () => {
     }
   });
 
-  it('renders no button, link or text input', async () => {
+  it('renders no control', async () => {
     await render(<LedgerScreen strings={strings.vi} monthLabel="Tháng 12, 2026" />);
 
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
-    expect(screen.root?.queryAll((node) => node.type === 'TextInput') ?? []).toHaveLength(0);
+    expectNoControls(screen);
   });
 
   it('hides the decorative mark from accessibility', async () => {
