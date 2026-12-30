@@ -10,7 +10,8 @@
     "android:build": "cd android && ./gradlew assembleDebug",
     "android:verify": "scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "posttest": "node scripts/jest-time-zones.cjs"
   },
   "jest": {
     "preset": "jest-expo",
