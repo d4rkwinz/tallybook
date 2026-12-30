@@ -1,12 +1,12 @@
 # Tasks: record-entry-form
 
-## Progress: [0/13]
+## Progress: [2/13]
 
 ## 1. Store and phases
 
-- [ ] 1.1 `src/features/entry/ports.ts` (`EntryPort`); `src/app/ledgerStorage.ts` typed as `LedgerPort & EntryPort` · Test: `src/app/storageBoundary.test.ts` (unchanged, must pass)
-- [ ] 1.2 `src/features/entry/draftPhases.ts`: the table of `design.md` with the M1, M5 and M6 rows, the `notSaved` rows after leaving, the resolve that finds another command's entry (answer a), leave and Discard in `idError` (answer b) and the exhaustive message map · Test: `src/features/entry/draftPhases.test.ts` (`phase-table`, `phase-table-complete`)
-- [ ] 1.3 `src/features/entry/draftStore.ts`: ID at open and on renewal, guard, `getState()` and `readToday()` at the press, stored command, outcome slot, counts, 2 s and 15 s timers for a save, a resolve and a `retry()` of `reopening`; `src/app/entryDraft.ts` with the `globalThis` instance only and an entry for results · Test: `src/features/entry/draftStore.test.ts` (`store-effects`), `src/app/App.idSource.test.tsx` (`id-at-open`)
+- [x] 1.1 `src/features/entry/ports.ts` (`EntryPort`); `src/app/ledgerStorage.ts` typed as `LedgerPort & EntryPort` · Test: `src/app/storageBoundary.test.ts` (unchanged, must pass)
+- [x] 1.2 `src/features/entry/draftPhases.ts`: the table of `design.md` with the M1, M5 and M6 rows, the `notSaved` rows after leaving, the resolve that finds another command's entry (answer a), leave and Discard in `idError` (answer b) and the exhaustive message map · Test: `src/features/entry/draftPhases.test.ts` (`phase-table`, `phase-table-complete`)
+- [ ] 1.3 `src/features/entry/draftStore.ts`: ID at open and on renewal, guard, `getState()` and `readToday()` at the press, stored command, outcome slot, counts, 2 s and 15 s timers for a save, a resolve and a `retry()` of `reopening`; `src/app/entryDraft.ts` with the `globalThis` instance only and an entry for results · Test: `src/features/entry/draftStore.test.ts` (`store-effects`), `src/app/App.idSource.test.tsx` (`id-at-open`) · Store and `entryDraft.ts` written, `draftStore.test.ts` passes; open until `App.idSource.test.tsx` passes with the shell (section 2)
 
 ## 2. Shell
 
