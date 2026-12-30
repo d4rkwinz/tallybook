@@ -41,7 +41,7 @@ The Ledger SHALL show `opening` as a loading message that is not a zero amount, 
 ### Requirement: One month snapshot
 In `ready` the Ledger SHALL call `listMonth` and `monthTotals` of the shown month in the same tick, so that they sit next to each other in the storage queue, and SHALL publish their results together as one snapshot `{ month, rows, totals }`. Whenever the snapshot is not of the shown month, after `ready` and after a month change, the Ledger SHALL show the reading message "Đang đọc tháng…" / "Reading this month…" with no amount, no empty-history message and no row; this also holds while one read has settled and the other is held. During a new read of the same month the previous snapshot MAY stay. A result for a month that is no longer shown SHALL be dropped. The Ledger SHALL read a problem only by its `reason` and its `ids`, never by other details of the result, so that the storage-guards change can change how a bad row is found. The reasons SHALL be mapped by one exhaustive map, checked by the type checker, with a safe default at run time:
 - `stored-value-problem` from either read: an error that names the entry IDs, with no total and no row;
-- `overflow` of the totals: an error with no total under either kind, never 0 ₫ and never the empty-history message;
+- `overflow` of the totals: an error with no total under either kind and no row, never 0 ₫ and never the empty-history message;
 - `storage-error`, and any reason the map does not know: the month read error with a retry, never an empty month.
 
 The retry SHALL repeat both reads and send no write, and while they run the Ledger SHALL show the reading message.

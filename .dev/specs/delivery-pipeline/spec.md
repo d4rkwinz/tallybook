@@ -109,7 +109,7 @@ The CI job `android-debug-build` SHALL check out the pull request head commit (`
 - THEN the `android-debug-build` checkout resolves to the head SHA, while `typecheck-and-test` keeps the merge commit
 
 #### Scenario: Opens without Metro
-- WHEN the release-variant APK built from the PR head is installed on the AVD Pixel_API_36 with no Metro running and the network off, and the app is cold-started
+- WHEN the release-variant APK built from the PR head is newly installed, with no earlier app data, on the AVD Pixel_API_36 with no Metro running and the network off, and the app is cold-started
 - THEN it shows the empty Ledger in the device language, with no red error screen
 
 ### Requirement: Head checkout and printed digests, with no upload
