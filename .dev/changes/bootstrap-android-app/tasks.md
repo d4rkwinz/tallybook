@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [11/15]
+## Progress: [12/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -41,7 +41,7 @@
 
 ## 5. Docs and device check
 
-- [ ] 5.1 Update the docs and gate files.
+- [x] 5.1 Update the docs and gate files.
   - Write `docs/setup.md` with a toolchain table (Node from `.nvmrc`, npm, JDK, Android SDK platform, build-tools 36.0.0, NDK, Gradle wrapper) and a direct-dependency table copied from `package-lock.json`.
   - Its steps cover install, test, build, run (`npm run android` starts Metro, which a debug APK needs), verify-APK, and switching the device language with an exact list for each step.
   - Its known limitations: English copy draft, add action deferred to M1, template icon, version 0.1.0 as a proposal. It also records that the expo-localization plugin adds Tallybook to Android's per-app language settings, and keeps "current default, not an owner approval" for SDK 57 and API 24.
@@ -107,3 +107,11 @@
 - Note 4.1: `npm run android:verify` prints `verified com.kobiqx.tallybook` on the local debug build. `EXPECT_PACKAGE=com.example.wrong`, `EXPECT_MIN_SDK=23` and `EXPECT_LABEL_VI=Wrong` each exit 1 and name the field. The contract's prebuild-native-config command prints `native-config-ok`, and `res/xml/locales_config.xml` lists en and vi. The first local Gradle build took about 8.6 minutes.
 - Probe: 4.1 has no `· Test:` path; the APK script is checked by the three planted overrides above.
 - Note 4.2: `gradle/actions/setup-gradle` v6.5.0 was checked again when the workflow was written: it is still `e8fca55a592a1b6a1217db26eec54c8faaf5aceb`. In a scratch copy of the sources, `npx jest --ci` exits 0, then 1 with a planted wrong Vietnamese label. `npx tsc --noEmit` exits 0, then 2 with a planted type error. The workflow has no `continue-on-error`, `|| true`, secrets or `pull_request_target`. The job times are measured on the PR.
+
+### Reconciliation: Phase 4 (2026-12-30)
+**Planned tasks**: 2
+**Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: the CI Android job has not run yet; its time and its build-tools 36.0.0 lookup on ubuntu-latest are first seen on the PR. On the emulator, the Pixel launcher kept the label of the previous language until the launcher restarted; the label is read after a launcher restart.
+**Plan adjustments**: None. The `# v6.5.0` comment beside the pinned SHA is kept under the external-constraint exception of the comment rule, because the SHA does not show its release.
+- Note 5.1: relative links resolve (checked by a script over every Markdown file), every dependency row in `docs/setup.md` equals `package-lock.json`, `grep -n "no application code" .orpus/protocol/process-contract.md` prints nothing, and `git diff --name-only -- .orpus/` lists only `protocol/process-contract.md`. The README tagline and the Architecture paragraph of `.dev/project.md` were also updated, because both still said the repository had no code.

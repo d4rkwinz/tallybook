@@ -9,8 +9,13 @@ A dev runs every gate below on the head it reports, and lists each command with 
 - Naming: `node .github/pr-naming/standard.cjs test`, then `node .github/pr-naming/standard.cjs check --branch '<branch>' --title '<PR title>'`, and the same check with `--title` set to each commit subject.
 - Prototype bytes: `shasum -a 256 prototype/lam-dem.html` matches the digest in README.md.
 - Specs: `node "<dev-workflow plugin dir>/scripts/dev-spec.js" validate`, run from the repository root, exits 0.
+- Install: `npm ci` with the Node version in `.nvmrc` exits 0 and leaves `package-lock.json` unchanged.
+- Types: `npm run typecheck` exits 0.
+- Tests: `npm test` exits 0.
+- Android build: `npm run android:prebuild`, then `npm run android:build`, each exits 0.
+- APK identity: `npm run android:verify` exits 0 and prints `verified com.kobiqx.tallybook`.
 
-The repository has no application code yet, so it has no build, format, lint or test gate. The change that adds the app adds those commands here and in `.dev/project.md`.
+The app has no format or lint gate yet. The toolchain and the commands are described in `docs/setup.md` and listed in `.dev/project.md`.
 
 A gate that cannot run (a broken environment, a busy machine) is reported as not run, with the reason. It is never reported as passed.
 
