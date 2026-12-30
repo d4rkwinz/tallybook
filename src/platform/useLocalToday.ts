@@ -2,14 +2,9 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import type { LocalDate } from '../shared/rules/localDate';
-import { localToday } from './clock';
-import { deviceTimeZone } from './locale';
+import { readToday } from './today';
 
 const MINUTE = 60_000;
-
-function readToday(): LocalDate {
-  return localToday(new Date(), deviceTimeZone());
-}
 
 export function useLocalToday(): LocalDate {
   const [today, setToday] = useState(readToday);
