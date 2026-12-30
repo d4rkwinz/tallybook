@@ -46,8 +46,12 @@ The system SHALL create a draft store once per JavaScript context, its type and 
 - WHEN a save is refused as too-long, the note is shortened, and `newOperationId` throws on that renewal
 - THEN every field keeps its value, the form shows the ID error with a retry, and Save is disabled until the retry makes an ID
 
+#### Scenario: Discard while the ID source fails
+- WHEN the form is in the ID error with a typed amount, back is pressed and Discard is chosen
+- THEN the dialog asked first, the draft ends, no `createEntry` was called, and the next Add makes a new ID
+
 ### Requirement: Phases and events
-The system SHALL run the draft store by one table of phase by event (`design.md`). `open()` while a draft is open SHALL do nothing. Save, "Try again" and a resolve SHALL share one synchronous guard, a plain variable of the store set before any await. At the moment of a save the store SHALL read `getState()` again and SHALL send nothing when it is not `ready`. After a definite `not-committed` (a refusal, a retryable error or a resolve that answers `not-committed`), the next command SHALL get a new ID, made at the first edit or Save after it. A retry SHALL send the stored command, never text parsed again. A rejected `createEntry` or `resolveOperation` promise SHALL be treated as `unknown`. Discard SHALL act only in `editing`, `refused` and `retryable`; in any other phase it SHALL close the dialog and change nothing. Leaving an unchanged form SHALL end the draft. The reasons SHALL map to messages through one exhaustive map over `CreateRefusal`, `storage-error` and `device-error`.
+The system SHALL run the draft store by one table of phase by event (`design.md`). `open()` while a draft is open SHALL do nothing. Save, "Try again" and a resolve SHALL share one synchronous guard, a plain variable of the store set before any await. At the moment of a save the store SHALL read `getState()` again and SHALL send nothing when it is not `ready`. After a definite `not-committed` (a refusal, a retryable error or a resolve that answers `not-committed`), the next command SHALL get a new ID, made at the first edit or Save after it. A retry SHALL send the stored command, never text parsed again. A rejected `createEntry` or `resolveOperation` promise SHALL be treated as `unknown`. Discard SHALL act only in `editing`, `refused`, `retryable` and `idError`; in any other phase it SHALL close the dialog and change nothing. In `idError`, where nothing is in flight, leaving a typed draft SHALL ask as in `editing`, and Discard SHALL end the draft without a write. Leaving an unchanged form SHALL end the draft. The reasons SHALL map to messages through one exhaustive map over `CreateRefusal`, `storage-error` and `device-error`.
 
 #### Scenario: Two taps in one frame
 - WHEN Save is pressed twice inside one `act`, before any render
@@ -78,7 +82,7 @@ The system SHALL run the draft store by one table of phase by event (`design.md`
 - THEN the form is in the `unknown` phase
 
 ### Requirement: After unknown
-After `unknown` the system SHALL keep the same operation ID, field values and stored command until `resolveOperation` answers for that ID. In `unknown`, `resolving` and `reused` it SHALL NOT call `createEntry`, make an ID or accept an edit. "Try again" SHALL call the opener's `retry()` first when the opener is `failed`, and then `resolveOperation`. A `not-committed` from a later `createEntry` SHALL NOT count as proof that nothing is stored. From the second `unknown` in a row the form SHALL show "Vẫn chưa biết đã lưu chưa. Hãy vuốt Sổ Kỳ khỏi danh sách ứng dụng gần đây, rồi mở lại và xem Sổ trước khi nhập lại." / "Still not sure it was saved. Swipe Tallybook away from recent apps, open it again, and look at the Ledger before you enter it again." The form SHALL show one "Try again" at a time.
+After `unknown` the system SHALL keep the same operation ID, field values and stored command until `resolveOperation` answers for that ID. In `unknown`, `resolving` and `reused` it SHALL NOT call `createEntry`, make an ID or accept an edit. "Try again" SHALL call the opener's `retry()` first when the opener is `failed`, and then `resolveOperation`. A `not-committed` from a later `createEntry` SHALL NOT count as proof that nothing is stored. When `resolveOperation` answers `committed` with an entry whose amount, kind, category, date or note differs from the stored command, the draft SHALL end with the earlier-version notice and its second sentence ("Giao dịch bạn vừa nhập chưa được lưu. Hãy xem Sổ và nhập lại nếu cần." / "The entry you just typed was not saved. Look at the Ledger and enter it again if you need it."), never with "Đã lưu.", and the shell SHALL show the month and kind of the stored entry. From the second `unknown` in a row the form SHALL show "Vẫn chưa biết đã lưu chưa. Hãy vuốt Sổ Kỳ khỏi danh sách ứng dụng gần đây, rồi mở lại và xem Sổ trước khi nhập lại." / "Still not sure it was saved. Swipe Tallybook away from recent apps, open it again, and look at the Ledger before you enter it again." The form SHALL show one "Try again" at a time.
 
 #### Scenario: Unknown, then resolve on a real opener
 - WHEN on a real opener over `node:sqlite` the `COMMIT` of a save of 45,000 fails after it runs, an edit of the amount and a press on Add are tried, the next `BEGIN` is made to fail, and "Try again" is pressed until it resolves, the first resolve answering `unknown`
@@ -87,6 +91,10 @@ After `unknown` the system SHALL keep the same operation ID, field values and st
 #### Scenario: Reads fail with the connection open
 - WHEN `COMMIT` stores the entry and throws, and every read then fails while the connection stays open
 - THEN the second "Try again" shows the restart advice, and no `createEntry` is sent
+
+#### Scenario: Resolve finds another command's entry
+- WHEN an ID used for a saved expense of 45,000 is injected through `newOperationId` into a new draft of 54,000, its `createEntry` promise rejects, and "Try again" resolves `committed` with the entry of 45,000
+- THEN the draft ends with the earlier-version notice and its second sentence, "Đã lưu." is not shown, the Ledger shows May 2027 on Expense, and one row of 45,000 is stored
 
 #### Scenario: Failed opener in unknown
 - WHEN the opener is `failed` while the draft is `unknown` and "Try again" is pressed
@@ -151,7 +159,7 @@ The system SHALL follow the result table of the storage design, "Interface to re
 - `committed` with an entry: end the draft; the shell shows the Ledger of `monthOf(entry.localDate)` on the entry's kind, read again in place, with "Đã lưu." / "Saved.".
 - `committed` with `deleted` or `stored-value-problem`: end the draft; the shell shows the month of the stored command with "Đã lưu."; for `stored-value-problem` the Ledger's own read names the entry IDs.
 - `not-committed` with a rule reason, `overflow` or `stored-value-problem`: keep the draft, show the message of the proposal inline, unlock.
-- `not-committed` with `operation-reused`: lock and call `resolveOperation` with the draft ID, making no new ID; on `committed` end the draft and show "Một bản trước của giao dịch này đã được lưu." / "An earlier version of this entry was saved."; on `unknown` stay locked and offer "Try again"; on `not-committed` unlock.
+- `not-committed` with `operation-reused`: lock and call `resolveOperation` with the draft ID, making no new ID; on `committed` end the draft and show "Một bản trước của giao dịch này đã được lưu." / "An earlier version of this entry was saved." with the second sentence "Giao dịch bạn vừa nhập chưa được lưu. Hãy xem Sổ và nhập lại nếu cần." / "The entry you just typed was not saved. Look at the Ledger and enter it again if you need it." (draft copy added after the approval, `design.md`); on `unknown` stay locked and offer "Try again"; on `not-committed` unlock.
 - `not-committed` with `storage-error` or `device-error`: keep the draft and ID, show "Chưa lưu được. Bản nháp vẫn còn." / "Not saved. Your entry is still here." with "Thử lại" / "Try again", which sends the stored command; from the second in a row the repeat message of the proposal.
 - `unknown`: lock the fields, show "Chưa chắc đã lưu." / "Not sure it was saved." and offer only "Try again" (After unknown).
 - A save or resolve that has not settled after 2 s: "Vẫn đang lưu…" / "Still saving…", locked. After 15 s: the stall advice of the proposal. No timer ends the save, and nothing offers a new operation ID.
@@ -163,7 +171,7 @@ The system SHALL follow the result table of the storage design, "Interface to re
 
 #### Scenario: Operation reused on a real opener
 - WHEN an ID was used for 45,000 and the form saves 54,000 with that ID injected through `newOperationId`
-- THEN the result is `operation-reused`, `resolveOperation` returns the stored 45,000, the form closes with the earlier-version notice, and one row of 45,000 is stored
+- THEN the result is `operation-reused`, `resolveOperation` returns the stored 45,000, the form closes with the earlier-version notice and its second sentence, and one row of 45,000 is stored
 
 #### Scenario: Unknown on a real opener
 - WHEN `COMMIT` fails after it runs, and in another case before it runs, each once with the connection kept and once with it broken so that the opener goes `opening` then `ready`

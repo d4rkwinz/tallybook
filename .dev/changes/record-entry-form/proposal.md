@@ -1,6 +1,6 @@
 # Proposal: Record an expense or an income for today
 
-**Status**: draft
+**Status**: approved
 
 ## Summary
 
