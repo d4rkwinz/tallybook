@@ -7,8 +7,8 @@
     "start": "expo start",
     "android": "expo run:android",
     "android:prebuild": "expo prebuild --platform android",
-    "android:build": "cd android && ./gradlew assembleDebug",
-    "android:verify": "scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk",
+    "android:build": "cd android && ./gradlew assembleDebug assembleRelease",
+    "android:verify": "scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/release/app-release.apk",
     "typecheck": "tsc --noEmit",
     "test": "jest"
   },
