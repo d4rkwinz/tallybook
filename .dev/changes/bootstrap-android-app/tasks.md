@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [10/15]
+## Progress: [11/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -32,7 +32,7 @@
   - The script asserts that a badging line starts with `package: name='<EXPECT_PACKAGE>'`, and that whole lines equal `minSdkVersion:'<EXPECT_MIN_SDK>'`, `application-label:'<EXPECT_LABEL>'` and `application-label-vi:'<EXPECT_LABEL_VI>'`. On any mismatch it exits 1 and prints `mismatch <field>: expected <value>, found <value>`. On success it prints `verified com.kobiqx.tallybook`.
   - Run the `prebuild-native-config` command of the contract after `CI=1 npm run android:prebuild`, and check that it prints `native-config-ok`.
   - Check: `npm run android:verify` exits 0 on the local debug build. Each of `EXPECT_PACKAGE=com.example.wrong`, `EXPECT_MIN_SDK=23` and `EXPECT_LABEL_VI=Wrong` makes it exit non-zero and name its field.
-- [ ] 4.2 Write `.github/workflows/ci.yml` (name CI) for `pull_request` and for `push` to main.
+- [x] 4.2 Write `.github/workflows/ci.yml` (name CI) for `pull_request` and for `push` to main.
   - Permissions are `contents: read`, with no secrets and no `pull_request_target`. Concurrency is the group `ci-${{ github.ref }}` with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`. Checkout uses `persist-credentials: false`.
   - Job `typecheck-and-test`: ubuntu-latest, `timeout-minutes: 15`. It runs checkout, setup-node with `node-version-file: .nvmrc` and the npm cache, `npm ci`, `npm run typecheck` and `npm test -- --ci`.
   - Job `android-debug-build`: ubuntu-latest, `timeout-minutes: 60`. It runs checkout, setup-node, setup-java with Temurin 17, and `gradle/actions/setup-gradle` pinned to a full commit SHA (v6.5.0 is `e8fca55a592a1b6a1217db26eec54c8faaf5aceb` today; re-check when writing). Then `npm ci`, `npm run android:prebuild`, `npm run android:build` and `npm run android:verify`.
@@ -106,3 +106,4 @@
 - Note 4.1: on Pixel_API_36 (Android 16, API 36) with the device list [fr-FR, vi-VN], the launcher shows Sổ Kỳ and the app shows the Vietnamese empty Ledger. That matches `resolveLanguage`, so neither the resolver nor its test changed. The result is in `docs/setup.md`.
 - Note 4.1: `npm run android:verify` prints `verified com.kobiqx.tallybook` on the local debug build. `EXPECT_PACKAGE=com.example.wrong`, `EXPECT_MIN_SDK=23` and `EXPECT_LABEL_VI=Wrong` each exit 1 and name the field. The contract's prebuild-native-config command prints `native-config-ok`, and `res/xml/locales_config.xml` lists en and vi. The first local Gradle build took about 8.6 minutes.
 - Probe: 4.1 has no `· Test:` path; the APK script is checked by the three planted overrides above.
+- Note 4.2: `gradle/actions/setup-gradle` v6.5.0 was checked again when the workflow was written: it is still `e8fca55a592a1b6a1217db26eec54c8faaf5aceb`. In a scratch copy of the sources, `npx jest --ci` exits 0, then 1 with a planted wrong Vietnamese label. `npx tsc --noEmit` exits 0, then 2 with a planted type error. The workflow has no `continue-on-error`, `|| true`, secrets or `pull_request_target`. The job times are measured on the PR.
