@@ -1,7 +1,6 @@
-import { localToday } from '../platform/clock';
-import { deviceTimeZone } from '../platform/locale';
 import { newOperationId } from '../platform/operationId';
 import { sha256Hex } from '../platform/sha256';
+import { readToday } from '../platform/today';
 import { createDatabaseOpener, type DatabaseOpener } from './openDatabase';
 import { openExpoDriver } from './sqlite/expoDriver';
 
@@ -21,7 +20,8 @@ export function ledgerDatabase(): DatabaseOpener {
   globalThis.__tallybookLedgerDatabase ??= createDatabaseOpener(() => openExpoDriver(LEDGER_DATABASE_NAME), {
     entries: {
       // Today is read in the device zone at each save, never fixed at start.
-      clock: () => localToday(new Date(), deviceTimeZone()),
+      // A failing zone reading falls back to the default zone inside readToday.
+      clock: readToday,
       newId: newOperationId,
       hash: sha256Hex,
     },
