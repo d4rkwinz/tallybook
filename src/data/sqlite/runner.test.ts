@@ -1,6 +1,8 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createCachedFactory } from '../testing/cachedFactory';
+import type { LocalDate } from '../../shared/rules/localDate';
 import { createDatabaseOpener } from '../openDatabase';
 import { createFaultFactory, withFaults, type FaultDriver } from '../testing/faultDriver';
 import { openNodeDriver } from '../testing/nodeDriver';
@@ -233,7 +235,13 @@ async function readyOpener(name: string) {
   const file = tmp.file(name);
   const cached = createCachedFactory();
   const factory = createFaultFactory(() => cached.open(file));
-  const opener = createDatabaseOpener(factory.open);
+  const opener = createDatabaseOpener(factory.open, {
+    entries: {
+      clock: () => '2027-05-31' as LocalDate,
+      newId: () => randomUUID(),
+      hash: async (text) => createHash('sha256').update(text, 'utf8').digest('hex'),
+    },
+  });
   await opener.settled();
   expect(opener.getState().status).toBe('ready');
   return { file, cached, factory, opener, old: factory.drivers[0] };
@@ -293,8 +301,24 @@ it('replaces a broken connection before the next job', async () => {
       receipts: c.kept ? ['op-broken', 'op-next'] : ['op-next'],
     });
     expect(opener.getState().status).toBe('ready');
+
+    // resolveOperation answers from the new connection, and a new save commits.
+    const resolved = await opener.repository.resolveOperation('op-broken');
+    expect({ name: c.name, resolved: resolved.status }).toEqual({ name: c.name, resolved: c.kept ? 'committed' : 'not-committed' });
+    const fresh = await opener.repository.createEntry({
+      operationId: randomUUID(),
+      kind: 'expense',
+      amount: 45000,
+      categoryCode: 'food',
+      localDate: '2027-05-19',
+      description: 'Cà phê',
+    });
+    if (fresh.status !== 'committed' || !fresh.entry) throw new Error(`${c.name}: the new save did not commit`);
     await opener.close();
-    expect({ name: c.name, stored: storedOnDisk(file) }).toEqual({ name: c.name, stored: c.kept ? ['broken', 'next'] : ['next'] });
+    expect({ name: c.name, stored: storedOnDisk(file) }).toEqual({
+      name: c.name,
+      stored: [...(c.kept ? ['broken'] : []), 'next', fresh.entry.id],
+    });
   }
 
   // The new connection cannot be opened: the opener is failed and no job runs on the old one.
