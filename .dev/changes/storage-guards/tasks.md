@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [13/18]
+## Progress: [14/18]
 
 ## 0. Contract
 
@@ -38,7 +38,7 @@
 
 ## 7. Scanner and clock (U1, S3, U5)
 
-- [ ] 7.1 Write `src/testing/storageImports.syntax.test.ts` (the 25 forms with a label each, static-only mode, the known limits), then replace the masking and patterns in `src/testing/storageImports.ts` with the `ts.createSourceFile` walk, removing wrappers from the callee and the argument and accepting `require.context`, `require.unstable_importMaybeSync` and `require.resolveWeak` · Test: `src/testing/storageImports.syntax.test.ts`; existing boundary tests unedited
+- [x] 7.1 Write `src/testing/storageImports.syntax.test.ts` (the 25 forms with a label each, static-only mode, the known limits), then replace the masking and patterns in `src/testing/storageImports.ts` with the `ts.createSourceFile` walk, removing wrappers from the callee and the argument and accepting `require.context`, `require.unstable_importMaybeSync` and `require.resolveWeak` · Test: `src/testing/storageImports.syntax.test.ts`; existing boundary tests unedited
 - [ ] 7.2 Write `src/platform/useLocalToday.tickOrder.test.tsx` (mock `./today`; one tick throws; the next publishes); check that it fails with the two calls swapped, then restore · Test: `src/platform/useLocalToday.tickOrder.test.tsx`
 
 ## 8. Documents and handoff
@@ -75,6 +75,7 @@
 - Task 6.2 deleted the header comment of `src/data/testing/deviceSuite.ts` (it described three phases); `docs/setup.md` describes the phases (task 6.4). No probe: the task changes only test code under `src/data/testing`.
 - Probe 6.3: `scripts/device-storage-suite.sh:101`: the size comparison never fails -> `fails a spill pause when the database file did not grow and goes on when it did` fails
 - Task 6.3: after RED, one line of the fake adb in the new test changed (it took the file name from the last argument instead of a pattern on `$*`, which did not work); no assertion changed.
+- Probe 7.1: `src/testing/storageImports.ts:56`: the non-null mark is no longer removed -> `require!('expo-sqlite')` fails
 ### Reconciliation: Phase 5 (2026-12-30)
 **Planned tasks**: 1
 **Completed**: 1
