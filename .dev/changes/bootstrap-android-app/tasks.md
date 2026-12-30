@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [9/15]
+## Progress: [10/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -25,7 +25,7 @@
 
 ## 4. Build check and CI
 
-- [ ] 4.1 Add the npm scripts `android:prebuild` (`expo prebuild --platform android`), `android:build` (`cd android && ./gradlew assembleDebug`), `android:verify` (`scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk`) and `android` (`expo run:android`).
+- [x] 4.1 Add the npm scripts `android:prebuild` (`expo prebuild --platform android`), `android:build` (`cd android && ./gradlew assembleDebug`), `android:verify` (`scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk`) and `android` (`expo run:android`).
   - First, before the rest of this task, run the [fr, vi] check. Build, install on Pixel_API_36, set the device language list to exactly [Français (France), Tiếng Việt] and read the launcher label. Record the result in `docs/setup.md` (the list, the device, the image and the label seen). If Android shows Tallybook rather than Sổ Kỳ, change `resolveLanguage` and the test "resolves [fr-FR, vi-VN] to the language of the launcher name" to expect en, so the launcher and the screen agree, and note it in the PR.
   - Inspect the generated `android/app/src/main/res/values-b+vi/strings.xml`, `res/xml/locales_config.xml`, the `resourceConfigurations` line in `android/app/build.gradle` and the main activity's `configChanges`.
   - Write `scripts/verify-apk.sh`. It uses aapt2 from `$ANDROID_HOME/build-tools/36.0.0` (the version React Native 0.86.3 pins; CI runners also carry newer ones). It reads the expected values from the environment variables `EXPECT_PACKAGE` (default com.kobiqx.tallybook), `EXPECT_MIN_SDK` (default 24), `EXPECT_LABEL` (default Tallybook) and `EXPECT_LABEL_VI` (default Sổ Kỳ).
@@ -103,3 +103,6 @@
 **Discovered tasks**: None
 **Risks identified**: prebuild warns that `userInterfaceStyle` needs expo-system-ui on Android. The screen sets its own colors and a dark status bar, so the warning has no visible effect here.
 **Plan adjustments**: None
+- Note 4.1: on Pixel_API_36 (Android 16, API 36) with the device list [fr-FR, vi-VN], the launcher shows Sổ Kỳ and the app shows the Vietnamese empty Ledger. That matches `resolveLanguage`, so neither the resolver nor its test changed. The result is in `docs/setup.md`.
+- Note 4.1: `npm run android:verify` prints `verified com.kobiqx.tallybook` on the local debug build. `EXPECT_PACKAGE=com.example.wrong`, `EXPECT_MIN_SDK=23` and `EXPECT_LABEL_VI=Wrong` each exit 1 and name the field. The contract's prebuild-native-config command prints `native-config-ok`, and `res/xml/locales_config.xml` lists en and vi. The first local Gradle build took about 8.6 minutes.
+- Probe: 4.1 has no `· Test:` path; the APK script is checked by the three planted overrides above.
