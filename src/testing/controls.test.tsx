@@ -1,7 +1,9 @@
 import type { ReactElement } from 'react';
 import { render } from '@testing-library/react-native';
 import {
+  FlatList,
   Image,
+  PanResponder,
   Pressable,
   ScrollView,
   Switch,
@@ -15,6 +17,7 @@ import {
 import { expectNoControls } from './controls';
 
 const noop = () => {};
+const panHandlers = PanResponder.create({ onStartShouldSetPanResponder: () => true }).panHandlers;
 
 const wrongTrees: readonly (readonly [string, ReactElement])[] = [
   ['Pressable without a role', <Pressable onPress={noop}><Text>a</Text></Pressable>],
@@ -28,6 +31,11 @@ const wrongTrees: readonly (readonly [string, ReactElement])[] = [
   ['View with role radio', <View accessibilityRole="radio" />],
   ['View with role tab', <View accessibilityRole="tab" />],
   ['View with role menuitem', <View accessibilityRole="menuitem" />],
+  ['View with role prop slider', <View role="slider" />],
+  ['View with role prop option', <View role="option" />],
+  ['View with a touch handler', <View onTouchEnd={noop} />],
+  ['View with PanResponder handlers', <View {...panHandlers} />],
+  ['View with only a responder grant', <View onStartShouldSetResponder={() => true} />],
   ['View with role prop button', <View role="button" />],
   ['View with role prop link', <View role="link" />],
   ['Pressable with role prop checkbox', <Pressable role="checkbox" />],
@@ -58,6 +66,10 @@ const plainTrees: readonly (readonly [string, ReactElement])[] = [
       </View>
     </ScrollView>,
   ],
+  [
+    'FlatList of plain rows',
+    <FlatList data={['a', 'b']} keyExtractor={(item) => item} renderItem={({ item }) => <Text>{item}</Text>} />,
+  ],
   ['accessible labelled View without a role', <View accessible accessibilityLabel="Phở, Ăn uống, Chi 45.000 ₫" />],
   ['hidden View without a handler', <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />],
 ];
@@ -80,6 +92,10 @@ describe('expectNoControls', () => {
     expect(() => expectNoControls(view)).toThrow(/press handler/);
     view = await render(<View accessibilityRole="checkbox" />);
     expect(() => expectNoControls(view)).toThrow(/role checkbox/);
+    view = await render(<View onTouchEnd={noop} />);
+    expect(() => expectNoControls(view)).toThrow(/touch or responder handler/);
+    view = await render(<View role="slider" />);
+    expect(() => expectNoControls(view)).toThrow(/role slider/);
     view = await render(<Switch value={false} />);
     expect(() => expectNoControls(view)).toThrow(/switch/i);
   });

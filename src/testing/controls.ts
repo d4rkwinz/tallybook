@@ -23,9 +23,13 @@ export const INTERACTIVE_ROLES: ReadonlySet<string> = new Set([
   'spinbutton',
   'searchbox',
   'imagebutton',
+  'slider',
+  'option',
 ]);
 
 const PRESS_HANDLERS = ['onClick', 'onPress', 'onLongPress', 'onPressIn', 'onPressOut'] as const;
+
+const TOUCH_OR_RESPONDER_HANDLER = /^on(Touch[A-Z]|StartShouldSetResponder|MoveShouldSetResponder|Responder[A-Z])/;
 
 function typeName(node: ControlNode): string {
   return typeof node.type === 'string' ? node.type : 'element';
@@ -49,6 +53,13 @@ function controlKinds(node: ControlNode): string[] {
   const handlers = PRESS_HANDLERS.filter((key) => typeof node.props[key] === 'function');
   if (handlers.length > 0) {
     kinds.push(`${name} with a press handler (${handlers.join(', ')})`);
+  } else {
+    const touchHandlers = Object.keys(node.props).filter(
+      (key) => TOUCH_OR_RESPONDER_HANDLER.test(key) && typeof node.props[key] === 'function',
+    );
+    if (touchHandlers.length > 0 && !/switch/i.test(name)) {
+      kinds.push(`${name} with a touch or responder handler (${touchHandlers.join(', ')})`);
+    }
   }
   if (Array.isArray(node.props.accessibilityActions) && typeof node.props.onAccessibilityAction === 'function') {
     kinds.push(`${name} with accessibility actions`);
