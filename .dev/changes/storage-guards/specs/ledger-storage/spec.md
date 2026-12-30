@@ -109,8 +109,8 @@ The system SHALL return from `listMonth(month)` the entries of that month ordere
 - THEN `monthTotals` reports `overflow` with no number
 
 #### Scenario: Day that does not exist and another currency are reported
-- WHEN a row dated `2027-05-32` and a row in currency `USD` dated `2027-05-20` are stored with `ignore_check_constraints` next to a valid May entry
-- THEN `listMonth('2027-05')` and `monthTotals('2027-05')` each report `stored-value-problem` naming exactly those two entry IDs and return no list and no totals
+- WHEN a row dated `2027-05-32`, a row dated `2027-05-19T10:00` and a row in currency `USD` dated `2027-05-20` are stored with `ignore_check_constraints` next to a valid May entry
+- THEN `listMonth('2027-05')` and `monthTotals('2027-05')` each report `stored-value-problem` naming exactly the IDs of those three rows and return no list and no totals
 - WHEN an expense of 9,007,199,254,740,991 VND dated `2027-05-32` is stored the same way and an expense of 1 VND is created for 2027-05-19
 - THEN the create gives `not-committed` with `overflow` and writes nothing
 
@@ -180,7 +180,7 @@ The system SHALL let the create command take an operation ID, kind, amount, cate
 - THEN one entry and one receipt are stored and both calls return that entry
 
 ### Requirement: Shared storage suite on Node and Android
-The system SHALL run one suite of storage cases on `node:sqlite` in Jest and on expo-sqlite in the Android debug app, through a test-only entry point that `index.ts` reaches only when `__DEV__` is true and `EXPO_PUBLIC_STORAGE_SUITE` is `1` at bundle time. The suite's opener SHALL refuse any database name that does not start with `storage-suite-`, and it keeps its phase in `storage-suite-state.db`. `scripts/verify-apk.sh` SHALL print `mismatch release:storage-suite` and fail when the release bundle contains `tallybook-storage-suite` or cannot be read. The device run SHALL need no second application ID and no new permission. The host driver `scripts/device-storage-suite.sh` force-stops the app before it removes the suite files. The device run SHALL also prove on expo-sqlite the three recovery paths that ran only on Node: a broken connection replaced after `COMMIT` and `ROLLBACK` both fail, a process killed inside migration 1, and a process killed before `COMMIT` after pages of the open transaction were written to the main database file. For the last one the suite logs the committed file size before the transaction, and the host driver SHALL fail the run unless the database file listed at that pause is larger than that size and its journal is not empty.
+The system SHALL run one suite of storage cases on `node:sqlite` in Jest and on expo-sqlite in the Android debug app, through a test-only entry point that `index.ts` reaches only when `__DEV__` is true and `EXPO_PUBLIC_STORAGE_SUITE` is `1` at bundle time. The suite's opener SHALL refuse any database name that does not start with `storage-suite-`, and it keeps its phase in `storage-suite-state.db`. `scripts/verify-apk.sh` SHALL print `mismatch release:storage-suite` and fail when the release bundle contains `tallybook-storage-suite` or cannot be read. The device run SHALL need no second application ID and no new permission. The host driver `scripts/device-storage-suite.sh` force-stops the app before it removes the suite files. The device run SHALL also prove on expo-sqlite the three recovery paths that ran only on Node: a broken connection replaced after `COMMIT` and `ROLLBACK` both fail, a process killed inside migration 1, and a process killed before `COMMIT` after pages of the open transaction were written to the main database file. For the last one the suite logs the committed file size before the transaction, and the host driver SHALL fail the run, naming the pause, unless the database file listed at that pause is larger than that size and its journal is not empty, and also when `stat` for the file or its journal exits non-zero or prints something that is not a number; on success it prints one line `spill-check <file> size=<size> grow-past=<n> journal=<journal> ok`. Phase 1 SHALL print `tallybook-storage-suite sqlite <version>` with the result of `sqlite_version()`, so the log records which engine enforced the date `CHECK`. The suite SHALL also prove on the device that a version 1 file made with the earlier migration 1 is refused at open.
 
 #### Scenario: Release bundle checked
 - WHEN the release APK's bundle contains `tallybook-storage-suite`, also in a bundle above 1 MiB with NUL bytes and the marker in its first bytes, or the bundle is missing or empty
@@ -192,7 +192,13 @@ The system SHALL run one suite of storage cases on `node:sqlite` in Jest and on 
 
 #### Scenario: Device run of the suite
 - WHEN a tester follows the device procedure in `docs/setup.md` with one build on one emulator session
-- THEN the driver prints one pass or fail line per case, including the guard cases, the four kill cases (`kill-before-commit`, `kill-after-commit`, `kill-inside-migration-1`, `kill-before-commit-spilled`), the operation ID case and the digest literal case, every phase line comes from a new process, and the summary has 0 failed
+- THEN the driver prints one pass or fail line per case, including the four guard cases, the four kill cases (`kill-before-commit`, `kill-after-commit`, `kill-inside-migration-1`, `kill-before-commit-spilled`), the operation ID case and the digest literal case, and the line `tallybook-storage-suite sqlite <version>`; every phase line comes from a new process, and the summary has 0 failed with N equal to the shared cases plus 4 guard cases plus 6 device-only cases
+- WHEN the driver runs a second time in the same emulator session without reinstalling
+- THEN it exits 0 again
+
+#### Scenario: Version 1 file made before the date check, on the device
+- WHEN a raw driver runs the text of the earlier migration 1 and `PRAGMA user_version = 1` on a `storage-suite-` name and is closed before the opener starts
+- THEN the opener gives `failed` with `version 1 made before the date check`, and a raw read afterwards shows version 1 and the same `sqlite_master` text as before
 
 #### Scenario: Killed inside migration 1
 - WHEN the process is killed after the DDL of migration 1 and before its `COMMIT`, and the file is opened again
@@ -201,5 +207,7 @@ The system SHALL run one suite of storage cases on `node:sqlite` in Jest and on 
 #### Scenario: Killed before COMMIT with pages in the main file
 - WHEN a write job with `PRAGMA cache_size = 1` updates every row of a committed filler table and inserts enough rows that the database file grows, and the process is killed at the pause before `COMMIT`
 - THEN the host driver sees a database file larger than the logged committed size and a non-empty journal, and after the restart the filler rows read back as committed, no entry or receipt of the killed job exists, and `integrity_check` is ok
-- WHEN the listed database file is not larger than the logged size, or the journal is empty
+- WHEN the listed database file is not larger than the logged size, or the journal is empty, or `stat` for either exits non-zero or prints something that is not a number
 - THEN the host driver fails the run and names the pause
+- WHEN the file is larger and the journal is not empty
+- THEN the host driver prints `spill-check storage-suite-kill-spilled.db size=<size> grow-past=<n> journal=<journal> ok` and goes on
