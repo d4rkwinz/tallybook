@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [16/18]
+## Progress: [17/18]
 
 ## 0. Contract
 
@@ -44,7 +44,7 @@
 ## 8. Documents and handoff
 
 - [x] 8.1 Correct the `CHECK` bullet of `DATA_MODEL.md` "Built in migration 1" (the date check from year 0001; an older version 1 file is refused); add to the decision log in `docs/context.md` one row, status "Lead default, not an owner decision", saying that migration 1 changed in place before real data, and that a version 1 file made before the date check is refused at open with `version 1 made before the date check` and removed by uninstalling the app; remove `data` from the planned list in `.dev/project.md` Architecture. Check: criterion `documents-match-schema`
-- [ ] 8.2 Run `npm run typecheck`, `npm test -- --maxWorkers=1` with Node 24.24.0, `node .github/pr-naming/standard.cjs check --branch 'fix/storage-guards' --title '<title>'`, compare `shasum -a 256 prototype/lam-dem.html` with `README.md`, and check the staged file list. Check: all exit 0
+- [x] 8.2 Run `npm run typecheck`, `npm test -- --maxWorkers=1` with Node 24.24.0, `node .github/pr-naming/standard.cjs check --branch 'fix/storage-guards' --title '<title>'`, compare `shasum -a 256 prototype/lam-dem.html` with `README.md`, and check the staged file list. Check: all exit 0
 - [ ] 8.3 Device session (one build, one emulator): follow criterion `device-suite-run`; record the log file name (not its directory), the exit code, the five process numbers, the `sqlite` version line, both `verified` lines, the two grep counts of step 2, the migration journal size, the `spill-check` line, and the exit 0 of a second run of the script in the same session without reinstalling, in the PR body. Check: criteria `device-suite-run` and `device-spill-observed`
 
 ---
@@ -121,3 +121,11 @@
 **Risks identified**: the seeded run is I/O bound and near its 30 s limit on a heavily loaded machine
 **Plan adjustments**: None
 - Contract storage-guards rev 3 was accepted by the tester (28 criteria, digest 7db776c699e173a53b1da0e2f05fdac1b36c2346f32c36a448e3d5a06edb6f84).
+- Task 8.2 on d706d93 with Node 24.24.0: `npm run typecheck` exit 0; `npm test -- --maxWorkers=1` 64 suites, 204 tests passed, the three zone runs passed, exit 0 (the seeded run took 6 s); `dev-spec validate storage-guards` 3 specs passed; the naming check passed for `fix/storage-guards` and `fix(data): close the storage gaps before entries are saved`; the prototype digest equals the README; no change under `prototype/` or `.github/`. Command criteria: `existing-tests-unchanged`, `lone-surrogate-needs-no-engine-feature`, `spec-states-resolve-rule`, `scanner-existing-callers-unchanged` (57 tests), `setup-doc-names-the-device-cases`, `documents-match-schema`, `device-suite-five-phases-on-node` (the ✓ line) and `scope-untouched` pass.
+- Task 8.3 stays open: the device session belongs to the tester (criteria `device-suite-run` and `device-spill-observed`); no Gradle build or emulator ran here.
+### Reconciliation: Phase 8 (2026-12-30)
+**Planned tasks**: 3
+**Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: the device criteria are untested until the tester's session
+**Plan adjustments**: None
