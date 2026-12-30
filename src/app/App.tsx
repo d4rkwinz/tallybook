@@ -5,7 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LedgerScreen } from '../features/ledger/LedgerScreen';
 import { currentLocalMonth } from '../platform/clock';
 import { useDeviceLanguageCodes } from '../platform/locale';
-import { formatMonth } from './i18n/formatMonth';
+import { formatMonth } from '../shared/rules/formatMonth';
 import { resolveLanguage } from './i18n/language';
 import { strings } from '../shared/i18n/strings';
 

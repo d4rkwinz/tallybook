@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react-native';
 import { useLocales, type Locale } from 'expo-localization';
 
 import { currentLocalMonth } from '../platform/clock';
+import type { LocalMonth } from '../shared/rules/localDate';
 import App from './App';
 
 jest.mock('expo-localization', () => ({ useLocales: jest.fn() }));
@@ -22,7 +23,7 @@ function deviceLanguages(...codes: (string | null)[]): void {
 }
 
 function localMonth(year: number, month: number): void {
-  jest.mocked(currentLocalMonth).mockReturnValue({ year, month });
+  jest.mocked(currentLocalMonth).mockReturnValue(`${year}-${String(month).padStart(2, '0')}` as LocalMonth);
 }
 
 function expectVietnameseLedger(monthLabel: string): void {

@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [6/16]
+## Progress: [7/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -20,7 +20,7 @@
 ## 3. Date rules (tests first)
 
 - [x] 3.1 Write `src/shared/rules/localDate.test.ts` from the date tables in `design.md`, with "accepts Gregorian dates and gives a reason for the rest", "parses, orders and steps months" and "checks the future on create and on a date change only". Run red, then implement `src/shared/rules/localDate.ts` with no `Date` · Test: `src/shared/rules/localDate.test.ts`
-- [ ] 3.2 Move `src/app/i18n/formatMonth.ts` and its test to `src/shared/rules/formatMonth.ts` and `src/shared/rules/formatMonth.test.ts` (`git mv`), change the input to `LocalMonth`, and write "names all 12 months in both languages and rejects others". Run red on the new signature, then implement · Test: `src/shared/rules/formatMonth.test.ts`
+- [x] 3.2 Move `src/app/i18n/formatMonth.ts` and its test to `src/shared/rules/formatMonth.ts` and `src/shared/rules/formatMonth.test.ts` (`git mv`), change the input to `LocalMonth`, and write "names all 12 months in both languages and rejects others". Run red on the new signature, then implement · Test: `src/shared/rules/formatMonth.test.ts`
 
 ## 4. Entry rules (tests first)
 
@@ -88,3 +88,12 @@
 **Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
 - Divergence 3.1: `LocalMonth` is now the branded string, so the interim `{ year, month }` object moves to `CalendarMonth` in `src/platform/clock.ts` until task 3.2 (formatMonth takes `LocalMonth`) and task 5.1 (`localToday` replaces `currentLocalMonth`) remove it. `parseLocalMonth` returns `invalid-date` for month 00 or 13 and `malformed` for a bad form, as `parseLocalDate` does.
 - Probe 3.1: `src/shared/rules/localDate.ts:17`: the leap year drops the 400-year rule -> `accepts Gregorian dates and gives a reason for the rest` fails
+- Divergence 3.2: the three earlier formatMonth tests keep their names with `LocalMonth` inputs; the number check becomes the `parseLocalMonth` check. `currentLocalMonth` now returns a `LocalMonth`, so `src/platform/clock.test.ts` and the clock mock in `src/app/App.test.tsx` use month strings, and `CalendarMonth` is gone. Task 5.1 replaces `currentLocalMonth` and task 5.4 the App mock.
+- Probe 3.2: `src/shared/rules/formatMonth.ts:24`: the month is read from `slice(6, 7)` -> `names all 12 months in both languages and rejects others` fails
+
+### Reconciliation: Phase 3 (2026-12-30)
+**Planned tasks**: 2
+**Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
