@@ -1,13 +1,13 @@
 # Tasks: lam-dem-components
 
-## Progress: [3/15]
+## Progress: [4/15]
 
 ## 1. Tokens and the Ledger move
 
 - [x] 1.1 Merge `origin/main` after `clock-zone-and-storage-boundary` lands; run `npm run typecheck` and `npm test -- --maxWorkers=1` on the merge before any code
 - [x] 1.2 Record `src/features/ledger/ledgerBaseline.json` (full host tree in vi and en) from the unchanged Ledger, write `LedgerScreen.baseline.test.tsx` (imports only LedgerScreen, strings and the JSON), and see `checks/ledger-baseline.sh` pass on the base commit copy · Test: `src/features/ledger/LedgerScreen.baseline.test.tsx`
 - [x] 1.3 Add `src/shared/ui/tokens.ts` with the light-surface colours, the category pairs, the focus outline (#244EDB, width 2, offset 2; decision 1), spacing, radii, text sizes, rounded font weights, touch target, pressed scale and disabled opacity, and no narrow-width token (change C); the test compares whole groups · Test: `src/shared/ui/tokens.test.ts`
-- [ ] 1.4 Add `src/shared/ui/contrast.ts` (`contrastRatio`); check every text pair at 4.5:1 and the focus outline at 3:1 on white and inset · Test: `src/shared/ui/contrast.test.ts`
+- [x] 1.4 Add `src/shared/ui/contrast.ts` (`contrastRatio`); check every text pair at 4.5:1 and the focus outline at 3:1 on white and inset · Test: `src/shared/ui/contrast.test.ts`
 - [ ] 1.5 Replace the colour table in `src/features/ledger/LedgerScreen.tsx` and the white in `src/app/App.tsx` with tokens; sizes unchanged (decision 6); add `LedgerScreen.tokens.test.tsx`, which mocks the summary token and expects a different tree · Test: `src/features/ledger/LedgerScreen.baseline.test.tsx`, `src/features/ledger/LedgerScreen.tokens.test.tsx`
 - [ ] 1.6 Add the UI boundary test: allowed imports, no hex literal outside tokens, no `allowFontScaling={false}` and no `maxFontSizeMultiplier` (change E); no rule against importing components (change B) · Test: `src/shared/ui/boundary.test.ts`
 
@@ -43,3 +43,5 @@
 - Companion skills: loaded none; not installed react-native-skills
 - Task 1.2 records a characterization baseline: it passes on the unchanged Ledger by design. Its RED evidence is checks/ledger-baseline.sh on the base commit copy (exit 0) and the token mock test of task 1.5.
 - Probe 1.3: `src/shared/ui/tokens.ts:61`: centralAction 18 -> 17 -> `holds every Lam Dem colour, size and radius from the approved prototype` fails
+- Task 1.4 RED test kept after one change: the pair count literal was 25, a counting error; the list holds 27 pairs (11 component text pairs, 7 glyphs, 7 on-navy, 2 warning).
+- Probe 1.4: `src/shared/ui/contrast.ts:14`: green weight 0.7152 -> 0.0722 -> `computes WCAG ratios` fails
