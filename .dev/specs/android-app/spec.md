@@ -56,7 +56,7 @@ The app config SHALL use the expo-localization config plugin with Android `suppo
 - THEN `android/app/build.gradle` limits resources to en and vi, `AndroidManifest.xml` declares `android:localeConfig`, and the main activity's `configChanges` contains `locale`
 
 ### Requirement: Empty Ledger on launch
-The system SHALL open on the Ledger screen in its empty state. It SHALL show the app mark and the month of the device's local today, the Spent label with a zero amount in ₫, and the empty-history message. It SHALL use the Lam Đêm roles: a white canvas, #162235 main text and a #10213D summary with white amounts and #D2DEEF labels. Local today SHALL be the calendar date in the device time zone, never a UTC date. The platform clock SHALL read it again when the app returns to the foreground and at least once a minute while the app is open, so that local midnight, a clock change and a time zone change show within 60 s (`DATA_MODEL.md` Money and time, lead decision 4). Storage code MAY exist in `src/data` and a database package MAY be a dependency, but the empty Ledger SHALL NOT open it: no non-test file under `src` outside `src/data` (this covers `src/app`, `src/features`, `src/platform`, `src/shared` and every other folder of `src`) SHALL import `src/data`, `expo-sqlite` or another database package, and `index.ts` SHALL import none of them statically. The check is a direct-import check, with no walk of the import graph. record-entry opens this rule for the composition root when it adds the first entry action.
+The system SHALL open on the Ledger screen in its empty state. It SHALL show the app mark and the month of the device's local today, the Spent label with a zero amount in ₫, and the empty-history message. It SHALL use the Lam Đêm roles: a white canvas, #162235 main text and a #10213D summary with white amounts and #D2DEEF labels. Local today SHALL be the calendar date in the device time zone, never a UTC date. The platform clock SHALL read it again when the app returns to the foreground and at least once a minute while the app is open, so that local midnight, a clock change and a time zone change show within 60 s (`DATA_MODEL.md` Money and time, lead decision 4). Storage code MAY exist in `src/data` and a database package MAY be a dependency, but the empty Ledger SHALL NOT open it: no non-test file under `src` outside `src/data` (this covers `src/app`, `src/features`, `src/platform`, `src/shared` and every other folder of `src`) SHALL import `src/data`, `expo-sqlite` or another database package, and `index.ts` SHALL reach storage only through the development gate: read in every form (static, side-effect, re-export, type-only, `import x = require`, `require` and `import()`), its one storage import SHALL be `./src/data/testing/deviceSuiteEntry`, required inside the condition on `__DEV__` and `EXPO_PUBLIC_STORAGE_SUITE`. The check is a direct-import check, with no walk of the import graph. record-entry opens this rule for the composition root when it adds the first entry action.
 
 #### Scenario: Vietnamese empty Ledger
 - WHEN the app opens on a device in Vietnamese in December 2026
@@ -92,10 +92,10 @@ The system SHALL open on the Ledger screen in its empty state. It SHALL show the
 
 #### Scenario: No storage or entry actions
 - WHEN the empty Ledger is shown
-- THEN no control on the screen adds, edits or navigates, and the Ledger opens no database: no non-test file under `src` outside `src/data` (including `src/app`, `src/features`, `src/platform` and `src/shared`) imports `src/data`, `expo-sqlite` or another database package, and `index.ts` imports none of them statically. Storage code may exist in `src/data`. The add action is deferred to M1, and record-entry changes this scenario
+- THEN no control on the screen adds, edits or navigates, and the Ledger opens no database: no non-test file under `src` outside `src/data` (including `src/app`, `src/features`, `src/platform` and `src/shared`) imports `src/data`, `expo-sqlite` or another database package, and the one storage import of `index.ts`, in any form, is `./src/data/testing/deviceSuiteEntry`. Storage code may exist in `src/data`. The add action is deferred to M1, and record-entry changes this scenario
 
 #### Scenario: Storage import found
-- WHEN a non-test file under `src` outside `src/data`, for example in `src/platform` or `src/shared`, imports `src/data` or a database package by a static, side-effect, re-export, type-only, dynamic or `require` import, or `index.ts` imports one statically
+- WHEN a non-test file under `src` outside `src/data`, for example in `src/platform` or `src/shared`, imports `src/data` or a database package by a static, side-effect, re-export, type-only, dynamic or `require` import, or `index.ts` holds any storage import other than the one of `./src/data/testing/deviceSuiteEntry`, including an unconditional `require` or `import()` of `./src/data/ledgerDatabase`
 - THEN the boundary check fails and names the file and the specifier
 
 #### Scenario: Storage code inside src/data
@@ -105,18 +105,6 @@ The system SHALL open on the Ledger screen in its empty state. It SHALL show the
 #### Scenario: Forms and lookalikes the boundary reads
 - WHEN a non-test `.ts`, `.tsx`, `.js` or `.jsx` file under `src` outside `src/data` holds a multi-line import of a database package, an import of `expo-sqlite/next` or `node:sqlite`, or an import of `../../data/x` from `src/features/ledger`, or only a comment or a plain string that names `expo-sqlite`
 - THEN the boundary check flags each import, naming the file and the specifier, and does not flag the comment or the plain string
-
-#### Scenario: Real files in a scratch copy
-- WHEN one of these files is added at a time to a scratch copy of the head: `src/platform/zz.ts` with `import "expo-sqlite"`, `src/shared/zz.ts` with `export * from "../data/zz"`, `src/features/ledger/zz.tsx` with `require("../../data/zz")`, `src/testing/zz.ts` with `import type { A } from "../data/zz"`, `src/app/zz.ts` with `await import("expo-sqlite")`, or `index.ts` with `import "./src/data/zz"`
-- THEN the test "opens no database and renders no control" fails and names the file and the specifier
-
-#### Scenario: Allowed files in a scratch copy
-- WHEN one of these is added at a time to a scratch copy of the head: `src/data/zz.ts` importing `expo-sqlite`; the entry-storage gate in `index.ts` (an `if` on `__DEV__` and `EXPO_PUBLIC_STORAGE_SUITE` equal to `'1'` around `require("./src/data/testing/deviceSuiteEntry")`); or `src/platform/zz.ts` importing `expo-crypto` and `../features/data-view` with the comment "expo-sqlite caches handles"
-- THEN the test "opens no database and renders no control" still passes
-
-#### Scenario: Scope of the edit
-- WHEN the PR is compared with `origin/main`
-- THEN the only existing test files it modifies, renames or deletes are `src/app/App.test.tsx` and `src/platform/useLocalToday.test.tsx`, every hunk in them lies inside the named test apart from import lines and helpers that become unused, the button, link and TextInput assertions are unchanged, and it changes nothing in `package.json`, `package-lock.json`, `app.json`, `plugins`, `docs/context.md`, `scripts`, `android` or `.github`
 
 ### Requirement: Language resolution
 The system SHALL choose the display language from the device's ordered language list. It SHALL use the first entry whose language code is `vi` or `en`. When no entry matches or the list is empty, it SHALL use English. It SHALL follow a language change made while the app runs. Because the plugin adds `locale` to `configChanges`, the activity is not recreated: `useLocales()` rerenders the same screen.

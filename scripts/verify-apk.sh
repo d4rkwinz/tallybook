@@ -5,7 +5,9 @@
 # backup rule files that android:dataExtractionRules and android:fullBackupContent
 # point to. The rule files are found by resource name, because the release build
 # shortens resource paths (res/xml/... becomes res/4j.xml).
-# Release only: the embedded JavaScript bundle and no application-debuggable.
+# Release only: the embedded JavaScript bundle and no application-debuggable, and
+# a bundle that can be read, is not empty and does not contain the storage suite
+# marker (the suite is dev-only; see docs/setup.md).
 #
 # Every search reads captured output through a here-string. A pipe into grep -q
 # can fail under pipefail: grep exits at the first match and the writer gets
@@ -42,10 +44,20 @@ expect_package="${EXPECT_PACKAGE:-com.kobiqx.tallybook}"
 expect_min_sdk="${EXPECT_MIN_SDK:-24}"
 expect_label="${EXPECT_LABEL:-Tallybook}"
 expect_label_vi="${EXPECT_LABEL_VI:-Sổ Kỳ}"
+suite_marker="tallybook-storage-suite"
 domains="root file database sharedpref external device_root device_file device_database device_sharedpref"
 
 apk_failures=0
 total_failures=0
+bundle_file=""
+
+remove_bundle_file() {
+  if [[ -n "$bundle_file" ]]; then
+    rm -f "$bundle_file"
+    bundle_file=""
+  fi
+}
+trap remove_bundle_file EXIT
 
 mismatch() {
   echo "mismatch $1: $2" >&2
@@ -222,6 +234,25 @@ check_rule_file() {
   check_rules "$variant" "$resource" "$(rule_facts "$tree")" "$root" "$sections"
 }
 
+# check_bundle_marker <variant> <apk>: reads the embedded bundle into a temporary
+# file and searches that file, so no search reads from a pipe. A bundle that
+# cannot be read or is empty fails too, so the check cannot pass by reading nothing.
+check_bundle_marker() {
+  local variant="$1" apk="$2" status=0
+  bundle_file="$(mktemp "${TMPDIR:-/tmp}/verify-apk-bundle.XXXXXX")"
+  if ! unzip -p "$apk" assets/index.android.bundle >"$bundle_file" 2>/dev/null || [[ ! -s "$bundle_file" ]]; then
+    mismatch "${variant}:storage-suite" "cannot read a non-empty assets/index.android.bundle to look for ${suite_marker}"
+  else
+    LC_ALL=C grep -a -q -F -- "$suite_marker" "$bundle_file" || status=$?
+    if [[ "$status" -eq 0 ]]; then
+      mismatch "${variant}:storage-suite" "the bundle contains ${suite_marker}; the storage suite must stay out of release builds"
+    elif [[ "$status" -ne 1 ]]; then
+      mismatch "${variant}:storage-suite" "cannot search the bundle for ${suite_marker}"
+    fi
+  fi
+  remove_bundle_file
+}
+
 check_apk() {
   local variant="$1" apk="$2" badging manifest resources entries
   apk_failures=0
@@ -252,6 +283,7 @@ check_apk() {
     elif ! has_line "$entries" "assets/index.android.bundle"; then
       mismatch "${variant}:bundle" "no embedded JavaScript bundle (assets/index.android.bundle)"
     fi
+    check_bundle_marker "$variant" "$apk"
   fi
 
   if [[ "$apk_failures" -eq 0 ]]; then

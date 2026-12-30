@@ -8,14 +8,23 @@ Use TEXT for stable opaque IDs, codes, dates and labels. Use INTEGER for amounts
 
 | Table | Keys and columns |
 | --- | --- |
-| entry | id PK, kind (expense or income), amount, currency, categoryCode, localDate, description?, createdAt, revision |
-| mutation | operationId PK, commandDigest, resultId, committedAt. Keep a receipt even after deletion. |
+| entry | id PK, seq UNIQUE, kind (expense or income), amount, currency, categoryCode, localDate, description, createdAt, revision |
+| mutation | operationId PK, commandType, commandDigest, resultId, committedAt. No foreign key to entry: keep a receipt even after deletion. |
 | budget | (month, currency) PK, amount, revision |
 | plan | id PK, name, type (subscription, bill or other), categoryCode, cycle (monthly or annual), anchorDate, trialConversionDate?, estimate, currency, endedAt?, revision |
 | occurrence | id PK, planId FK plan, periodKey, dueDate, estimate, currency, cycle, nameSnapshot, state (open, skipped or retired), revision. UNIQUE(planId, periodKey) |
 | settlement | occurrenceId PK FK occurrence, entryId UNIQUE FK entry, origin (record or link). A settlement overrides open status to display paid. |
 | reminder | planId PK FK plan, leadDays, minuteOfDay, revision. Absence means off. |
 | request | occurrenceId PK FK occurrence, nativeId? UNIQUE, desiredAt?, generation, status (pending, scheduled, cancel or failed) |
+
+## Built in migration 1 (entry storage)
+
+Migration 1 creates `entry` and `mutation` in one transaction with `PRAGMA user_version = 1`, `quick_check` and `foreign_key_check` (`src/data/migrations.ts`). Both tables are `STRICT`, so a value of another type is refused.
+
+- `entry`: `id` is a version 4 UUID. `seq` is `max(seq) + 1` inside the write and orders entries of one day; `createdAt` (UTC milliseconds) is for information only. The index `entry_month_order` covers `(localDate DESC, seq DESC)`. `description` is `NOT NULL`, stored as typed and `''` when empty. `revision` starts at 1.
+- `CHECK` constraints cover only `kind` (expense or income) and the integer ranges: `amount` from 1 to 9,007,199,254,740,991 and of type integer, `seq` and `revision` from 1. Category codes, the category and kind pairing, dates and the ceiling of 9,999,999,999 VND are rules in `src/shared/rules`, checked by the repository, not `CHECK`s.
+- `mutation` is the receipt of one operation: `commandType` (`create-entry` now; update, delete, budget and plan commands later), `commandDigest`, `resultId` and `committedAt`. `commandDigest` is the lowercase hex SHA-256 of the command type, version, target ID, expected revision and user fields, with the description NFC-normalized for the digest only, so a receipt keeps no amount or note. It has no foreign key to `entry`, so a receipt answers a retry even after its entry changed or was deleted.
+- Reads guard every integer column with a `CASE` in SQL, so a stored value out of range or of another type is reported by entry ID, never shown as a number. Month totals are folded with checked addition, never SQL `SUM`.
 
 ## Money and time
 

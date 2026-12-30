@@ -41,6 +41,13 @@ The coordinating agent set these defaults so that M1 can proceed. None is an own
 | Default set by the coordinating agent, not an owner decision | The kind of a saved entry cannot change. An empty note is stored empty and the Ledger shows the category name in its place. A draft lives only while its form is open. |
 | Default set by the coordinating agent, not an owner decision | A description holds at most 100 characters, counted as code points after NFC normalization. The text is stored as typed, without trimming. |
 
+## Decision log · 2026-12-30 · entry storage
+
+| Status and source | Choice and consequence |
+| --- | --- |
+| Builder choice for entry storage, approved with the entry-storage proposal, not an owner decision | Writes run through an own runner on one expo-sqlite connection instead of the recommended withExclusiveTransactionAsync ([technology choices](../TECHSTACK.md)). One queue serializes every read, write and close; the runner sends `BEGIN IMMEDIATE`, the work and `COMMIT`, and sends `ROLLBACK` only for a transaction it began that is still open. withTransactionAsync would roll back another save after a failed `BEGIN`, and withExclusiveTransactionAsync opens a second connection with no busy timeout. A save ends committed, not committed or unknown, an unknown save is settled from its receipt, and a broken connection is closed and replaced before the next job. |
+| Decided by the coordinating agent, not an owner decision | The connection sets `synchronous = EXTRA` and keeps journal mode DELETE, and reads both back at open. In DELETE mode a commit becomes durable when the journal is deleted, and SQLite syncs the directory after that deletion only at `EXTRA`. The kill tests prove durability through process death only; power loss rests on SQLite's documented behavior. |
+
 ## Pending decisions
 
 The amount bound for limit, plan and payment fields and the device matrix have provisional defaults (see above); the owner can confirm or overrule them, and the device matrix is revisited once the owner's phone is known. Before scheduling, confirm supported cycles, trial handling, edit and undo policy, alert timing and lock-screen privacy. Before release, approve translated copy, distribution channel and device coverage. App version numbers and alert defaults remain proposals.
