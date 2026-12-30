@@ -1,0 +1,193 @@
+{
+  "criteria": [
+    {
+      "id": "ci-typecheck-and-test",
+      "text": "The CI job typecheck-and-test is green on the head, so the new tests in plugins/ and scripts/ pass on a GitHub-hosted runner",
+      "verify": {
+        "kind": "ci-check",
+        "name": "typecheck-and-test"
+      }
+    },
+    {
+      "id": "ci-android-debug-build",
+      "text": "The CI job android-debug-build is green on the head",
+      "verify": {
+        "kind": "ci-check",
+        "name": "android-debug-build"
+      }
+    },
+    {
+      "id": "workflow-head-digests-and-safety",
+      "text": "The workflow checks out the PR head SHA in android-debug-build, prints the head SHA and each APK SHA-256 in the step log and the job summary, keeps both check names, holds no upload or publishing step, and uses no secret, keystore input, pull_request_target, store step or failure-masking construct",
+      "verify": {
+        "kind": "judged",
+        "how": "Read .github/workflows/ci.yml on the head. Check: job ids and names are exactly typecheck-and-test and android-debug-build; the android-debug-build checkout step has ref: ${{ github.event.pull_request.head.sha || github.sha }} and persist-credentials: false; typecheck-and-test is unchanged against origin/main; a step with shell: bash prints the head SHA and runs sha256sum on both APK paths, passing its output through tee -a \"$GITHUB_STEP_SUMMARY\", so the values reach both the log and the summary; the file holds no upload or publishing step: no actions/upload-artifact or other upload action, no gh release, curl or other upload command, and no commented-out upload step; permissions stay contents: read; the file contains no `secrets.` expression, no pull_request_target, no keystore, storePassword or signing input, no store or release-publishing action, no continue-on-error and no || true; every action outside actions/* is pinned to a 40-character commit SHA; both jobs keep timeout-minutes. Pass when every point holds.",
+        "ref": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "id": "workflow-builds-both-and-verifies-both",
+      "text": "CI builds both variants and runs the APK check on both, in order, with the workflow triggers, permissions and concurrency unchanged",
+      "verify": {
+        "kind": "judged",
+        "how": "Read ci.yml and package.json on the head. android:build is `cd android && ./gradlew assembleDebug assembleRelease`; android:verify passes app-debug.apk then app-release.apk to scripts/verify-apk.sh; android-debug-build steps run in order: android:prebuild, android:build, android:verify, hash step, and no step after the hash step; on, permissions and concurrency are unchanged (git diff origin/main...HEAD -- .github/workflows/ci.yml, cancel-in-progress still pull_request only); no Gradle -x flag. Pass when all hold.",
+        "ref": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "id": "job-log-shows-head-sha-digests-and-verified-lines",
+      "text": "The job log of the PR head run shows that android-debug-build checked out the PR head SHA, printed both verified lines, and printed the head SHA with the SHA-256 of both APKs. Evidence comes from the job log",
+      "verify": {
+        "kind": "judged",
+        "how": "Get the head with gh pr view <pr> --json headRefOid and the CI run for that head. Run gh run view <run-id> --log. Read the full 40-character SHA that each job's checkout step prints after git log -1 --format=%H: for android-debug-build it must equal headRefOid; for typecheck-and-test it differs (the merge commit). In the android-debug-build log, the android:verify step prints verified com.kobiqx.tallybook (debug) and verified com.kobiqx.tallybook (release), and the hash step prints headRefOid and two 64-hex SHA-256 lines, one for app-debug.apk and one for app-release.apk. Pass when all hold.",
+        "ref": ".github/workflows/ci.yml"
+      }
+    },
+    {
+      "id": "release-apk-standalone-and-template-signed",
+      "text": "The release-variant APK built from the PR head embeds the JavaScript bundle, is not debuggable, and is signed only by the Expo template debug certificate with SHA-256 fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c; the debug APK has no embedded bundle. Evidence comes from one local build of the exact PR head by the tester, with the build commands of docs/setup.md (npm ci, npm run android:prebuild, npm run android:build); its SHA-256 values need not equal those printed by CI and are not compared. This criterion waits for the tester's machine slot.",
+      "verify": {
+        "kind": "judged",
+        "how": "Check out the exact PR head (git rev-parse HEAD equals headRefOid) in a clean clone outside the working repository, and build both APKs with the commands of docs/setup.md. Run unzip -Z1 on each: the release APK lists assets/index.android.bundle and the debug APK does not. Run build-tools 36.0.0 aapt2 dump badging on the release APK: no line starts with application-debuggable. Run build-tools 36.0.0 apksigner verify --print-certs on the release APK: it verifies, has exactly one signer, and its certificate SHA-256 digest is fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c. Do not compare APK digests with CI. Pass when all hold.",
+        "ref": "docs/setup.md"
+      }
+    },
+    {
+      "id": "release-apk-opens-without-metro",
+      "text": "The release-variant APK built from the PR head installs on the AVD Pixel_API_36 and opens the empty Ledger with no Metro running and the network off, in Vietnamese and in English. Evidence comes from one local build of the exact PR head by the tester, with the build commands of docs/setup.md (npm ci, npm run android:prebuild, npm run android:build); its SHA-256 values need not equal those printed by CI and are not compared. This criterion waits for the tester's machine slot.",
+      "verify": {
+        "kind": "judged",
+        "how": "Check that nothing listens on port 8081 (lsof -i :8081 prints nothing). Start Pixel_API_36, uninstall com.kobiqx.tallybook if present, adb install the release APK from the local build of the PR head used for release-apk-standalone-and-template-signed, and turn airplane mode on; read it back with adb shell settings get global airplane_mode_on (expect 1) and record the value. With the system language list exactly [Tiếng Việt], cold-start the app from the launcher: the screen shows Tháng <month>, <year>, Đã chi, 0 ₫ and Không có giao dịch. and no red error screen or 'Unable to load script'. Force-stop it, set the list to exactly [English (United States)], cold-start again: the English empty Ledger shows. Pass when both starts show the Ledger with airplane mode read back as on.",
+        "ref": "docs/setup.md"
+      }
+    },
+    {
+      "id": "backup-rules-in-both-built-apks",
+      "text": "In both APKs built from the PR head the compiled manifest has allowBackup false, and dataExtractionRules and fullBackupContent resolve to the resources xml/data_extraction_rules and xml/full_backup_content (the file path may be shortened in the release APK); the data extraction rules hold exactly the cloud-backup and device-transfer sections, and both they and the full backup content exclude all nine domains with no include. Evidence comes from one local build of the exact PR head by the tester, with the build commands of docs/setup.md (npm ci, npm run android:prebuild, npm run android:build); its SHA-256 values need not equal those printed by CI and are not compared. This criterion waits for the tester's machine slot.",
+      "verify": {
+        "kind": "judged",
+        "how": "Use the two APKs from the local build of the PR head used for release-apk-standalone-and-template-signed. For each APK, run build-tools 36.0.0 aapt2 dump xmltree --file AndroidManifest.xml <apk> and check the application element: it shows android:allowBackup(0x01010280)=false, and android:dataExtractionRules and android:fullBackupContent are resource references. Run aapt2 dump resources <apk>, find the entries named xml/data_extraction_rules and xml/full_backup_content and read the (file) path of each; do not assume a res/xml/ path, since the release APK may use a short path such as res/4j.xml. Run aapt2 dump xmltree --file <that path> <apk> for each. Data extraction rules: exactly the children cloud-backup and device-transfer; each has one exclude per domain root, file, database, sharedpref, external, device_root, device_file, device_database and device_sharedpref, each with path '.', and no include. Full backup content: the same nine excludes and no include. Also run scripts/verify-apk.sh <debug apk> <release apk> from that checkout with ANDROID_HOME set and check it exits 0 and prints verified com.kobiqx.tallybook for both variants. Pass when all hold.",
+        "ref": "scripts/verify-apk.sh"
+      }
+    },
+    {
+      "id": "plugin-excludes-every-domain-in-every-section",
+      "text": "The plugin's data extraction rules have exactly the cloud-backup and device-transfer sections, each excluding all nine domains with no include",
+      "verify": {
+        "kind": "test",
+        "ref": "plugins/withNoBackupOrTransfer.test.ts",
+        "name": "excludes every domain from cloud backup and device transfer"
+      }
+    },
+    {
+      "id": "plugin-covers-android-11-and-older",
+      "text": "The plugin's full backup content file excludes all nine domains with no include, for Android 11 and older",
+      "verify": {
+        "kind": "test",
+        "ref": "plugins/withNoBackupOrTransfer.test.ts",
+        "name": "excludes every domain from full backup on Android 11 and older"
+      }
+    },
+    {
+      "id": "plugin-tests-catch-weakened-rules",
+      "text": "The plugin tests fail when the rules are weakened: a dropped domain, a dropped section or an added include",
+      "verify": {
+        "kind": "judged",
+        "how": "In a scratch copy outside the repo run npm ci and npx jest plugins/withNoBackupOrTransfer.test.ts: passes. Apply each mutant alone to the plugin and rerun: (a) drop device_file exclude from device-transfer only; (b) drop the device-transfer section; (c) add an include to cloud-backup; (d) drop device_sharedpref from the full backup content. Pass when (a)-(c) fail the test excludes every domain from cloud backup and device transfer and (d) fails excludes every domain from full backup on Android 11 and older.",
+        "ref": "plugins/withNoBackupOrTransfer.ts"
+      }
+    },
+    {
+      "id": "verify-passes-on-long-output",
+      "text": "verify-apk.sh exits 0 for both APKs when aapt2 prints the expected badging lines first and then more than 1 MiB of other lines",
+      "verify": {
+        "kind": "test",
+        "ref": "scripts/verify-apk.test.ts",
+        "name": "passes on output longer than the pipe buffer when the match comes first"
+      }
+    },
+    {
+      "id": "verify-long-output-test-catches-the-pipe-fault",
+      "text": "The long-output test fails when one check goes back to printf piped into grep -q under pipefail",
+      "verify": {
+        "kind": "judged",
+        "how": "In a scratch copy of the head outside the repository, run npm ci and npx jest scripts/verify-apk.test.ts (the whole file, no -t filter): it passes. In the copy's scripts/verify-apk.sh, change one here-string search of the badging output back to printf '%s\\n' \"$badging\" | grep -qxF -- \"$expected_line\". Run npx jest scripts/verify-apk.test.ts again. Pass when the test 'passes on output longer than the pipe buffer when the match comes first' now fails.",
+        "ref": "scripts/verify-apk.test.ts"
+      }
+    },
+    {
+      "id": "verify-names-apk-and-field",
+      "text": "verify-apk.sh prints mismatch <variant>:<field> and exits 1 for a wrong package, minimum SDK or Vietnamese label",
+      "verify": {
+        "kind": "test",
+        "ref": "scripts/verify-apk.test.ts",
+        "name": "names the APK and the field on each mismatch"
+      }
+    },
+    {
+      "id": "verify-fails-on-missing-backup-rule",
+      "text": "verify-apk.sh fails and names the item when allowBackup is not false, when dataExtractionRules or fullBackupContent is missing, when a section is missing, or when a domain exclusion is missing, with the release rule files at shortened paths",
+      "verify": {
+        "kind": "test",
+        "ref": "scripts/verify-apk.test.ts",
+        "name": "fails when a backup attribute, section or domain is missing"
+      }
+    },
+    {
+      "id": "verify-fails-on-non-standalone-release",
+      "text": "verify-apk.sh fails when the release APK has no embedded bundle or is debuggable",
+      "verify": {
+        "kind": "test",
+        "ref": "scripts/verify-apk.test.ts",
+        "name": "fails when the release APK has no embedded bundle or is debuggable"
+      }
+    },
+    {
+      "id": "verify-usage-exit-2",
+      "text": "verify-apk.sh exits 2 with its usage unless two existing APK paths are given",
+      "verify": {
+        "kind": "test",
+        "ref": "scripts/verify-apk.test.ts",
+        "name": "exits 2 unless two existing APK paths are given"
+      }
+    },
+    {
+      "id": "verify-passes-on-shortened-release-paths",
+      "text": "verify-apk.sh passes when the release APK stores its rule files at shortened resource paths (res/4j.xml, res/br.xml) while the debug APK keeps res/xml/ paths, exiting 0 with a verified line for each variant",
+      "verify": {
+        "kind": "test",
+        "ref": "scripts/verify-apk.test.ts",
+        "name": "passes when the release APK stores its rule files at shortened resource paths"
+      }
+    },
+    {
+      "id": "docs-test-apk-build-verify-install",
+      "text": "docs/setup.md explains how to build, verify and install both APKs locally; says the release-variant APK is a test build and not a release; says the key ships in the public Expo template and that a permanent signing key must be decided before the first build that holds real data, because Android refuses an update signed with another key and there is no backup; says that publishing a test APK waits for the owner's decision; and describes the backup and transfer rules, including why cross-platform transfer stays off",
+      "verify": {
+        "kind": "judged",
+        "how": "Read docs/setup.md on the head. Check that its Build section builds both variants (npm run android:build runs assembleDebug and assembleRelease) and names both APK paths; that npm run android:verify checks both and prints a verified line for each; that it gives shasum -a 256 for each APK, build-tools apksigner verify --print-certs compared with the certificate SHA-256 fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c, and adb install -r for the release APK, which opens without Metro; the words that the release-variant APK is a test build and not a release; the public template key; the permanent-key decision before real data, with both reasons (Android refuses an update signed with another key; no backup); that CI builds both variants from the PR head and prints their SHA-256 in the job log but uploads no APK, because publishing a test APK waits for the owner's decision; that versionCode stays 1, so two builds are told apart by the commit they were built from and their SHA-256; the two rule sections (cloud-backup and device-transfer), the Android 11 and older rule and the nine domains; and that cross-platform transfer stays off because allowBackup is false and the app declares no iOS identity, with a section to add when iOS delivery starts. Check that no text in docs/setup.md still says a standalone build is to come, and that it gives no download instructions. Follow each new command on a local build of the head and check it works as written. Pass when all hold.",
+        "ref": "docs/setup.md"
+      }
+    },
+    {
+      "id": "decision-log-and-gates-updated",
+      "text": "docs/context.md logs the template-key test build, the head-SHA build, the exclusion plugin and the pending owner decision on publishing test APKs; the process contract's Android build and APK identity gates cover both variants; .dev/project.md lists the changed commands",
+      "verify": {
+        "kind": "judged",
+        "how": "On the head, check docs/context.md has decision-log rows for: the release-variant test APK signed with the public template key (builder choice, test only, permanent key pending the owner), building the PR head rather than the merge commit (builder choice), the backup and transfer exclusion plugin (implements the settled no-backup rule), and publishing test APKs as public CI artifacts (pending the owner's decision; CI uploads none). Check the Gates of .orpus/protocol/process-contract.md name assembleDebug and assembleRelease and a verified line for both variants, and that git diff --name-only origin/main...HEAD -- .orpus/ prints exactly .orpus/protocol/process-contract.md. Check .dev/project.md Build Commands describe android:build and android:verify for both variants. Pass when all hold.",
+        "ref": "docs/context.md"
+      }
+    },
+    {
+      "id": "scope-guard",
+      "text": "The change touches no file under src/, prototype/, .github/pr-naming/ or .dev/config.yaml, and modifies, deletes or renames no existing test file",
+      "verify": {
+        "kind": "command",
+        "run": "f=$(mktemp) && git diff --name-only origin/main...HEAD > \"$f\" && ! grep -E '^(src/|prototype/|\\.github/pr-naming/|\\.dev/config\\.yaml$)' \"$f\" && git diff --name-only --diff-filter=MDR origin/main...HEAD > \"$f\" && ! grep -E '\\.test\\.tsx?$' \"$f\" && echo scope-ok",
+        "expect": {
+          "contains": "scope-ok"
+        }
+      }
+    }
+  ]
+}
