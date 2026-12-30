@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, userEvent } from '@testing-library/reac
 import { StyleSheet } from 'react-native';
 
 import { expectNoControls } from '../../testing/controls';
-import { entryCopy } from '../i18n/entryCopy';
 import type { Language } from '../rules/language';
 import { TransactionRow, type TransactionEntry } from './TransactionRow';
 
@@ -40,7 +39,7 @@ function entry(kind: TransactionEntry['kind'], category: TransactionEntry['categ
 }
 
 async function renderRow(item: TransactionEntry, language: Language, onPress?: () => void) {
-  return render(<TransactionRow entry={item} language={language} copy={entryCopy[language]} onPress={onPress} />);
+  return render(<TransactionRow entry={item} language={language} onPress={onPress} />);
 }
 
 function row() {

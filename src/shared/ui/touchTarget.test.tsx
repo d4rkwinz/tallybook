@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { entryCopy } from '../i18n/entryCopy';
 import { Button, type ButtonVariant } from './Button';
 import { LabelledInput } from './LabelledInput';
 import { TransactionRow } from './TransactionRow';
@@ -48,7 +47,6 @@ describe('touch targets', () => {
       <TransactionRow
         entry={{ kind: 'expense', category: 'food', description: 'Phở', amount: 45000 }}
         language="vi"
-        copy={entryCopy.vi}
         onPress={() => {}}
       />,
     );
