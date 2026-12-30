@@ -14,13 +14,6 @@ import { decodeEntry, ENTRY_COLUMNS, type StoredEntry } from './decodeEntry';
 import type { SqlDriver } from './sqlite/driver';
 import type { WriteHooks, WriteResult } from './sqlite/runner';
 
-// Entries are created once per operation ID. A create hashes its command
-// before the job, then, inside one write job: looks up the receipt first, so a
-// retry is answered from what is stored; validates with the money and date
-// rules; folds the month total of its kind with checked math; and inserts the
-// entry and its receipt. Every reason comes from this code path; an error's
-// message is never read.
-
 export type EntryOutcome =
   | { entry: StoredEntry; reason?: undefined }
   | { entry: null; reason: 'deleted' | 'stored-value-problem' };
@@ -197,14 +190,13 @@ function device<T>(read: () => T): T {
 export function createEntryRepository(jobs: JobRunner, deps: RepositoryDeps): EntryRepository {
   return {
     async createEntry(command, hooks) {
-      let digest: string | undefined;
-      try {
-        digest = await deps.hash(createEntryDigestText(command));
-      } catch {
-        digest = undefined;
-      }
-
       const result = await jobs.write(async (driver): Promise<StoredEntry> => {
+        let digest: string | undefined;
+        try {
+          digest = await deps.hash(createEntryDigestText(command));
+        } catch {
+          digest = undefined;
+        }
         const receipt = await readReceipt(driver, command.operationId);
         if (receipt) {
           if (digest === undefined) throw new Answer({ status: 'unknown' });

@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [7/18]
+## Progress: [8/18]
 
 ## 0. Contract
 
@@ -23,7 +23,7 @@
 
 ## 4. Call order (F2, S1)
 
-- [ ] 4.1 Write `src/data/entryRepository.callOrder.test.ts` (resolve directly after a create; after a create refused for amount 0; `listMonth` directly after a create), then move the hash of `createEntry` inside its write job, before the receipt lookup, keeping the hash failure results · Test: `src/data/entryRepository.callOrder.test.ts`; the hash failure case in `src/data/storageSuite.node.test.ts` passes unedited
+- [x] 4.1 Write `src/data/entryRepository.callOrder.test.ts` (resolve directly after a create; after a create refused for amount 0; `listMonth` directly after a create), then move the hash of `createEntry` inside its write job, before the receipt lookup, keeping the hash failure results · Test: `src/data/entryRepository.callOrder.test.ts`; the hash failure case in `src/data/storageSuite.node.test.ts` passes unedited
 
 ## 5. Description rule (F7)
 
@@ -68,6 +68,14 @@
 - Divergence: task 2.3 keeps the `MIGRATION_1` text of 8cba3e9 in `src/data/testing/migration1BeforeDateCheck.ts` (array body identical to `git show 8cba3e9:src/data/migrations.ts` lines 11 to 32), imported by the test and by the guard case of task 6.1, instead of one literal in each file.
 - Probe 3.1: `src/data/entryRepository.ts:185`: dropped the currency test of `monthTotals` -> `a date that is no real day is refused by SQL, and a stored one or another currency is reported by entry ID` fails
 - Task 3.1 created `src/data/testing/storageGuardCases.ts` and `src/data/storageGuards.node.test.ts` with the first guard case; task 6.1 adds the other three. The helpers of `storageSuite.ts` are not exported, and exporting them would change shared-suite lines (criterion `suite-files-not-loosened`), so the guard module has its own small helpers.
+- Probe 4.1: `src/data/entryRepository.ts:193`: one event-loop turn before the write job is queued -> `a resolve or month read sent directly after a create runs after it` fails
+- Task 4.1 deleted the header comment of `src/data/entryRepository.ts`: it said the hash runs before the job, which is no longer true, and the comment rule says delete, not reword.
+### Reconciliation: Phase 4 (2026-12-30)
+**Planned tasks**: 1
+**Completed**: 1
+**Discovered tasks**: None
+**Risks identified**: a hash that never settles now holds the queue (accepted in design.md item 4)
+**Plan adjustments**: None
 ### Reconciliation: Phase 3 (2026-12-30)
 **Planned tasks**: 1
 **Completed**: 1
