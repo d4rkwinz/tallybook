@@ -133,7 +133,7 @@ describe('useLocalToday', () => {
     jest.mocked(deviceTimeZone).mockImplementationOnce(() => {
       throw new Error('zone read failed');
     });
-    await expect(advance(60_000)).rejects.toThrow('zone read failed');
+    await expect(advance(60_000)).resolves.toBeUndefined();
 
     jest.setSystemTime(Date.now() + 2 * DAY);
     await advance(60_000);
