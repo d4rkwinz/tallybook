@@ -93,6 +93,8 @@ export function createDatabaseOpener(openDriver: OpenDriver, options: OpenerOpti
 
   /** Opens, checks and migrates; on any failure the connection is closed first. */
   async function open(): Promise<void> {
+    // closed is final: an open queued behind close() does nothing.
+    if (state.status === 'closed') return;
     let driver: SqlDriver;
     try {
       driver = await openConnection(openDriver);

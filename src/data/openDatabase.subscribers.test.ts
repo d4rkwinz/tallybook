@@ -80,3 +80,16 @@ it('a subscriber that throws on ready keeps the connection, and the other subscr
   expect(consoleError).toHaveBeenCalledWith(expect.any(String), subscriberError);
   await opener.close();
 });
+
+it('a retry after close from failed stays closed and opens nothing', async () => {
+  const { factory, opener } = faultOpener('closed-retry.db');
+  factory.failOpens(1);
+  expect(await opener.settled()).toMatchObject({ status: 'failed' });
+
+  const closing = opener.close();
+  const retrying = opener.retry();
+  await Promise.all([closing, retrying]);
+
+  expect(await opener.settled()).toEqual({ status: 'closed' });
+  expect(factory.drivers).toHaveLength(0);
+});
