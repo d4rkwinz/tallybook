@@ -1,6 +1,6 @@
 # Tasks: lam-dem-components
 
-## Progress: [6/15]
+## Progress: [7/15]
 
 ## 1. Tokens and the Ledger move
 
@@ -13,7 +13,7 @@
 
 ## 2. Copy, text styles, button and input
 
-- [ ] 2.1 Add `src/shared/i18n/entryCopy.ts` with the seven category names and the kind words in both languages · Test: `src/shared/i18n/entryCopy.test.ts`
+- [x] 2.1 Add `src/shared/i18n/entryCopy.ts` with the seven category names and the kind words in both languages · Test: `src/shared/i18n/entryCopy.test.ts`
 - [ ] 2.2 Add `src/shared/ui/textStyles.ts` and `src/shared/ui/Button.tsx` (variants; pressed scale; focus outline with gap; disabled at 0.38; busy with a spinner before the label, label kept, opacity 1 (decision 7); role, name and state) · Test: `src/shared/ui/Button.test.tsx`
 - [ ] 2.3 Add `src/shared/ui/LabelledInput.tsx` (label as name, focus border, error message as hint, an always-mounted polite live region that holds only the message (change H), disabled, amount emphasis) · Test: `src/shared/ui/LabelledInput.test.tsx`
 
@@ -47,3 +47,11 @@
 - Probe 1.4: `src/shared/ui/contrast.ts:14`: green weight 0.7152 -> 0.0722 -> `computes WCAG ratios` fails
 - Probe 1.5: `src/features/ledger/LedgerScreen.tsx:96`: summary background colors.summary -> colors.summaryGlow -> `renders the recorded tree of the base commit in Vietnamese and English` fails
 - Task 1.6 is a guard test and passes on compliant code; fault run: "#FFFFFF" in src/app/App.tsx makes it fail naming app/App.tsx (restored with git checkout).
+
+### Reconciliation: Phase 1 (2026-12-30)
+**Planned tasks**: 6
+**Completed**: 6
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None
+- Probe 2.1: `src/shared/i18n/entryCopy.ts:17`: Sinh hoạt -> Sinh hoat -> `holds the category and kind names in Vietnamese and English` fails
