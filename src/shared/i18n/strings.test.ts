@@ -1,4 +1,4 @@
-import { LANGUAGES } from './language';
+import { LANGUAGES } from '../rules/language';
 import { strings } from './strings';
 
 describe('strings', () => {

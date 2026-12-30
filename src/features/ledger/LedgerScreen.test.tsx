@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
-import type { Language } from '../../app/i18n/language';
-import { strings } from '../../app/i18n/strings';
+import type { Language } from '../../shared/rules/language';
+import { strings } from '../../shared/i18n/strings';
 import { LedgerScreen } from './LedgerScreen';
 
 const otherLanguage: Record<Language, Language> = { vi: 'en', en: 'vi' };

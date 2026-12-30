@@ -1,0 +1,355 @@
+{
+  "criteria": [
+    {
+      "id": "ci-typecheck-and-test",
+      "text": "The CI job typecheck-and-test, which runs npm ci, npm run typecheck and npm test, including the three zone runs, on a GitHub-hosted runner, is green on the head",
+      "verify": {
+        "kind": "ci-check",
+        "name": "typecheck-and-test"
+      }
+    },
+    {
+      "id": "amount-accepts",
+      "text": "In both languages the parser returns the value for plain digits and for digits grouped with the language mark (1234567, 1.234.567 vi, 1,234,567 en, 45000, 45.000 vi, 45,000 en), with outer U+0020 or U+00A0 spaces, and with a trailing ₫ after no space, a space or an NBSP",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/amount.test.ts",
+        "name": "accepts plain and grouped digits, outer spaces and a trailing dong sign"
+      }
+    },
+    {
+      "id": "amount-other-language",
+      "text": "The English parser returns fraction for 1.234 and 45.000 and the Vietnamese parser returns fraction for 1,234 and 45,000; the English parser returns malformed for 1.234.567 and 1.234,56, and the Vietnamese parser for 1,234,567 and 1,234.56",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/amount.test.ts",
+        "name": "never reads the grouping of the other language as an amount"
+      }
+    },
+    {
+      "id": "amount-malformed",
+      "text": "Each parser returns malformed for bad grouping with its own mark (1.23.456, 12.3456, .123, 123., 1..234 in vi; the same with commas in en), 0.000 (vi), 0,000 (en), leading zeros (0123, 045.000), space or NBSP grouping, full-width digits, abc, 12a, a lone ₫, a leading ₫, two trailing ₫, đ, VND, a tab and a newline",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/amount.test.ts",
+        "name": "rejects malformed input"
+      }
+    },
+    {
+      "id": "amount-reasons",
+      "text": "Each parser returns empty for an empty or blank text, zero for 0 and 000, sign for a leading +, - or U+2212, exponent for 1e6 and 1E6, and fraction for a fraction in its language (1,5 and 45.000,00 vi; 1.5 and 45,000.00 en), each also with outer spaces and a trailing ₫ where that applies",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/amount.test.ts",
+        "name": "gives one reason in the documented order"
+      }
+    },
+    {
+      "id": "amount-ceiling",
+      "text": "The parser accepts 9999999999 plain and grouped and returns too-large for 10000000000 plain and grouped and for 400 nines; with the ceiling 500 it accepts 500 and rejects 501; with the ceiling 9007199254740991 it accepts 9007199254740991 and rejects 9007199254740992; a ceiling of 0, -1, 1.5, NaN or 2 to the power 53 throws a RangeError. checkAmount accepts 1 and 9999999999, returns too-large for 10000000000, zero for 0, negative for -1 and not-safe-integer for 1.5, NaN, Infinity and 2 to the power 53, accepts 500 and rejects 501 with the ceiling 500, and throws a RangeError for an invalid ceiling",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/amount.test.ts",
+        "name": "applies the default and a given ceiling"
+      }
+    },
+    {
+      "id": "format-digits",
+      "text": "formatAmountDigits gives 1.234.567 and 9.999.999.999 in Vietnamese, 1,234,567 and 9,999,999,999 in English and 0 for 0 in both, and throws a RangeError for -1, 1.5 and 2 to the power 53",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/formatAmount.test.ts",
+        "name": "groups digits per language and rejects an invalid value"
+      }
+    },
+    {
+      "id": "format-round-trip",
+      "text": "For 1, 999, 1000, 1234567, 9999999999 and 200 seeded values up to the ceiling, the parser of the formatting language returns the value, and for every value of 1000 or more the parser of the other language rejects it",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/formatAmount.test.ts",
+        "name": "round-trips in one language and is rejected in the other"
+      }
+    },
+    {
+      "id": "math-safe",
+      "text": "checkedAdd(9999999999, 1) is 10000000000, checkedSubtract(800000, 925000) is -125000, checkedSum([45000, 125000]) is 170000 and checkedSum([]) is 0",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/checkedMath.test.ts",
+        "name": "adds, subtracts and sums safe integers"
+      }
+    },
+    {
+      "id": "math-failures",
+      "text": "checkedAdd(Number.MAX_SAFE_INTEGER, 1), checkedSubtract(Number.MIN_SAFE_INTEGER, 1) and checkedSum([Number.MAX_SAFE_INTEGER, 1, -1]) return overflow and no value; an operand of 1.5, NaN, Infinity or 2 to the power 53 returns unsafe-operand for add, subtract and sum",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/checkedMath.test.ts",
+        "name": "reports overflow and unsafe operands without a partial total"
+      }
+    },
+    {
+      "id": "date-parse",
+      "text": "parseLocalDate accepts 2027-05-21, 2028-02-29, 2000-02-29, 2032-02-29, 2027-12-31, 0001-01-01 and 9999-12-31 unchanged; returns invalid-date for 2027-02-29, 1900-02-29, 2100-02-29, 2027-04-31, 2027-13-01, 2027-00-10 and 2027-05-00; and malformed for 2027-5-21, 27-05-21, 2027/05/21, 2027-05-21T00:00, a leading space, 0000-01-01 and 10000-01-01",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/localDate.test.ts",
+        "name": "accepts Gregorian dates and gives a reason for the rest"
+      }
+    },
+    {
+      "id": "date-months",
+      "text": "parseLocalMonth accepts 2027-05 and rejects 2027-00, 2027-13, 2027-5 and 2027-05-01; monthOf(2027-05-21) is 2027-05; previousMonth(2027-01) is 2026-12 and nextMonth(2026-12) is 2027-01; 2026-12-31 is before 2027-01-01 and 2026-12 before 2027-01, equal values compare equal; nextMonth(9999-12) and previousMonth(0001-01) throw a RangeError",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/localDate.test.ts",
+        "name": "parses, orders and steps months"
+      }
+    },
+    {
+      "id": "date-future",
+      "text": "With today 2027-05-21: on create, 2027-05-22 is future and 2027-05-21 is accepted; with savedDate 2027-05-22, 2027-05-22 is accepted and 2027-05-23 is future; with savedDate 2027-05-23, 2027-05-22 is future; with savedDate 2027-05-10, 2027-05-20 is accepted; isFutureDate(2027-05-22, 2027-05-21) is true and isFutureDate(2027-05-21, 2027-05-21) is false",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/localDate.test.ts",
+        "name": "checks the future on create and on a date change only"
+      }
+    },
+    {
+      "id": "month-names",
+      "text": "2027-01 to 2027-12 format as Tháng 1, 2027 to Tháng 12, 2027 in Vietnamese and as January 2027, February 2027, March 2027, April 2027, May 2027, June 2027, July 2027, August 2027, September 2027, October 2027, November 2027 and December 2027 in English; 2027-00 and 2027-13 throw a RangeError",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/formatMonth.test.ts",
+        "name": "names all 12 months in both languages and rejects others"
+      }
+    },
+    {
+      "id": "entry-codes",
+      "text": "The kind check accepts expense and income and rejects transfer and an empty string; CATEGORY_CODES equals [\"food\", \"shopping\", \"transport\", \"household\", \"entertainment\", \"other\", \"income\"] and INCOME_CATEGORY is \"income\"; checkCategoryForKind returns unknown-category for travel, an empty string and Food with either kind",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/entry.test.ts",
+        "name": "accepts the two kinds and the seven category codes only"
+      }
+    },
+    {
+      "id": "entry-pairing",
+      "text": "checkCategoryForKind accepts income with income and expense with food, and returns category-kind-mismatch for income with food and expense with income",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/entry.test.ts",
+        "name": "pairs the income category with income entries only"
+      }
+    },
+    {
+      "id": "entry-description",
+      "text": "checkDescription accepts 100 letters, 100 letters written in NFD and 100 emoji, returns too-long for 101 letters, 101 emoji and 99 letters between two spaces, and returns every text unchanged",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/entry.test.ts",
+        "name": "limits a description to 100 code points after NFC without changing it"
+      }
+    },
+    {
+      "id": "boundary",
+      "text": "No non-test file under src/shared/rules imports react, react-native, expo, a database package, or a path into app, features or platform, or uses Date; no non-test file under src/shared, src/platform or src/features imports a path into src/app",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/boundary.test.ts",
+        "name": "keeps rules pure and src/app imported by nobody"
+      }
+    },
+    {
+      "id": "zone-runs",
+      "text": "npm test runs the clock zone tests as separate Jest processes in Asia/Ho_Chi_Minh, America/Los_Angeles and Pacific/Kiritimati, each with an offset guard and the 00:30 and 23:30 local-date checks, and the runner checks the number of tests that ran",
+      "verify": {
+        "kind": "command",
+        "run": "npm test 2>&1",
+        "expect": {
+          "contains": "zone runs passed: Asia/Ho_Chi_Minh, America/Los_Angeles, Pacific/Kiritimati"
+        }
+      }
+    },
+    {
+      "id": "zone-runs-catch-utc",
+      "text": "The zone runner fails when local today reads the UTC date and when no zone test runs",
+      "verify": {
+        "kind": "judged",
+        "how": "In a scratch copy of the head outside the repository, run npm ci, then node scripts/jest-time-zones.cjs, and check exit 0. Change localToday in src/platform/clock.ts so that it returns new Date(now).toISOString().slice(0, 10) as the date, run node scripts/jest-time-zones.cjs again, and check a non-zero exit with a failed zone test in the output. Restore the file, rename the zone test file to another name, run it again, and check a non-zero exit. Pass when all three hold.",
+        "ref": "scripts/jest-time-zones.cjs"
+      }
+    },
+    {
+      "id": "clock-foreground",
+      "text": "When AppState changes to active after the local date moved, useLocalToday returns the new date at once",
+      "verify": {
+        "kind": "test",
+        "ref": "src/platform/useLocalToday.test.tsx",
+        "name": "refreshes today when the app returns to the foreground"
+      }
+    },
+    {
+      "id": "clock-midnight",
+      "text": "Mounted at 23:59:30 local time, useLocalToday still returns the old date at 23:59:59 and returns the new date by 00:00:01, with no other event",
+      "verify": {
+        "kind": "test",
+        "ref": "src/platform/useLocalToday.test.tsx",
+        "name": "refreshes today at local midnight while open"
+      }
+    },
+    {
+      "id": "clock-minute",
+      "text": "With no event, useLocalToday returns the new date within 60 s after the clock moves forward a day, after the clock is set back a day, and after the time zone from the device adapter changes so that the local date differs",
+      "verify": {
+        "kind": "test",
+        "ref": "src/platform/useLocalToday.test.tsx",
+        "name": "follows a clock or zone change within a minute while open"
+      }
+    },
+    {
+      "id": "clock-cleanup",
+      "text": "After unmount jest.getTimerCount() is 0 and the AppState subscription is removed",
+      "verify": {
+        "kind": "test",
+        "ref": "src/platform/useLocalToday.test.tsx",
+        "name": "removes its listener and timer on unmount"
+      }
+    },
+    {
+      "id": "app-month-follows-today",
+      "text": "With the clock hook moving from 2026-12-31 to 2027-01-01, the Ledger shows Tháng 12, 2026 then Tháng 1, 2027 in Vietnamese and December 2026 then January 2027 in English",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.month.test.tsx",
+        "name": "updates the shown month when local today moves to the next month"
+      }
+    },
+    {
+      "id": "defaults-recorded",
+      "text": "docs/context.md logs each coordinator default as set by the coordinating agent and not by the owner, and DATA_MODEL.md, TECHSTACK.md and docs/delivery.md no longer call the limit, plan and payment bound or the device matrix open or not agreed",
+      "verify": {
+        "kind": "judged",
+        "how": "Read the decision log of docs/context.md on the head. Check one entry for each of: the 9,999,999,999 VND ceiling for limit, plan and payment fields; the fixed v1 categories with the draft English names Food, Shopping, Transport, Household, Entertainment, Other and Income and the codes food, shopping, transport, household, entertainment, other, income; real data starting with the M1 + M2 build and M1 test data wiped only by hand, never by the app; search over note and category name in all months, accent-insensitive, in effect only when the search change revises AC-01; M1 showing only the Ledger and Add tabs; Pixel_API_36 for every PR and API 24 at milestones until the owner phone is known; the kind of a saved entry cannot change, an empty note is stored empty and shows the category name, a draft lives only while its form is open; the 100-character description limit. Each must say it is a default set by the coordinating agent, not an owner decision. Then read DATA_MODEL.md, every line of TECHSTACK.md that names the device matrix, docs/delivery.md and the Pending decisions of docs/context.md. Check that none calls the bound for limit, plan and payment fields or the device matrix open or not agreed, that docs/delivery.md says the defaults are recorded and the owner can overrule them, that DATA_MODEL.md says category codes are checked in the rules and the repository, not in a SQLite CHECK, and that DATA_MODEL.md and TECHSTACK.md each point to the recorded default. Pass when every item holds.",
+        "ref": "docs/context.md"
+      }
+    },
+    {
+      "id": "out-of-scope-untouched",
+      "text": "The branch changes nothing under prototype/ or .github/, and not docs/spec.md, docs/prd.md, app.json or scripts/verify-apk.sh",
+      "verify": {
+        "kind": "command",
+        "run": "git fetch origin main && git diff --quiet \"$(git merge-base origin/main HEAD)\" HEAD -- prototype/ .github/ docs/spec.md docs/prd.md app.json scripts/verify-apk.sh && echo out-of-scope-untouched",
+        "expect": {
+          "contains": "out-of-scope-untouched"
+        }
+      }
+    },
+    {
+      "id": "clock-refresh-on-device",
+      "text": "On Pixel_API_36 the Ledger month follows local today at local midnight while open, on return to the foreground and after a time zone change, without a restart",
+      "verify": {
+        "kind": "judged",
+        "how": "Run the head on Pixel_API_36 with npm run android as docs/setup.md says, with the device language English. In Settings > System > Date & time turn off automatic date, time and time zone. (1) Set the zone to Ho Chi Minh City and the date and time to 31 December 2026, 23:55. Open the app: it shows December 2026. Keep it in the foreground past 00:00 and check that it shows January 2027 within 70 s of 00:00. Then run adb shell am force-stop com.kobiqx.tallybook. (2) Set the zone to Los Angeles and the date and time to 31 January 2027, 23:30. Open the app: it shows January 2027. Record adb shell pidof com.kobiqx.tallybook. Press Home, change the zone to Kiritimati (the local date becomes 1 February 2027), return with Recents and check February 2027 within 70 s. Record the pid again; it must be the same. (3) Press Home, set the zone back to Los Angeles (the local date becomes 31 January 2027 again), return with Recents and check January 2027 within 70 s, with the same pid. Restore the automatic settings. Pass when all three steps hold.",
+        "ref": "src/platform/useLocalToday.ts"
+      }
+    },
+    {
+      "id": "amount-reason-order",
+      "text": "Each parser returns the first reason of empty, sign, exponent, fraction, malformed, zero, too-large: sign for -0, -1e6, -99999999999, and -1,5 in Vietnamese or -1.5 in English; exponent for 0e0 and 10000000000e1; fraction for 0,0, 0,5 and 10000000000,5 in Vietnamese and for 0.0, 0.5 and 10000000000.5 in English; zero for 000; malformed for a lone ₫ with outer spaces (U+0020, ₫, U+0020); empty for a text of only NBSP. checkAmount returns not-safe-integer, not negative, for -1.5 and -Infinity",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/amount.test.ts",
+        "name": "applies the reason order and blank forms"
+      }
+    },
+    {
+      "id": "math-operand-before-result",
+      "text": "checkedAdd(2 to the power 53, -1), checkedSubtract(2 to the power 53, 1) and checkedSum([1, 2 to the power 53, -1]) return unsafe-operand although the exact result is a safe integer; checkedAdd(Number.MAX_SAFE_INTEGER, 2) returns overflow",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/checkedMath.test.ts",
+        "name": "reports an unsafe operand before an overflow"
+      }
+    },
+    {
+      "id": "zone-runs-count-and-guard",
+      "text": "The zone runner fails when a zone test is skipped, and the offset guard fails when a child runs in another zone than the one it expects",
+      "verify": {
+        "kind": "judged",
+        "how": "In a scratch copy of the head outside the repository, after npm ci with Node 24.24.0: (a) change one it( to it.skip( in src/platform/clock.zones.test.ts and run node scripts/jest-time-zones.cjs: it exits non-zero with a message about the number of passed tests; restore the file. (b) change scripts/jest-time-zones.cjs so that the America/Los_Angeles child starts with TZ=UTC and EXPECTED_TZ=America/Los_Angeles, and run node scripts/jest-time-zones.cjs: it exits non-zero, and the output shows the offset guard test failing in the America/Los_Angeles run; restore the file. Pass when both fail as stated.",
+        "ref": "scripts/jest-time-zones.cjs"
+      }
+    },
+    {
+      "id": "zone-runs-ci-form",
+      "text": "npm test in the CI form, npm test -- --ci, still runs the three zone runs and names them as passed",
+      "verify": {
+        "kind": "command",
+        "run": "npm test -- --ci 2>&1",
+        "expect": {
+          "contains": "zone runs passed: Asia/Ho_Chi_Minh, America/Los_Angeles, Pacific/Kiritimati"
+        }
+      }
+    },
+    {
+      "id": "typecheck-local",
+      "text": "npm run typecheck exits 0 on the head",
+      "verify": {
+        "kind": "command",
+        "run": "npm run typecheck",
+        "expect": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "id": "strict-mode",
+      "text": "The TypeScript configuration in effect has strict mode on",
+      "verify": {
+        "kind": "command",
+        "run": "npx tsc --showConfig",
+        "expect": {
+          "contains": "\"strict\": true"
+        }
+      }
+    },
+    {
+      "id": "app-empty-ledger",
+      "text": "With the device language Vietnamese, then English, App renders the empty Ledger (the month, Đã chi or Spent, 0 ₫ and the empty-history message) in that language, with no text of the other language",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.test.tsx",
+        "name": "shows the empty Ledger in the device language"
+      }
+    },
+    {
+      "id": "app-month-follows-clock",
+      "text": "With the clock reporting a local date in May 2027, the Ledger shows Tháng 5, 2027 in Vietnamese and May 2027 in English",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.test.tsx",
+        "name": "shows the month of the local clock in each language"
+      }
+    },
+    {
+      "id": "app-no-controls",
+      "text": "package.json has no database dependency, no module of the app imports one, and the rendered App has no element with the role button or link and no text input",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.test.tsx",
+        "name": "opens no database and renders no control"
+      }
+    },
+    {
+      "id": "clock-zone-change-foreground-on-device",
+      "text": "On Pixel_API_36 a time zone change made while the app stays in the foreground shows in the Ledger month within 70 s, without a restart",
+      "verify": {
+        "kind": "judged",
+        "how": "Run the head on Pixel_API_36 as in clock-refresh-on-device, with the device language English and automatic date, time and time zone off. Set the zone to Los Angeles and the date and time to 31 January 2027, 23:00. Open the app: it shows January 2027; record adb shell pidof com.kobiqx.tallybook. Without leaving the app, run adb shell cmd alarm set-timezone Pacific/Kiritimati (the local date becomes 1 February 2027) and check February 2027 within 70 s, with the same pid. Run adb shell cmd alarm set-timezone America/Los_Angeles and check January 2027 within 70 s, with the same pid. Restore the automatic settings. Pass when both hold.",
+        "ref": "src/platform/useLocalToday.ts"
+      }
+    }
+  ]
+}

@@ -1,9 +1,5 @@
 import type { Language } from './language';
-
-export type LocalMonth = {
-  readonly year: number;
-  readonly month: number;
-};
+import { type LocalMonth, parseLocalMonth } from './localDate';
 
 const ENGLISH_MONTH_NAMES = [
   'January',
@@ -20,10 +16,12 @@ const ENGLISH_MONTH_NAMES = [
   'December',
 ] as const;
 
-export function formatMonth({ year, month }: LocalMonth, language: Language): string {
-  if (!Number.isInteger(month) || month < 1 || month > 12) {
-    throw new RangeError(`month must be an integer from 1 to 12, got ${month}`);
+export function formatMonth(value: LocalMonth, language: Language): string {
+  if (!parseLocalMonth(value).ok) {
+    throw new RangeError(`month must be a valid YYYY-MM month, got ${value}`);
   }
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
   if (language === 'vi') {
     return `Tháng ${month}, ${year}`;
   }
