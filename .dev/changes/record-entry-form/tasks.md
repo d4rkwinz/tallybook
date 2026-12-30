@@ -20,7 +20,7 @@
 
 ## 4. Whole App on a real opener (20 s limit each)
 
-- [ ] 4.1 After unknown with its M5 cases · Test: `src/app/App.unknown.test.tsx`
+- [x] 4.1 After unknown with its M5 cases · Test: `src/app/App.unknown.test.tsx`
 - [ ] 4.2 Committed rows, reused, the four unknown cases, a repeated ID that resolves to another command's entry · Test: `src/app/App.results.test.tsx`
 - [ ] 4.3 Retry with a failed opener: held, held past 2 s and 15 s, failing again, failing again after leaving (M1, review change 2) · Test: `src/app/App.reopen.test.tsx`
 - [ ] 4.4 Leaving, late results (a late `unknown` reopens a locked form whose Try again only resolves), discard; remount with the result released after and between mounts (M3); the date of an open form and a retry past midnight; save and restart · Test: `src/app/App.leave.test.tsx`, `src/app/App.remount.test.tsx`, `src/app/App.today.form.test.tsx`, `src/app/App.save.test.tsx`
