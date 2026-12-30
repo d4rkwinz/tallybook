@@ -9,6 +9,7 @@ import { formatMonth } from '../shared/rules/formatMonth';
 import { monthOf } from '../shared/rules/localDate';
 import { resolveLanguage } from './i18n/language';
 import { strings } from '../shared/i18n/strings';
+import { colors } from '../shared/ui/tokens';
 
 export default function App() {
   const language = resolveLanguage(useDeviceLanguageCodes());
@@ -27,6 +28,6 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.canvas,
   },
 });
