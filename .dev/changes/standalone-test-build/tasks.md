@@ -1,6 +1,6 @@
 # Tasks: standalone-test-build
 
-## Progress: [1/11]
+## Progress: [3/11]
 
 ## 0. Contract (before any code)
 
@@ -8,8 +8,8 @@
 
 ## 1. Backup and transfer plugin (tests first, no machine needed)
 
-- [ ] 1.1 Write the failing tests in the new file `plugins/withNoBackupOrTransfer.test.ts`, with these exact names: "excludes every domain from cloud backup and device transfer", "excludes every domain from full backup on Android 11 and older", "sets allowBackup false and points both manifest attributes at the rule files", and "is applied by app.json with allowBackup false". Parse the generated XML (no string `contains`), so a missing or extra section, a missing domain or an added include fails; the data extraction rules must have exactly the two sections `cloud-backup` and `device-transfer`. The tests must fail on each mutant of criterion `plugin-tests-catch-weakened-rules`. Then implement `plugins/withNoBackupOrTransfer.ts`, importing from `expo/config-plugins`: pure `dataExtractionRulesXml()`, `fullBackupContentXml()` and `setBackupAttributes(manifest)`, wired with `withAndroidManifest` and one `withDangerousMod` that writes `android/app/src/main/res/xml/data_extraction_rules.xml` and `full_backup_content.xml`. Add `"./plugins/withNoBackupOrTransfer"` to `app.json` `plugins`. Do not edit `src/` or existing test files · Test: `plugins/withNoBackupOrTransfer.test.ts`
-- [ ] 1.2 Run `CI=1 npm run android:prebuild` (no Gradle) and read the generated `AndroidManifest.xml` and both `res/xml` files; run prebuild a second time and confirm the two files are byte-identical. Check: `grep` finds the three attributes in the generated manifest and `shasum` of both files is unchanged after the second prebuild
+- [x] 1.1 Write the failing tests in the new file `plugins/withNoBackupOrTransfer.test.ts`, with these exact names: "excludes every domain from cloud backup and device transfer", "excludes every domain from full backup on Android 11 and older", "sets allowBackup false and points both manifest attributes at the rule files", and "is applied by app.json with allowBackup false". Parse the generated XML (no string `contains`), so a missing or extra section, a missing domain or an added include fails; the data extraction rules must have exactly the two sections `cloud-backup` and `device-transfer`. The tests must fail on each mutant of criterion `plugin-tests-catch-weakened-rules`. Then implement `plugins/withNoBackupOrTransfer.ts`, importing from `expo/config-plugins`: pure `dataExtractionRulesXml()`, `fullBackupContentXml()` and `setBackupAttributes(manifest)`, wired with `withAndroidManifest` and one `withDangerousMod` that writes `android/app/src/main/res/xml/data_extraction_rules.xml` and `full_backup_content.xml`. Add `"./plugins/withNoBackupOrTransfer"` to `app.json` `plugins`. Do not edit `src/` or existing test files · Test: `plugins/withNoBackupOrTransfer.test.ts`
+- [x] 1.2 Run `CI=1 npm run android:prebuild` (no Gradle) and read the generated `AndroidManifest.xml` and both `res/xml` files; run prebuild a second time and confirm the two files are byte-identical. Check: `grep` finds the three attributes in the generated manifest and `shasum` of both files is unchanged after the second prebuild
 
 ## 2. APK check script (tests first, no machine needed)
 
