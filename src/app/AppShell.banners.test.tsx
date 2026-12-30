@@ -134,6 +134,28 @@ describe('AppShell banners', () => {
         await view.unmount();
       }
 
+      // Gone when another save's banner shows while the person stays on the Ledger, with no
+      // Add in between: the draft is driven through the store, not through the Add tab, so
+      // only the banner can clear the notice.
+      {
+        const { control, view, store } = await renderShell();
+        await saveAmount('45000');
+        await commitLast(control);
+        expect(screen.getByTestId('shell-notice')).toHaveTextContent('Đã lưu.');
+        expect(screen.getByRole('tab', { name: 'Sổ' })).toBeSelected();
+        await act(async () => {
+          store.open();
+          store.edit({ amount: '12000' });
+          store.save('vi');
+          store.leave();
+        });
+        expect(screen.getByRole('tab', { name: 'Sổ' })).toBeSelected();
+        expect(control.creates).toHaveLength(2);
+        expect(screen.getByText(SAVING)).toBeOnTheScreen();
+        expect(screen.queryByTestId('shell-notice')).toBeNull();
+        await view.unmount();
+      }
+
       // Gone after the shown month changes (local today moves into June).
       {
         const { control, view, store, port } = await renderShell();
