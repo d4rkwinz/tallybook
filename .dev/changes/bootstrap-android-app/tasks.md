@@ -1,10 +1,10 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [0/15]
+## Progress: [1/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
-- [ ] 0.1 Propose the contract from `.dev/changes/bootstrap-android-app/criteria.draft.json` with `orpus contract propose --id bootstrap-android-app --branch feat/bootstrap-android-app --file <criteria> --owner-review`. The PR edits the owner-review files `docs/context.md`, `docs/delivery.md` and `.orpus/protocol/process-contract.md`. Wait for the tester's ACCEPT before writing code, and propose a new rev after a CHANGES ack. Check: `orpus contract show bootstrap-android-app` shows the ACCEPT ack
+- [x] 0.1 Propose the contract from `.dev/changes/bootstrap-android-app/criteria.draft.json` with `orpus contract propose --id bootstrap-android-app --branch feat/bootstrap-android-app --file <criteria> --owner-review`. The PR edits the owner-review files `docs/context.md`, `docs/delivery.md` and `.orpus/protocol/process-contract.md`. Wait for the tester's ACCEPT before writing code, and propose a new rev after a CHANGES ack. Check: `orpus contract show bootstrap-android-app` shows the ACCEPT ack
 
 ## 1. Project skeleton
 
