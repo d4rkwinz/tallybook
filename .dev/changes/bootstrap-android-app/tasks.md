@@ -1,6 +1,6 @@
 # Tasks: bootstrap-android-app
 
-## Progress: [8/15]
+## Progress: [9/15]
 
 ## 0. Contract (after the lead approves, before any code)
 
@@ -21,7 +21,7 @@
 ## 3. Screen and wiring (tests first)
 
 - [x] 3.1 Write the failing component tests. With vi strings and 2026-12, the screen shows "Tháng 12, 2026", "Đã chi", "0 ₫" and "Không có giao dịch.". With en strings, it shows "December 2026", "Spent", "0 ₫" and "No transactions.". No element has the accessibility role button or link, and each language's render contains no text from the other table. Then implement `src/features/ledger/LedgerScreen.tsx` with the Lam Đêm roles (`DESIGN.md:9-15`): a folded-mark glyph marked decorative, the month header, the #10213D summary with Spent and 0 with a smaller ₫, and the empty message. Add no add control; it is deferred to M1 · Test: `src/features/ledger/LedgerScreen.test.tsx`
-- [ ] 3.2 Write the failing App tests with mocked `expo-localization` `useLocales` and a mocked clock adapter. vi gives the Vietnamese screen, en gives the English screen, fr gives the English screen and [fr, vi] gives the Vietnamese screen. Changing the mock from en to vi and rerendering shows Vietnamese. Include a test named exactly "shows the empty Ledger in the device language". Add a test named exactly "shows the month of the local clock in each language": with the clock adapter mocked to 2027-05-21, it expects "Tháng 5, 2027" in Vietnamese and "May 2027" in English. Add a test named exactly "opens no database and renders no control". It asserts three things: package.json lists no expo-sqlite or other SQLite package, no file under `src/` imports one (scanned in the test), and the rendered App has no element with the role button or link and no TextInput. Then implement `src/platform/locale.ts` (`useDeviceLanguageCodes`), `src/platform/clock.ts` (`currentLocalMonth`, local time), `src/app/App.tsx` (SafeAreaProvider, StatusBar, wiring) and `index.ts` · Test: `src/app/App.test.tsx`
+- [x] 3.2 Write the failing App tests with mocked `expo-localization` `useLocales` and a mocked clock adapter. vi gives the Vietnamese screen, en gives the English screen, fr gives the English screen and [fr, vi] gives the Vietnamese screen. Changing the mock from en to vi and rerendering shows Vietnamese. Include a test named exactly "shows the empty Ledger in the device language". Add a test named exactly "shows the month of the local clock in each language": with the clock adapter mocked to 2027-05-21, it expects "Tháng 5, 2027" in Vietnamese and "May 2027" in English. Add a test named exactly "opens no database and renders no control". It asserts three things: package.json lists no expo-sqlite or other SQLite package, no file under `src/` imports one (scanned in the test), and the rendered App has no element with the role button or link and no TextInput. Then implement `src/platform/locale.ts` (`useDeviceLanguageCodes`), `src/platform/clock.ts` (`currentLocalMonth`, local time), `src/app/App.tsx` (SafeAreaProvider, StatusBar, wiring) and `index.ts` · Test: `src/app/App.test.tsx`
 
 ## 4. Build check and CI
 
@@ -87,3 +87,19 @@
 - Divergence: `@types/node` ~24.19.5 was added as a devDependency, and `node` was added to the tsconfig `types`, because `appConfig.test.ts` reads `app.json` with `node:fs`.
 - Probe 3.1: `src/features/ledger/LedgerScreen.tsx:53`: rendered `strings.spent` in place of `strings.emptyHistory` -> `shows the Vietnamese empty Ledger` fails
 - Note 3.1: after RED, the test "hides the decorative mark from accessibility" changed. Testing Library 14 leaves out elements hidden from accessibility by default, so the RED query could not find the mark. The test now asserts the default query does not find it, then looks it up with `includeHiddenElements: true`. It checks the same scenario as before.
+- Probe 3.2: `src/app/App.tsx:13`: resolved only the first device language -> `shows the Vietnamese Ledger for the device list [fr-FR, vi-VN]` fails
+- Note 3.2: an extra test file, `src/platform/clock.test.ts`, checks that `currentLocalMonth` reads local time at both ends of a month (design Errors: month boundary).
+
+### Reconciliation: Phase 2 (2026-12-30)
+**Planned tasks**: 4
+**Completed**: 4
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: `@types/node` added (see Divergence)
+
+### Reconciliation: Phase 3 (2026-12-30)
+**Planned tasks**: 2
+**Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: prebuild warns that `userInterfaceStyle` needs expo-system-ui on Android. The screen sets its own colors and a dark status bar, so the warning has no visible effect here.
+**Plan adjustments**: None
