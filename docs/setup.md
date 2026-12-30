@@ -102,7 +102,7 @@ The release build shortens resource paths (for example `res/xml/data_extraction_
 
 ## Storage suite on Android
 
-The device storage suite runs the shared storage cases of `src/data/testing/storageSuite.ts` on expo-sqlite, plus four device-only cases: `operation-id-uuid-v4`, `digest-literal`, `kill-before-commit` and `kill-after-commit`. It is dev-only: `index.ts` requires it only when `__DEV__` is true and `EXPO_PUBLIC_STORAGE_SUITE` is `1`, and it opens only database names that start with `storage-suite-`, never `tallybook.db`. A normal build never sets `EXPO_PUBLIC_STORAGE_SUITE`.
+The device storage suite runs the shared storage cases of `src/data/testing/storageSuite.ts` on expo-sqlite, the four guard cases of `src/data/testing/storageGuardCases.ts` (the same cases run on Node in `src/data/storageGuards.node.test.ts`), and six device-only cases: `operation-id-uuid-v4`, `digest-literal`, `kill-before-commit`, `kill-after-commit`, `kill-inside-migration-1` and `kill-before-commit-spilled`. It is dev-only: `index.ts` requires it only when `__DEV__` is true and `EXPO_PUBLIC_STORAGE_SUITE` is `1`, and it opens only database names that start with `storage-suite-`, never `tallybook.db`. A normal build never sets `EXPO_PUBLIC_STORAGE_SUITE`.
 
 From a clean clone of the commit under test, with Node 24.24.0 and `ANDROID_HOME` set:
 
@@ -115,12 +115,21 @@ From a clean clone of the commit under test, with Node 24.24.0 and `ANDROID_HOME
    - runs `adb logcat -c` before the first launch, so no old line can be read;
    - launches the app with `adb shell am start -n com.kobiqx.tallybook/.MainActivity` (`monkey` launches nothing on this image);
    - follows `adb logcat -s ReactNativeJS` for `tallybook-storage-suite` lines and fails unless the first is `tallybook-storage-suite start` and the first phase line is phase 1;
+   - at a `PAUSE` line that carries `grow-past=<n> file=<name>`, after the listing and before the kill described next, reads the size of `files/SQLite/<name>` and of its `-journal` with `adb shell run-as com.kobiqx.tallybook stat -c %s`, and fails, naming the pause, unless the file is larger than `<n>` and the journal is not empty, or when `stat` exits non-zero or prints something that is not a number; on success it prints `spill-check <name> size=<size> grow-past=<n> journal=<journal> ok`;
    - at each `PAUSE` line lists `files/SQLite` with sizes, reads the process ID with `pidof`, kills it with `adb shell run-as com.kobiqx.tallybook kill -9 <pid>` (falling back to `adb shell am force-stop com.kobiqx.tallybook`), prints the method and the old process ID, and starts the app again with `am start` unless Android already did;
    - waits for the next phase line from a process ID other than the old one;
    - exits 0 only after `tallybook-storage-suite summary: <n> passed, 0 failed`, and writes the full log to the file it names (the first argument, or a new file under `$TMPDIR`).
 6. `adb shell run-as com.kobiqx.tallybook ls files/SQLite` prints a list that includes `storage-suite-state.db`, and every name starts with `storage-suite-`.
 
-The suite runs in three phases kept in `storage-suite-state.db`, one per app process. Phase 1 runs every shared case and the operation ID and digest cases, then starts a save that pauses before `COMMIT`: the listing shows a non-empty `-journal` file. Phase 2 checks that nothing was stored and that the retry stores one entry, then starts a save that pauses after `COMMIT`: the listing shows the database with no `-journal`. Phase 3 checks that the entry is stored once and that the retry returns it, and prints the summary. Each pass line names its case exactly as its Jest test is named. `src/data/testing/deviceSuite.test.ts` runs the three phases on Node, and `scripts/device-storage-suite.test.ts` runs the script against a fake `adb`; the device run itself is manual.
+The suite runs in five phases kept in `storage-suite-state.db`, one per app process, across four kills:
+
+1. Phase 1 prints `tallybook-storage-suite sqlite <version>`, the result of `sqlite_version()` of the engine that enforces the date `CHECK`, runs every shared case, the four guard cases and the operation ID and digest cases, then starts a save that pauses before `COMMIT` (`PAUSE before-commit`): the listing shows a non-empty `-journal` file.
+2. Phase 2 checks that nothing was stored and that the retry stores one entry, then starts a save that pauses after `COMMIT` (`PAUSE after-commit`): the listing shows the database with no `-journal`.
+3. Phase 3 checks that the entry is stored once and that the retry returns it, then opens `storage-suite-kill-migration.db` and pauses inside migration 1, before its `COMMIT` (`PAUSE inside-migration-1`): the listing shows a non-empty `storage-suite-kill-migration.db-journal`.
+4. Phase 4 (`kill-inside-migration-1`) reads the file with a raw driver, closed before the opener starts because expo-sqlite shares one handle per name, and finds `user_version` 0 and no table; the opener then migrates, `integrity_check` is ok and a save commits. It then commits 300 filler rows of 1,000 bytes to `storage-suite-kill-spilled.db`, sets `PRAGMA cache_size = 1` and starts one write that updates every filler row and inserts 1,000 rows, an entry and a receipt, and pauses before `COMMIT` with `PAUSE before-commit-spilled grow-past=<bytes> file=storage-suite-kill-spilled.db`, where `<bytes>` is the committed size before the write. The script's size check above proves that pages of the open transaction reached the database file.
+5. Phase 5 (`kill-before-commit-spilled`) checks that the filler rows read back as committed, that no entry or receipt of the killed write exists and that `integrity_check` is ok, and prints the summary, whose total is the shared cases plus 4 guard cases plus 6 device-only cases.
+
+Each pass line names its case exactly as its Jest test is named. `src/data/testing/deviceSuite.test.ts` runs the five phases on Node, `scripts/device-storage-suite.test.ts` runs the script against a fake `adb`, and `scripts/device-storage-suite.spill.test.ts` runs its size check against a fake `adb`; the device run itself is manual.
 
 ## Run on the emulator
 
