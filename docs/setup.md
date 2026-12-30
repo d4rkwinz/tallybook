@@ -144,6 +144,8 @@ npm run android
 
 `npm run android` runs `expo run:android`: it builds the debug app, installs it and starts Metro. A debug build loads its JavaScript from Metro, so keep Metro running while you use the app; without Metro it cannot load the screen.
 
+Detach every phone before `npm run android`, so that `adb devices` lists only the emulator. Without `--device`, `expo run:android` installs on the first device that `adb devices` lists. Even with `--device`, Expo runs `adb reverse` on every attached device.
+
 The empty Ledger shows the app mark and the current local month, the Spent summary with 0 ₫, and the empty-history message.
 
 | Device language | Launcher name | Visible text |

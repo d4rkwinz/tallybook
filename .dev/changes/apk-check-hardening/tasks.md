@@ -1,6 +1,6 @@
 # Tasks: apk-check-hardening
 
-## Progress: [10/11]
+## Progress: [11/11]
 
 ## 1. Tests first
 
@@ -23,7 +23,7 @@
 ## 4. Documents
 
 - [x] 4.1 `docs/setup.md`: the `android:verify` bullet adds the five new checks with their mismatch names (`<variant>:<resource>-variants`, `<variant>:<resource>:layout`, `allowBackup` and the rule attributes read from `<application>`, `<variant>:backupAgent`, `debug:debuggable`); the CI paragraph says `No APK is published on GitHub in any form, neither as an artifact nor as a release: the owner decided so because the repository is public. Testers build the APKs locally.`; Backup and transfer gets: "The debug APK is debuggable, so `adb shell run-as` can copy its data on every Android version. On Android 12 and later, `adb backup` can copy it too: Android then ignores `allowBackup` for a debuggable app that targets Android 12 or later, as this app does. On Android 11 and older, `allowBackup` false stops `adb backup`. Never keep real data in a debug build." Do not touch "Storage suite on Android". `docs/context.md`: the row "Pending owner decision" becomes `Owner decision · 2026-12-30 | No APK is published on GitHub in any form, neither as an artifact nor as a release, because the repository is public. CI builds, verifies and prints the SHA-256; testers build locally.`; the row "Implements the settled no-backup rule" adds the same four sentences on `run-as` and `adb backup`, on that one line. `.dev/project.md`: delete the sentence "Run `/dev-workflow:init` with "Deep" analysis once application code exists to populate this section." Checked by the criteria `publishing-decision-settled`, `debug-build-data-limit-documented`, `docs-describe-the-new-checks`, `project-md-stale-sentence-gone`, `scope-guard`, and the relative-link and prototype-digest checks of AGENTS.md
-- [ ] 4.2 After fix/storage-guards and feat/record-entry-ledger merge: `git fetch origin main`, merge `origin/main`, resolve any conflict by keeping both sides, run `npm run typecheck`, `npm test -- --maxWorkers=1` and every criterion command on the new head. Checked by the gate commands in the PR body
+- [x] 4.2 After fix/storage-guards and feat/record-entry-ledger merge: `git fetch origin main`, merge `origin/main`, resolve any conflict by keeping both sides, run `npm run typecheck`, `npm test -- --maxWorkers=1` and every criterion command on the new head. Checked by the gate commands in the PR body
 
 ---
 
@@ -53,4 +53,6 @@
 - Gates on f39f78d with Node 24.24.0: typecheck clean; the whole Jest run with one worker passed (54 suites, 167 tests, and the three zone runs); dev-spec validate passed (100/100).
 - Early review fixes, 2026-12-30 (4 minor findings): the rule layout counts every other attribute and cuts a value only before ` (Raw: `; the script requires exactly one `<application>` (`:application`); the layout test also covers `fullBackupContent` on the activity; docs/setup.md says "false only on another element". Real aapt2 36.0.0 prints a quote in a value unescaped (`A: path="."/x" (Raw: "."/x")`), and `aapt2 link` accepts a manifest with two `<application>` elements, so both forms can occur. With real aapt2, a quoted path and a third attribute each give `:layout`, two applications give `:application`, and the earlier twelve rows are unchanged.
 - Hook refusal, 2026-12-30: the orpus hook refused a `python3 -I -` edit of `scripts/verify-apk.sh` as "a write to the harness settings" (a false match). Nothing ran; the edits were made with the Edit tool.
+- Lead decision, 2026-12-31: task 4.2 no longer waits for feat/record-entry-ledger. It merges `origin/main` after storage-guards (PR 9) and opens the PR. `proposal.md` stays as approved.
+- Task 4.2, 2026-12-31: `origin/main` at c5d02f4 merged without conflict. The delta spec adds the one-`<application>` rule (`<variant>:application`), with a scenario, and adds `fullBackupContent` to the scenario on backup attributes on another element. `docs/setup.md` "Run on the emulator" says to detach every phone, as read in the installed `@expo/cli` 57.0.35: without `--device`, `expo run:android` picks the first device of `adb devices`, and its launch step runs `adb reverse` on every attached device even with `--device`. That sentence belongs to no criterion.
 - Verified: Incomplete f39f78d `npx jest --maxWorkers=1` - task 4.2 (merge main) waits for the coordinator, after storage-guards merges
