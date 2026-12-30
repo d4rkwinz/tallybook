@@ -1,6 +1,6 @@
 # Tasks: apk-check-hardening
 
-## Progress: [7/11]
+## Progress: [8/11]
 
 ## 1. Tests first
 
@@ -14,7 +14,7 @@
 
 - [x] 2.1 `scripts/verify-apk.sh`, rule values: replace `resource_file` so it collects every value line of the resource, up to the next `resource 0x` or `type` line. Continue only when there is exactly one line and it has the form `() (file) <path> type=XML`; otherwise print `mismatch <variant>:<resource>-variants` listing the values found, with the resource name (`data_extraction_rules`, `full_backup_content`). No line at all keeps the existing `-resource` mismatch. Rule layout: `rule_facts` records each element's depth measured from the root element (its indent minus the root's indent), not a fixed indent; build the expected sequence from `domains` and the sections and print `mismatch <variant>:<resource>:layout` when the sequence differs; keep the existing per-section checks. Manifest: read `allowBackup`, `dataExtractionRules` and `fullBackupContent` only from the attribute lines of the `<application>` element (from its `E: application` line to the next `E:` line), without requiring an `E: manifest` or `N:` line before it, since the suite fixture has neither; any `android:backupAgent(` in the manifest gives `mismatch <variant>:backupAgent`. bash 3.2: no empty-array expansion under `set -u`, no associative array, no `${x,,}`. Update the header comment. Here-strings only · Test: `scripts/verify-apk.hardening.test.ts`, `scripts/verify-apk.test.ts`, `scripts/verify-apk.suite.test.ts`
 - [x] 2.2 `scripts/verify-apk.sh`: `check_badging` reports `mismatch debug:debuggable` ("the debug APK is not debuggable") when the debug badging lacks `application-debuggable` · Test: `scripts/verify-apk.hardening.test.ts`
-- [ ] 2.3 Run the three verify-apk test files with one worker (all pass, no existing test file edited), then the criterion `verify-runs-on-bash-3-2` (bash 3.2 first in PATH) and the criterion `new-tests-catch-the-old-script` against commit 8cba3e9's script (prints `old-script-caught`); record the outputs in the PR body · Test: `npx jest --maxWorkers=1 scripts/verify-apk`
+- [x] 2.3 Run the three verify-apk test files with one worker (all pass, no existing test file edited), then the criterion `verify-runs-on-bash-3-2` (bash 3.2 first in PATH) and the criterion `new-tests-catch-the-old-script` against commit 8cba3e9's script (prints `old-script-caught`); record the outputs in the PR body · Test: `npx jest --maxWorkers=1 scripts/verify-apk`
 
 ## 3. CI
 
@@ -44,3 +44,4 @@
 - Divergence: task 2.1 asked to update the header comment of `scripts/verify-apk.sh`; the comment rule of dev-workflow forbids rewording a comment, and every header line stays true, so the header is unchanged. The comment above `check_rule_file` became wrong (it now takes the attributes of `<application>`, not the manifest tree) and was deleted.
 - Hook refusal, 2026-12-30: the orpus hook refused a `sed -i` probe command on `scripts/verify-apk.sh` as "a write to the harness settings" (a false match on the command text). Nothing ran; the probe was made with the Edit tool instead.
 - Probe 2.2: `scripts/verify-apk.sh:107`: debug variant check never true -> `fails when the APK in the debug slot is not debuggable` fails
+- Task 2.3 (2026-12-30, Node 24.24.0, one worker): the three verify-apk files pass (14 tests, no existing test file edited); `verify-runs-on-bash-3-2` prints bash-3-2-ok; `new-tests-catch-the-old-script` prints old-script-caught.
