@@ -1,0 +1,52 @@
+name: PR naming
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-naming-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  naming:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/pr-naming/standard.cjs test
+      - name: Read current PR metadata on every run
+        env:
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          if [[ "$(jq -er .head.sha "$RUNNER_TEMP/pr.json")" != "$EVENT_HEAD" ]]; then
+            echo "PR head changed. Use the run for the current head." >&2
+            exit 1
+          fi
+          if jq -e '.commits == 1' "$RUNNER_TEMP/pr.json" > /dev/null; then
+            sha=$(jq -er .head.sha "$RUNNER_TEMP/pr.json")
+            gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.commit.message | split("\n")[0]' > "$RUNNER_TEMP/subject"
+          fi
+      - name: Check source branch and title
+        run: |
+          branch=$(jq -er .head.ref "$RUNNER_TEMP/pr.json")
+          title=$(jq -er .title "$RUNNER_TEMP/pr.json")
+          check=(node .github/pr-naming/standard.cjs check --branch "$branch")
+          "${check[@]}" --title "$title"
+          if [[ -f "$RUNNER_TEMP/subject" ]]; then
+            "${check[@]}" --title "$(cat "$RUNNER_TEMP/subject")"
+          fi
