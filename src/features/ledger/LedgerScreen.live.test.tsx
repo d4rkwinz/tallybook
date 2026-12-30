@@ -59,6 +59,14 @@ function expectOwnRegion(message: string): HostNode {
   return region;
 }
 
+/** No element at or above `node` is a live region of any kind. */
+function expectOutsideLiveRegions(node: HostNode): void {
+  for (let current: HostNode | null = node; current !== null; current = current.parent) {
+    const region = current.props.accessibilityLiveRegion;
+    expect(region === undefined || region === 'none').toBe(true);
+  }
+}
+
 function totalRegion(total: string): HostNode {
   const region = liveRegion(nodeOf(total));
   expect(textOf(region)).toBe(total);
@@ -109,6 +117,13 @@ describe('LedgerScreen live regions', () => {
 
     await settle(fake, 1, SAVED);
     expect(totalRegion('45.000 ₫')).toBeTruthy();
+
+    // The kind toggle, its radios and the rows sit in no live region at all.
+    const radios = screen.getAllByRole('radio') as unknown as HostNode[];
+    expect(radios).toHaveLength(2);
+    for (const radio of radios) expectOutsideLiveRegions(radio);
+    expectOutsideLiveRegions(screen.getByTestId('transaction-row-saved') as unknown as HostNode);
+    expectOutsideLiveRegions(screen.getByLabelText(/19 tháng 5/) as unknown as HostNode);
     await view.unmount();
 
     // Failed, too new and closed openers.

@@ -143,6 +143,9 @@ export function useLedgerMonth(port: LedgerPort, month: LocalMonth, refresh = 0)
     // The cleanup drops this read: a newer read, a new key, the opener leaving ready or an unmount.
     let current = true;
     setStalledRead(null);
+    // A snapshot of another key never comes back: a month shown before and
+    // shown again with a new refresh shows reading, not its old total.
+    setSnapshot((shown) => (shown !== null && shown.key !== key ? null : shown));
     const list = settledRead(() => port.repository.listMonth(month));
     const totals = settledRead(() => port.repository.monthTotals(month));
     const stall = setTimeout(() => {

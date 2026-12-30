@@ -4,12 +4,25 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { categoryGroupCopy, entryCopy } from '../i18n/entryCopy';
 import type { Language } from '../rules/language';
 import { textStyles } from './textStyles';
-import { categoryColors, colors, disabledOpacity, focusOutline, pressedScale, radius, size, spacing } from './tokens';
+import {
+  categoryColors,
+  colors,
+  disabledOpacity,
+  focusOutline,
+  fontSize,
+  fontWeight,
+  pressedScale,
+  radius,
+  size,
+  spacing,
+} from './tokens';
 
 /** The expense categories in the order the picker offers them; income has no option. */
 export const EXPENSE_CATEGORIES = ['food', 'shopping', 'transport', 'household', 'entertainment', 'other'] as const;
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+const CHECK_MARK = '\u2713';
 
 export type CategoryPickerProps = {
   readonly language: Language;
@@ -63,6 +76,17 @@ function CategoryOption({
         importantForAccessibility="no-hide-descendants"
       />
       <Text style={[textStyles.rowTitle, styles.label]}>{label}</Text>
+      {/* A shape, not only a colour, marks the choice; TalkBack hears "checked" from the radio. */}
+      {checked ? (
+        <Text
+          testID={`${testID}-${category}-check`}
+          style={styles.check}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {CHECK_MARK}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -115,6 +139,11 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+  },
+  check: {
+    color: colors.action,
+    fontSize: fontSize.row,
+    fontWeight: fontWeight.bold,
   },
   pressed: {
     transform: [{ scale: pressedScale }],

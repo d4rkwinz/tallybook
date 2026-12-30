@@ -236,6 +236,52 @@ describe('LedgerScreen advice', () => {
     await view.unmount();
   });
 
+  it('clears the stall timer when the reads settle', async () => {
+    // First reads settle at 1 s; a minute later no stall line has come.
+    const fake = fakePort();
+    const view = await render(<Screen port={fake.port} />);
+    await advance(1_000);
+    await settle(fake, 0, EMPTY);
+    await advance(60_000);
+    expect(stallShown('vi')).toBe(false);
+    expect(screen.getByText('0 ₫')).toBeOnTheScreen();
+
+    // A refresh settles at 1 s; a minute later no stall line has come either.
+    await view.rerender(<Screen port={fake.port} refresh={1} />);
+    await advance(1_000);
+    await settle(fake, 1, SAVED);
+    await advance(60_000);
+    expect(stallShown('vi')).toBe(false);
+    expect(screen.getByText('45.000 ₫')).toBeOnTheScreen();
+    await view.unmount();
+  });
+
+  it('removes a stall line that shows when the opener leaves ready', async () => {
+    // First reads held: the line shows below the reading message, then the opener closes.
+    const first = fakePort();
+    const view = await render(<Screen port={first.port} />);
+    await advance(15_000);
+    expect(stallShown('vi')).toBe(true);
+    await act(() => first.setState({ status: 'closed' }));
+    expect(stallShown('vi')).toBe(false);
+    expect(screen.getByText('Sổ đã đóng. Hãy mở lại ứng dụng.')).toBeOnTheScreen();
+    await advance(60_000);
+    expect(stallShown('vi')).toBe(false);
+    await view.unmount();
+
+    // A held refresh: the line shows above the kept snapshot, then the opener fails.
+    const second = fakePort();
+    const kept = await render(<Screen port={second.port} />);
+    await settle(second, 0, EMPTY);
+    await kept.rerender(<Screen port={second.port} refresh={1} />);
+    await advance(15_000);
+    expect(stallShown('vi')).toBe(true);
+    await act(() => second.setState({ status: 'failed', error: new Error('x') }));
+    expect(stallShown('vi')).toBe(false);
+    expect(screen.getByText('Không mở được sổ.')).toBeOnTheScreen();
+    await kept.unmount();
+  });
+
   it('clears the stall timer on unmount and when the opener leaves ready', async () => {
     const errors = jest.spyOn(console, 'error');
 

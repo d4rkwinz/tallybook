@@ -43,6 +43,21 @@ describe('CategoryPicker', () => {
         expect(style.minWidth as number).toBeGreaterThanOrEqual(48);
       });
 
+      // The chosen option looks chosen without TalkBack: a check mark, not only a
+      // colour, and a border that the other options do not have.
+      for (const code of CODES) {
+        const mark = screen.queryByTestId(`category-picker-${code}-check`, { includeHiddenElements: true });
+        if (code === 'household') {
+          expect(mark).not.toBeNull();
+          expect(mark?.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+        } else {
+          expect(mark).toBeNull();
+        }
+      }
+      const chosenBorder = styleOf(options[3]).borderColor;
+      expect(chosenBorder).not.toBe('transparent');
+      expect(chosenBorder).not.toEqual(styleOf(options[0]).borderColor);
+
       // Each badge fill is hidden from accessibility.
       for (const code of CODES) {
         const badge = screen.getByTestId(`category-picker-${code}-badge`, { includeHiddenElements: true });

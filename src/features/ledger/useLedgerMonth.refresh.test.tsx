@@ -131,6 +131,28 @@ describe('useLedgerMonth refresh', () => {
     }
   });
 
+  it('reads a month shown before again when it comes back with a new refresh', async () => {
+    // May shows, June is held, then May and refresh 1 come together: reading, not May's old total.
+    const fake = fakePort();
+    const hook = await mount(fake);
+    await settle(fake, 0, SAVED);
+    expect(hook.result.current.view).toEqual(monthView(SAVED));
+
+    await hook.rerender({ month: JUNE, refresh: 0 });
+    expect(hook.result.current.view).toEqual({ status: 'reading' });
+    await hook.rerender({ month: MAY, refresh: 1 });
+    expect(hook.result.current.view).toEqual({ status: 'reading' });
+    await flush();
+    expect(hook.result.current.view).toEqual({ status: 'reading' });
+
+    // The late June read is dropped; May's new read shows.
+    await settle(fake, 1, EMPTY);
+    expect(hook.result.current.view).toEqual({ status: 'reading' });
+    await settle(fake, 2, OTHER);
+    expect(hook.result.current.view).toEqual(monthView(OTHER));
+    await hook.unmount();
+  });
+
   it('drops a held refresh when the opener leaves ready', async () => {
     const states: LedgerOpenerState[] = [
       { status: 'failed', error: new Error('x') },
