@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [2/16]
+## Progress: [3/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -13,7 +13,7 @@
 
 ## 2. Amount rules (tests first)
 
-- [ ] 2.1 Write `src/shared/rules/amount.test.ts` from every row of the Vietnamese, English and numeric tables in `design.md`. Use one `it` per criterion that compares the whole result table with the expected table: "accepts plain and grouped digits, outer spaces and a trailing dong sign", "never reads the grouping of the other language as an amount", "rejects malformed input", "gives one reason in the documented order", "applies the default and a given ceiling" (parser and `checkAmount`) and "applies the reason order and blank forms" (the reason-order rows of `design.md`, with the inputs per language, and `checkAmount` for -1.5 and -Infinity). Run red, then implement `parseAmount` and `checkAmount` in `src/shared/rules/amount.ts` with the check order of `design.md` · Test: `src/shared/rules/amount.test.ts`
+- [x] 2.1 Write `src/shared/rules/amount.test.ts` from every row of the Vietnamese, English and numeric tables in `design.md`. Use one `it` per criterion that compares the whole result table with the expected table: "accepts plain and grouped digits, outer spaces and a trailing dong sign", "never reads the grouping of the other language as an amount", "rejects malformed input", "gives one reason in the documented order", "applies the default and a given ceiling" (parser and `checkAmount`) and "applies the reason order and blank forms" (the reason-order rows of `design.md`, with the inputs per language, and `checkAmount` for -1.5 and -Infinity). Run red, then implement `parseAmount` and `checkAmount` in `src/shared/rules/amount.ts` with the check order of `design.md` · Test: `src/shared/rules/amount.test.ts`
 - [ ] 2.2 Write `src/shared/rules/checkedMath.test.ts` with "adds, subtracts and sums safe integers" and "reports overflow and unsafe operands without a partial total" and "reports an unsafe operand before an overflow" (the operand rows of `design.md`). Run red, then implement `src/shared/rules/checkedMath.ts` with the left fold · Test: `src/shared/rules/checkedMath.test.ts`
 - [ ] 2.3 Write `src/shared/rules/formatAmount.test.ts` with "groups digits per language and rejects an invalid value" and "round-trips in one language and is rejected in the other" (fixed values and 200 values from a seeded generator). Run red, then implement `src/shared/rules/formatAmount.ts` without `Intl` · Test: `src/shared/rules/formatAmount.test.ts`
 
@@ -67,3 +67,13 @@
 - Divergence 1.1: `LocalMonth` leaves `src/app/i18n/formatMonth.ts` for `src/shared/rules/localDate.ts` in this task, still as the `{ year, month }` object, because `src/platform/clock.ts` imports it and the boundary test forbids that import. Task 3.1 replaces it with the branded string.
 - Divergence 1.1: `src/app/appConfig.test.ts` also imported the old strings path and is updated. The boundary test file holds a second test, "defines Language, LocalMonth and Strings outside src/app".
 - Probe 1.1: `src/platform/clock.ts:1`: import `LocalMonth` from `../app/i18n/formatMonth` again -> `keeps rules pure and src/app imported by nobody` fails
+
+### Reconciliation: Phase 1 (2026-12-30)
+**Planned tasks**: 1
+**Completed**: 1
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
+
+- Tests 2.1: the parser tables also hold the English analogues the criteria name ("the same with commas in en": `1,,234`, `045,000`, two trailing ₫, `VND`, a tab, a newline) and the reasons with outer spaces and a trailing ₫ (amount-reasons).
+- Probe 2.1: `src/shared/rules/amount.ts:64`: `digits > ceilingDigits` becomes `>=` -> `applies the default and a given ceiling` fails
