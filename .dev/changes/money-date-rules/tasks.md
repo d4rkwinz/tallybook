@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [5/16]
+## Progress: [6/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -19,7 +19,7 @@
 
 ## 3. Date rules (tests first)
 
-- [ ] 3.1 Write `src/shared/rules/localDate.test.ts` from the date tables in `design.md`, with "accepts Gregorian dates and gives a reason for the rest", "parses, orders and steps months" and "checks the future on create and on a date change only". Run red, then implement `src/shared/rules/localDate.ts` with no `Date` · Test: `src/shared/rules/localDate.test.ts`
+- [x] 3.1 Write `src/shared/rules/localDate.test.ts` from the date tables in `design.md`, with "accepts Gregorian dates and gives a reason for the rest", "parses, orders and steps months" and "checks the future on create and on a date change only". Run red, then implement `src/shared/rules/localDate.ts` with no `Date` · Test: `src/shared/rules/localDate.test.ts`
 - [ ] 3.2 Move `src/app/i18n/formatMonth.ts` and its test to `src/shared/rules/formatMonth.ts` and `src/shared/rules/formatMonth.test.ts` (`git mv`), change the input to `LocalMonth`, and write "names all 12 months in both languages and rejects others". Run red on the new signature, then implement · Test: `src/shared/rules/formatMonth.test.ts`
 
 ## 4. Entry rules (tests first)
@@ -86,3 +86,5 @@
 **Discovered tasks**: None
 **Risks identified**: None
 **Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
+- Divergence 3.1: `LocalMonth` is now the branded string, so the interim `{ year, month }` object moves to `CalendarMonth` in `src/platform/clock.ts` until task 3.2 (formatMonth takes `LocalMonth`) and task 5.1 (`localToday` replaces `currentLocalMonth`) remove it. `parseLocalMonth` returns `invalid-date` for month 00 or 13 and `malformed` for a bad form, as `parseLocalDate` does.
+- Probe 3.1: `src/shared/rules/localDate.ts:17`: the leap year drops the 400-year rule -> `accepts Gregorian dates and gives a reason for the rest` fails

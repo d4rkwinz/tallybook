@@ -1,5 +1,5 @@
 import type { Language } from '../../shared/rules/language';
-import type { LocalMonth } from '../../shared/rules/localDate';
+import type { CalendarMonth } from '../../platform/clock';
 
 const ENGLISH_MONTH_NAMES = [
   'January',
@@ -16,7 +16,7 @@ const ENGLISH_MONTH_NAMES = [
   'December',
 ] as const;
 
-export function formatMonth({ year, month }: LocalMonth, language: Language): string {
+export function formatMonth({ year, month }: CalendarMonth, language: Language): string {
   if (!Number.isInteger(month) || month < 1 || month > 12) {
     throw new RangeError(`month must be an integer from 1 to 12, got ${month}`);
   }
