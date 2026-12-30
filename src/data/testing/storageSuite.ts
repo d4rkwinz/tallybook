@@ -459,6 +459,21 @@ export const SHARED_CASES: StorageCase[] = [
     },
   },
   {
+    name: 'an entry on the last day of a month is listed and totaled',
+    async run({ env, open }) {
+      const store = await open({ clock: () => '2027-06-30' as LocalDate });
+      const save = async (localDate: string, amount: number) =>
+        committedEntry(await store.repository.createEntry(command(env.newId(), { localDate, amount })), localDate).id;
+      const last = await save('2027-05-31', 31000);
+      const first = await save('2027-05-01', 1000);
+      await save('2027-06-01', 5000);
+      const listed = await store.repository.listMonth(month('2027-05'));
+      check(listed.ok, `listMonth is ok: ${canonical(listed)}`);
+      checkEqual(listed.entries.map((e) => e.id), [last, first], 'May 31 and May 1 listed');
+      checkEqual(await store.repository.monthTotals(month('2027-05')), { ok: true, expense: 32000, income: 0 }, 'May 31 in the totals');
+    },
+  },
+  {
     name: '1234567 and a Vietnamese description read back the same after reopening',
     async run({ env, open }) {
       const store = await open();
