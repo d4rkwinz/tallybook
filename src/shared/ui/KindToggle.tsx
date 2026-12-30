@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, focusOutline, focusOutlineOnNavy, fontSize, fontWeight, pressedScale, size } from './tokens';
+import { colors, disabledOpacity, focusOutline, focusOutlineOnNavy, fontSize, fontWeight, pressedScale, size } from './tokens';
 
 export type KindToggleSurface = 'navy' | 'light';
 
@@ -15,6 +15,8 @@ export type KindToggleProps<T extends string> = {
   readonly surface: KindToggleSurface;
   /** The name of the radio group. */
   readonly label: string;
+  /** While true (as while a form saves), a press changes nothing and each option reports disabled. */
+  readonly disabled?: boolean;
 };
 
 const surfaceColours = {
@@ -27,11 +29,13 @@ function ToggleOption<T extends string>({
   selected,
   surface,
   onChange,
+  disabled,
 }: {
   option: KindToggleOption<T>;
   selected: boolean;
   surface: KindToggleSurface;
   onChange: (value: T) => void;
+  disabled: boolean | undefined;
 }) {
   const [focused, setFocused] = useState(false);
   const palette = surfaceColours[surface];
@@ -40,13 +44,16 @@ function ToggleOption<T extends string>({
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={option.label}
-      accessibilityState={{ checked: selected }}
+      // Without the prop the state is { checked } alone, as before.
+      accessibilityState={disabled === undefined ? { checked: selected } : { checked: selected, disabled }}
+      disabled={disabled}
       onPress={() => onChange(option.value)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [
         styles.option,
         pressed && styles.pressed,
+        disabled === true && styles.disabled,
         focused && {
           outlineColor: palette.outline.color,
           outlineOffset: palette.outline.offset,
@@ -67,11 +74,18 @@ function ToggleOption<T extends string>({
   );
 }
 
-export function KindToggle<T extends string>({ options, value, onChange, surface, label }: KindToggleProps<T>) {
+export function KindToggle<T extends string>({ options, value, onChange, surface, label, disabled }: KindToggleProps<T>) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.group}>
       {options.map((option) => (
-        <ToggleOption key={option.value} option={option} selected={option.value === value} surface={surface} onChange={onChange} />
+        <ToggleOption
+          key={option.value}
+          option={option}
+          selected={option.value === value}
+          surface={surface}
+          onChange={onChange}
+          disabled={disabled}
+        />
       ))}
     </View>
   );
@@ -97,5 +111,8 @@ const styles = StyleSheet.create({
   },
   pressed: {
     transform: [{ scale: pressedScale }],
+  },
+  disabled: {
+    opacity: disabledOpacity,
   },
 });

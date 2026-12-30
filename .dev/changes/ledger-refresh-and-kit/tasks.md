@@ -1,6 +1,6 @@
 # Tasks: ledger-refresh-and-kit
 
-## Progress: [7/7]
+## Progress: [8/8]
 
 ## 1. Ledger
 
@@ -12,6 +12,8 @@
 
 - [x] 2.1 `LabelledInput` refuses `allowFontScaling`, `maxFontSizeMultiplier` and `maxLength` by an allow-list of the TextInput props it forwards (`Pick`, also applied at run time), not by `Omit` (lead decision: the kit boundary test forbids the cap word in UI source) · Test: `src/shared/ui/LabelledInput.limits.test.tsx` (`@ts-expect-error`, checked by `npm run typecheck`)
 - [x] 2.2 `CategoryPicker` with `categoryGroup` copy in `entryCopy.ts` · Test: `src/shared/ui/CategoryPicker.test.tsx`
+
+- [x] 2.3 `KindToggle` takes an optional `disabled`: presses call nothing and each option reports `disabled` with `checked`; without it the state is `checked` alone, as before · Test: `src/shared/ui/KindToggle.disabled.test.tsx`
 
 ## 3. Today
 
