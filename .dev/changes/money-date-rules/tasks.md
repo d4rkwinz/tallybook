@@ -1,11 +1,11 @@
 # Tasks: money-date-rules
 
-## Progress: [13/16]
+## Progress: [14/16]
 
 ## 0. Probe and contract (before any code)
 
 - [x] 0.1 Run the device probe of `design.md` once on Pixel_API_36, with the existing debug APK and Metro from a scratch copy, and apply the row of "What each probe result changes" to the design, the `android-app` spec and C28. Check: the raw `TBPROBE` lines are in Notes, and `git status --short` shows no change outside `.dev/changes/money-date-rules/`
-- [ ] 0.2 Propose the contract now, on the current base, without waiting for standalone-test-build (lead decision, 2026-12-30). After standalone-test-build merges, merge `origin/main` into this branch (no rebase, no force-push) and recheck the `package.json`, `docs/setup.md`, `.dev/project.md` and `docs/context.md` hunks before `[PR ready]`. Propose the contract from `.dev/changes/money-date-rules/criteria.draft.json` with `orpus contract propose --id money-date-rules --branch feat/money-date-rules --file <criteria> --owner-review`; the PR edits the owner-review files `docs/context.md` and `docs/delivery.md` (`.orpus/config.toml:24`). Wait for the tester's ACCEPT, and propose a new rev after a CHANGES ack. Check: `orpus contract show money-date-rules` shows the ACCEPT ack
+- [x] 0.2 Propose the contract now, on the current base, without waiting for standalone-test-build (lead decision, 2026-12-30). After standalone-test-build merges, merge `origin/main` into this branch (no rebase, no force-push) and recheck the `package.json`, `docs/setup.md`, `.dev/project.md` and `docs/context.md` hunks before `[PR ready]`. Propose the contract from `.dev/changes/money-date-rules/criteria.draft.json` with `orpus contract propose --id money-date-rules --branch feat/money-date-rules --file <criteria> --owner-review`; the PR edits the owner-review files `docs/context.md` and `docs/delivery.md` (`.orpus/config.toml:24`). Wait for the tester's ACCEPT, and propose a new rev after a CHANGES ack. Check: `orpus contract show money-date-rules` shows the ACCEPT ack
 
 ## 1. Shared types and boundary (tests first)
 
@@ -136,3 +136,4 @@
 - Rerun all gates on the head after `origin/main` with PR 4 is merged in (task 0.2).
 
 Verified: Incomplete 9cd7d56 `npm test -- --maxWorkers=1` - tasks 0.2, 6.2 and 6.3 wait for PR 4; the last run passed
+- Merge 0.2, 2026-12-30: `origin/main` at d9791d7 (standalone-test-build, PR 4) merged with no conflict as c6b4631. Rechecked by hand: `package.json` keeps PR 4's `android:build` and `android:verify` scripts and this change's `posttest` and Jest `testPathIgnorePatterns`; `docs/setup.md` keeps the zone-run sentences and PR 4's two-APK, test-APK and backup sections; `.dev/project.md` keeps the new Architecture paragraph and PR 4's build-command rows; `docs/context.md` keeps PR 4's four decision rows (with the pending APK publishing decision unchanged) before the provisional-defaults section.
