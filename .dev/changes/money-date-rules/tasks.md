@@ -1,6 +1,6 @@
 # Tasks: money-date-rules
 
-## Progress: [7/16]
+## Progress: [8/16]
 
 ## 0. Probe and contract (before any code)
 
@@ -24,7 +24,7 @@
 
 ## 4. Entry rules (tests first)
 
-- [ ] 4.1 Write `src/shared/rules/entry.test.ts` with "accepts the two kinds and the seven category codes only", "pairs the income category with income entries only" and "limits a description to 100 code points after NFC without changing it". Run red, then implement `src/shared/rules/entry.ts` · Test: `src/shared/rules/entry.test.ts`
+- [x] 4.1 Write `src/shared/rules/entry.test.ts` with "accepts the two kinds and the seven category codes only", "pairs the income category with income entries only" and "limits a description to 100 code points after NFC without changing it". Run red, then implement `src/shared/rules/entry.ts` · Test: `src/shared/rules/entry.test.ts`
 
 ## 5. Clock and App (tests first)
 
@@ -94,6 +94,15 @@
 ### Reconciliation: Phase 3 (2026-12-30)
 **Planned tasks**: 2
 **Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
+- Tests 4.1: `checkEntryKind` returns `unknown-kind` for any other text (transfer, empty, `Expense`); `checkDescription` returns the text unchanged in both results.
+- Probe 4.1: `src/shared/rules/entry.ts:46`: the count skips NFC -> `limits a description to 100 code points after NFC without changing it` fails
+
+### Reconciliation: Phase 4 (2026-12-30)
+**Planned tasks**: 1
+**Completed**: 1
 **Discovered tasks**: None
 **Risks identified**: None
 **Plan adjustments**: None. Typecheck and the full suite pass; no new TODO comment.
