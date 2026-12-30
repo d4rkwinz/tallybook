@@ -64,15 +64,31 @@ async function closeQuietly(driver: SqlDriver): Promise<unknown> {
   }
 }
 
+function reportSubscriberError(error: unknown): void {
+  try {
+    console.error('a database opener subscriber threw', error);
+  } catch {
+    // Reporting must never throw into the opener.
+  }
+}
+
 export function createDatabaseOpener(openDriver: OpenDriver, options: OpenerOptions = {}): DatabaseOpener {
   const queue = createQueue();
   const listeners = new Set<(state: OpenerState) => void>();
   let state: OpenerState = { status: 'opening' };
   let connection: SqlDriver | null = null;
 
+  // A subscriber that throws never changes a save's result or the opener's
+  // state: its error is reported to the console and the others are still called.
   const setState = (next: OpenerState) => {
     state = next;
-    for (const listener of [...listeners]) listener(next);
+    for (const listener of [...listeners]) {
+      try {
+        listener(next);
+      } catch (error) {
+        reportSubscriberError(error);
+      }
+    }
   };
 
   /** Opens, checks and migrates; on any failure the connection is closed first. */
