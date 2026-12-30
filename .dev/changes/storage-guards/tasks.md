@@ -1,6 +1,6 @@
 # Tasks: storage-guards
 
-## Progress: [14/18]
+## Progress: [15/18]
 
 ## 0. Contract
 
@@ -39,7 +39,7 @@
 ## 7. Scanner and clock (U1, S3, U5)
 
 - [x] 7.1 Write `src/testing/storageImports.syntax.test.ts` (the 25 forms with a label each, static-only mode, the known limits), then replace the masking and patterns in `src/testing/storageImports.ts` with the `ts.createSourceFile` walk, removing wrappers from the callee and the argument and accepting `require.context`, `require.unstable_importMaybeSync` and `require.resolveWeak` · Test: `src/testing/storageImports.syntax.test.ts`; existing boundary tests unedited
-- [ ] 7.2 Write `src/platform/useLocalToday.tickOrder.test.tsx` (mock `./today`; one tick throws; the next publishes); check that it fails with the two calls swapped, then restore · Test: `src/platform/useLocalToday.tickOrder.test.tsx`
+- [x] 7.2 Write `src/platform/useLocalToday.tickOrder.test.tsx` (mock `./today`; one tick throws; the next publishes); check that it fails with the two calls swapped, then restore · Test: `src/platform/useLocalToday.tickOrder.test.tsx`
 
 ## 8. Documents and handoff
 
@@ -76,6 +76,20 @@
 - Probe 6.3: `scripts/device-storage-suite.sh:101`: the size comparison never fails -> `fails a spill pause when the database file did not grow and goes on when it did` fails
 - Task 6.3: after RED, one line of the fake adb in the new test changed (it took the file name from the last argument instead of a pattern on `$*`, which did not work); no assertion changed.
 - Probe 7.1: `src/testing/storageImports.ts:56`: the non-null mark is no longer removed -> `require!('expo-sqlite')` fails
+- Task 7.2: with the two calls of the tick swapped in `src/platform/useLocalToday.ts`, the new test fails (expected `2027-05-22`, received `2027-05-21`); the file was restored with `git checkout --`. The task adds a test only, so it has no probe of its own.
+- Companion skills: loaded none; not installed react-native-skills, react-patterns (task 7.2 is one hook test, written to the patterns of `src/platform/useLocalToday.test.tsx`)
+### Reconciliation: Phase 6 (2026-12-30)
+**Planned tasks**: 4
+**Completed**: 4
+**Discovered tasks**: None
+**Risks identified**: the spill and the migration kill are proven on Node only until the tester's device session
+**Plan adjustments**: None
+### Reconciliation: Phase 7 (2026-12-30)
+**Planned tasks**: 2
+**Completed**: 2
+**Discovered tasks**: None
+**Risks identified**: None
+**Plan adjustments**: None
 ### Reconciliation: Phase 5 (2026-12-30)
 **Planned tasks**: 1
 **Completed**: 1
