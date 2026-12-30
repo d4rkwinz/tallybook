@@ -23,6 +23,25 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+// A ready opener on an empty node:sqlite file stands in for the device's.
+jest.mock('../data/ledgerDatabase', () => {
+  const { createDatabaseOpener } = jest.requireActual('../data/openDatabase');
+  const { openNodeDriver } = jest.requireActual('../data/testing/nodeDriver');
+  const { makeTempDir } = jest.requireActual('../data/testing/tempDir');
+  const dir = makeTempDir();
+  let opener: { close(): Promise<void> } | undefined;
+  globalThis.afterAll(() => {
+    // Not awaited: a test with fake timers may hold the driver's turns.
+    void opener?.close();
+    dir.remove();
+  });
+  return {
+    ledgerDatabase: () =>
+      (opener ??= createDatabaseOpener(() => openNodeDriver(dir.file('tallybook.db')), {
+        entries: { clock: () => '2026-12-15', newId: () => 'unused', hash: async () => 'unused' },
+      })),
+  };
+});
 
 function deviceLanguage(languageCode: string): void {
   jest.mocked(useLocales).mockReturnValue([{ languageCode } as Locale]);
@@ -47,6 +66,7 @@ describe('App month', () => {
 
       expect(screen.getByText(after)).toBeOnTheScreen();
       expect(screen.queryByText(before)).toBeNull();
+      expect(await screen.findByText('0 ₫')).toBeOnTheScreen();
       await view.unmount();
     }
   });

@@ -1,47 +1,175 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { SectionList, StyleSheet, Text, View } from 'react-native';
 
-import type { Strings } from '../../shared/i18n/strings';
-import { colors } from '../../shared/ui/tokens';
+import { ledgerCopy } from '../../shared/i18n/ledgerCopy';
+import { strings } from '../../shared/i18n/strings';
+import type { EntryKind } from '../../shared/rules/entry';
+import { formatAmountDigits } from '../../shared/rules/formatAmount';
+import { formatDayLabel } from '../../shared/rules/formatDayLabel';
+import { formatMonth } from '../../shared/rules/formatMonth';
+import type { Language } from '../../shared/rules/language';
+import type { LocalDate, LocalMonth } from '../../shared/rules/localDate';
+import { Button } from '../../shared/ui/Button';
+import { KindToggle } from '../../shared/ui/KindToggle';
+import { colors, fontSize, fontWeight, radius, spacing } from '../../shared/ui/tokens';
+import { TransactionRow } from '../../shared/ui/TransactionRow';
+import { groupByDay, type DayGroup } from './dayGroups';
+import type { LedgerEntry, LedgerPort } from './ports';
+import { useLedgerMonth, type LedgerView } from './useLedgerMonth';
 
 export type LedgerScreenProps = {
-  readonly strings: Strings;
-  readonly monthLabel: string;
+  readonly port: LedgerPort;
+  readonly month: LocalMonth;
+  /** Local today; the day labels are computed from it at each render. */
+  readonly today: LocalDate;
+  readonly language: Language;
+  readonly kind: EntryKind;
+  readonly onKindChange: (kind: EntryKind) => void;
 };
+
+const UNIT = '₫';
+
+function amountText(value: number, language: Language): string {
+  return `${formatAmountDigits(value, language)} ${UNIT}`;
+}
 
 function FoldedMark() {
   return (
-    <View
-      testID="ledger-mark"
-      style={styles.mark}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <View testID="ledger-mark" style={styles.mark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.markBack} />
       <View style={styles.markFront} />
     </View>
   );
 }
 
-export function LedgerScreen({ strings, monthLabel }: LedgerScreenProps) {
+function StateMessage({ view, language }: { view: LedgerView; language: Language }) {
+  const copy = ledgerCopy[language];
+  switch (view.status) {
+    case 'opening':
+      return <Text style={styles.message}>{copy.opening}</Text>;
+    case 'reading':
+      return <Text style={styles.message}>{copy.reading}</Text>;
+    case 'failed':
+      return (
+        <View style={styles.problem}>
+          <Text style={styles.error}>{copy.failed}</Text>
+          <Button label={copy.retry} onPress={view.retry} />
+        </View>
+      );
+    case 'read-error':
+      return (
+        <View style={styles.problem}>
+          <Text style={styles.error}>{copy.readError}</Text>
+          <Button label={copy.retry} onPress={view.retry} />
+        </View>
+      );
+    case 'too-new':
+      return <Text style={[styles.error, styles.problem]}>{copy.tooNew}</Text>;
+    case 'closed':
+      return <Text style={[styles.error, styles.problem]}>{copy.closed}</Text>;
+    case 'stored-value-problem':
+      return (
+        <View style={styles.problem}>
+          <Text style={styles.error}>{copy.storedValueProblem}</Text>
+          <Text style={styles.ids}>{view.ids.join(', ')}</Text>
+        </View>
+      );
+    default:
+      return null;
+  }
+}
+
+function Summary({
+  view,
+  language,
+  kind,
+  onKindChange,
+}: {
+  view: Extract<LedgerView, { status: 'month' | 'overflow' }>;
+  language: Language;
+  kind: EntryKind;
+  onKindChange: (kind: EntryKind) => void;
+}) {
+  const copy = ledgerCopy[language];
   return (
-    <View style={styles.screen}>
+    <View style={styles.summary}>
+      <View style={styles.summaryGlow} />
+      <KindToggle
+        options={[
+          { value: 'expense', label: strings[language].spent },
+          { value: 'income', label: copy.income },
+        ]}
+        value={kind}
+        onChange={onKindChange}
+        surface="navy"
+        label={copy.kindGroup}
+      />
+      {view.status === 'month' ? (
+        <Text style={styles.amount}>
+          {formatAmountDigits(kind === 'income' ? view.totals.income : view.totals.expense, language)}
+          <Text style={styles.unit}> {UNIT}</Text>
+        </Text>
+      ) : (
+        <Text style={styles.overflow}>{copy.overflow}</Text>
+      )}
+    </View>
+  );
+}
+
+function DayHeader({ group, today, language }: { group: DayGroup; today: LocalDate; language: Language }) {
+  const label = formatDayLabel(group.date, today, language);
+  const sum = group.sum === null ? null : amountText(group.sum, language);
+  return (
+    <View style={styles.dayHeader} accessible accessibilityLabel={sum === null ? label : `${label}, ${sum}`}>
+      <View style={styles.dayHeaderText} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={styles.dayLabel}>{label}</Text>
+        {sum === null ? null : <Text style={styles.daySum}>{sum}</Text>}
+      </View>
+    </View>
+  );
+}
+
+export function LedgerScreen({ port, month, today, language, kind, onKindChange }: LedgerScreenProps) {
+  const view = useLedgerMonth(port, month);
+  const showsMonth = view.status === 'month';
+  const sections = showsMonth
+    ? groupByDay(view.entries, kind).map((group) => ({ key: group.date, group, data: group.rows }))
+    : [];
+
+  const header = (
+    <View>
       <View style={styles.top}>
         <FoldedMark />
         <Text style={styles.month} accessibilityRole="header">
-          {monthLabel}
+          {formatMonth(month, language)}
         </Text>
       </View>
-
-      <View style={styles.summary}>
-        <View style={styles.summaryGlow} />
-        <Text style={styles.summaryLabel}>{strings.spent}</Text>
-        <Text style={styles.amount}>
-          0<Text style={styles.unit}> ₫</Text>
-        </Text>
-      </View>
-
-      <Text style={styles.empty}>{strings.emptyHistory}</Text>
+      {view.status === 'month' || view.status === 'overflow' ? (
+        <Summary view={view} language={language} kind={kind} onKindChange={onKindChange} />
+      ) : (
+        <StateMessage view={view} language={language} />
+      )}
     </View>
+  );
+
+  return (
+    <SectionList<LedgerEntry, { key: string; group: DayGroup; data: readonly LedgerEntry[] }>
+      testID="ledger-list"
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      sections={sections}
+      keyExtractor={(entry) => entry.id}
+      stickySectionHeadersEnabled={false}
+      ListHeaderComponent={header}
+      ListEmptyComponent={showsMonth ? <Text style={styles.empty}>{strings[language].emptyHistory}</Text> : null}
+      renderSectionHeader={({ section }) => <DayHeader group={section.group} today={today} language={language} />}
+      renderItem={({ item }) => (
+        <TransactionRow
+          testID={`transaction-row-${item.id}`}
+          entry={{ kind: item.kind, category: item.categoryCode, description: item.description, amount: item.amount }}
+          language={language}
+        />
+      )}
+    />
   );
 }
 
@@ -49,8 +177,11 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.canvas,
-    paddingHorizontal: 18,
+  },
+  content: {
+    paddingHorizontal: spacing.screenSide,
     paddingTop: 12,
+    paddingBottom: 24,
   },
   top: {
     flexDirection: 'row',
@@ -90,8 +221,10 @@ const styles = StyleSheet.create({
   },
   summary: {
     marginTop: 16,
-    padding: 20,
-    borderRadius: 24,
+    paddingTop: spacing.summaryPaddingTop,
+    paddingHorizontal: spacing.summaryPaddingHorizontal,
+    paddingBottom: spacing.summaryPaddingBottom,
+    borderRadius: radius.summary,
     overflow: 'hidden',
     backgroundColor: colors.summary,
   },
@@ -105,11 +238,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.summaryGlow,
     opacity: 0.6,
   },
-  summaryLabel: {
-    color: colors.summaryLabel,
-    fontSize: 14,
-    fontWeight: '600',
-  },
   amount: {
     marginTop: 6,
     color: colors.summaryAmount,
@@ -120,6 +248,52 @@ const styles = StyleSheet.create({
   unit: {
     fontSize: 20,
     fontWeight: '700',
+  },
+  overflow: {
+    marginTop: 6,
+    color: colors.overOnNavy,
+    fontSize: fontSize.row,
+    fontWeight: fontWeight.semibold,
+  },
+  message: {
+    marginTop: 28,
+    color: colors.secondaryText,
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  problem: {
+    marginTop: 28,
+    gap: 12,
+  },
+  error: {
+    color: colors.error,
+    fontSize: fontSize.row,
+  },
+  ids: {
+    color: colors.mainText,
+    fontSize: fontSize.body,
+  },
+  dayHeader: {
+    marginTop: 18,
+    minHeight: 43,
+    justifyContent: 'center',
+  },
+  dayHeaderText: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dayLabel: {
+    color: colors.mainText,
+    fontSize: fontSize.sectionTitle,
+    fontWeight: fontWeight.bold,
+  },
+  daySum: {
+    color: colors.secondaryText,
+    fontSize: fontSize.label,
+    fontVariant: ['tabular-nums'],
   },
   empty: {
     marginTop: 28,
