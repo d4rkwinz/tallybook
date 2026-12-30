@@ -2,9 +2,22 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import { createDatabaseOpener, type DatabaseOpener, type OpenerState } from './openDatabase';
+import type { SqlDriver } from './sqlite/driver';
 import { createCachedFactory } from './testing/cachedFactory';
 import { createFaultFactory } from './testing/faultDriver';
 import { makeTempDir, type TempDir } from './testing/tempDir';
+
+// ledgerDatabase() (in ledgerDatabase.ts) opens 'tallybook.db' through the expo driver; here that
+// name opens a node:sqlite file in the test's directory instead.
+const mockOpened: string[] = [];
+let mockDir = '';
+jest.mock('./sqlite/expoDriver', () => ({
+  openExpoDriver: async (name: string) => {
+    mockOpened.push(name);
+    const { openNodeDriver } = jest.requireActual('./testing/nodeDriver');
+    return openNodeDriver(jest.requireActual('node:path').join(mockDir, name));
+  },
+}));
 
 let tmp: TempDir;
 
@@ -149,4 +162,45 @@ it('opens a missing or empty file as new and keeps a version 1 database', async 
   expect(factory.drivers[0].calls.filter((call) => /^(BEGIN|CREATE)/.test(call))).toEqual([]);
   await kept.close();
   expect(kept.getState().status).toBe('closed');
+});
+
+it('ledgerDatabase returns one opener per JavaScript context', async () => {
+  mockDir = tmp.path;
+  mockOpened.length = 0;
+  const key = '__tallybookLedgerDatabase';
+  delete (globalThis as Record<string, unknown>)[key];
+
+  // The module is evaluated twice, as a reload would do, in one JavaScript context.
+  let first: DatabaseOpener | undefined;
+  let second: DatabaseOpener | undefined;
+  jest.isolateModules(() => {
+    const module: typeof import('./ledgerDatabase') = require('./ledgerDatabase');
+    first = module.ledgerDatabase();
+    expect(module.ledgerDatabase()).toBe(first);
+  });
+  jest.isolateModules(() => {
+    const module: typeof import('./ledgerDatabase') = require('./ledgerDatabase');
+    second = module.ledgerDatabase();
+  });
+  if (!first || !second) throw new Error('no opener');
+  expect(second).toBe(first);
+  expect((globalThis as Record<string, unknown>)[key]).toBe(first);
+
+  // Two overlapping saves through the two references run one after another.
+  const save = (id: string) => (d: SqlDriver) =>
+    d.run(
+      "INSERT INTO entry VALUES (?, (SELECT coalesce(max(seq), 0) + 1 FROM entry), 'expense', 45000, 'VND', 'food', '2027-05-19', '', 0, 1)",
+      [id],
+    );
+  const [a, b] = await Promise.all([first.write(save('e-a')), second.write(save('e-b'))]);
+  expect(a.status).toBe('committed');
+  expect(b.status).toBe('committed');
+  expect(mockOpened).toEqual(['tallybook.db']);
+  expect(await first.read((d) => d.all('SELECT id, seq FROM entry ORDER BY seq'))).toEqual([
+    { id: 'e-a', seq: 1 },
+    { id: 'e-b', seq: 2 },
+  ]);
+
+  await first.close();
+  delete (globalThis as Record<string, unknown>)[key];
 });
