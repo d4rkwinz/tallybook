@@ -21,6 +21,13 @@
 
 - [x] 3.1 `docs/context.md` (the owner decisions of 2026-12-31, passed on by the coordinating agent: the buttons ‹ and ›; D8, D10 and D11 of the answer "Đồng ý tất cả" on the departures; L1, L2, L3, L9 and L10 of the answer "Đồng ý tất cả" on the step 3 list; lead defaults 1, 2, 4, 5, 10 and 13 to 18, 3, 6 and 11 narrowed, 7, 8, 9 and 12 retired), `README.md`, `.dev/project.md`; `docs/setup.md` is not touched (the device steps come with 3b) · Check: criterion `docs-digest`
 
+## 4. Early review (findings of 2026-12-31)
+
+- [x] 4.1 Test first, then one slot of at least 48 dp above the Ledger in `src/app/AppShell.tsx` for the notice and the link, empty and hidden from TalkBack otherwise; the two-line case read from the styles in design.md · Check: the slot tests of `src/app/App.navigation.outcome.test.tsx`; the device session of record-entry-date for three quick taps
+- [x] 4.2 Test first, then `followCurrentMonth` clears the notice when it lets go of a held month, and only then · Check: `src/app/navigation.test.ts`, `src/app/App.navigation.outcome.test.tsx`
+- [x] 4.3 Test first, then the outcome month is compared with the later of the month of `readToday()` and the rendered current month; lead default 10, the spec delta and design.md say so · Check: `outcome-stale-today`, fault 12 and the new whole-App test
+- [x] 4.4 `docs/context.md`: D10 in the words the owner was asked, the slot in lead default 5 and the departures, and that Jest measures no layout; `docs/setup.md` unchanged · Check: criterion `docs-digest`
+
 ---
 
 ## Notes
