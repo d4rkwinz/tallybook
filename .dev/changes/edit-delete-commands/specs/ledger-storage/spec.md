@@ -27,6 +27,18 @@ The system SHALL provide `updateEntry({ operationId, entryId, expectedRevision, 
 - WHEN the same update command is sent again after it committed
 - THEN the result is committed with `replayed: true`, and the rows and the receipt count are unchanged
 
+#### Scenario: Two commands at once
+- WHEN two commands for one entry at revision 1 start together with different operation IDs (an update and a delete, or two updates)
+- THEN exactly one commits and the other answers `stale`, with one receipt of those operations; two updates with the same operation ID started together answer `replayed: false` and `replayed: true` with one receipt
+
+#### Scenario: Unchanged update
+- WHEN an update carries the stored amount, category, date and note
+- THEN it commits with the revision plus 1 and one receipt
+
+#### Scenario: Note in NFD
+- WHEN an update carries its note in NFD, and the same command is sent again with the NFC text under the same operation ID
+- THEN the note is stored as typed in NFD, and the second answer is committed with `replayed: true`
+
 ### Requirement: Delete an entry once per operation ID
 The system SHALL provide `deleteEntry({ operationId, entryId, expectedRevision })`, which reads the receipt first, refuses `gone` and `stale` as update does, then runs one `DELETE FROM entry` whose `driver.run` `changes` must be 1, and inserts the receipt `delete-entry` in the same transaction. The row SHALL be removed for good, and the receipt SHALL keep the entry ID as `resultId`. A delete SHALL NOT check the clock or a month total.
 
@@ -37,6 +49,10 @@ The system SHALL provide `deleteEntry({ operationId, entryId, expectedRevision }
 #### Scenario: Second delete with a new ID
 - WHEN the entry is already gone and a delete with a new operation ID is sent
 - THEN the result is not-committed `gone` and no receipt is written
+
+#### Scenario: Replays after a delete
+- WHEN an entry was updated and then deleted, and the update command and the create command are sent again
+- THEN each answers committed with `replayed: true`, `entry: null` and `reason: 'deleted'`, and nothing is written
 
 ### Requirement: Edit commands are atomic under faults and kills
 For update and delete, the system SHALL end every write in one of three states. A fault in `BEGIN`, in the write or in the receipt insert SHALL leave the state before with not-committed. `COMMIT` throwing before it runs SHALL leave the state before with `unknown`, and a resolve SHALL answer not-committed. `COMMIT` throwing after it ran SHALL leave the state after with `unknown`, and a resolve SHALL answer committed with `sameCommand: true`. A write that resolves without running SHALL give not-committed `storage-error` and no receipt. A kill before `COMMIT` SHALL leave the state before, and a kill after `COMMIT` SHALL leave the state after with one receipt.

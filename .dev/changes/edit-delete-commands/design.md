@@ -51,6 +51,26 @@ The digest text is `['delete-entry', 1, entryId, expectedRevision]`. Steps 1 and
 - A new ID on a row already gone answers `gone` and writes no receipt, because no row was removed by that operation.
 - `stale` and `gone` carry no entry data.
 
+### Overlap, replays after a delete, an unchanged update and NFD (rev 2)
+
+Run on the stand-in (Node 24.24.0, one worker), each as the criteria ask:
+
+- Two commands for one entry at revision 1, started together with different operation IDs (an update and a delete, or two updates): the queue runs them one after the other, the first commits, the second reads revision 2 and answers `stale`. One receipt of those operations.
+- Two updates with the same operation ID started together: the first commits with `replayed: false`, the second finds its receipt and answers `replayed: true`. One receipt.
+- After a delete, the earlier update command sent again to `updateEntry`, and the create command sent again to `createEntry`, find their receipts and answer `committed`, `replayed: true`, `entry: null`, `reason: 'deleted'`, and write nothing.
+- **An update whose amount, category, date and note equal the stored ones commits: revision plus 1 and one receipt.** The command is an operation with its own receipt, so it is not skipped; whether to send it is the form's choice (edit-delete-screens). Settled here as a lead default; design step 6 already raised the revision on every update.
+- A note in NFD is stored as typed. The digest text uses NFC, so the same command with the NFC text under the same operation ID answers `replayed: true` with the NFD entry.
+
+### No cast for the decided results (rev 2)
+
+The stand-in reused `Answer` for edits and needed a cast in `createEntry`. The code uses `class Answer<R> { constructor(readonly result: R) {} }` with two subclasses: `CreateAnswer extends Answer<SaveResult>`, thrown by `createEntry` and by the helpers it shares (`device`, `nextSeq`, the total check), and `EditAnswer extends Answer<EditResult>`, thrown by the edit steps. `createEntry` accepts only `CreateAnswer`; the edits accept both, since every `SaveResult` refusal is an `EditResult` one. No cast.
+
+### The suite and the type check (rev 2)
+
+- New shared cases are appended after the last case of `SHARED_CASES`, so that `shared-cases-kept` sees no removed line and no line added inside the existing cases.
+- `update-move-month` uses the F1 of `docs/delivery.md` (no April entry), not the F1 of the listing case, which has 7,000 in April.
+- `src/data/commandResolve.types.test.ts` holds a `// @ts-expect-error` above a committed `CommandResolve` without `sameCommand`. `npm run typecheck` judges it (fault 7 of `money-mutants`): on the stand-in it exits 0 with the field required and 2 (TS2578) with `sameCommand?:`. The file also has one Jest test, so that Jest accepts it.
+
 ### `resolveCommand` and `resolveOperation(operationId, command?)`
 
 `resolveCommand(command)` takes an update or a delete command. It hashes the command and reads the receipt in a read job. It answers `not-committed` without a receipt. With a receipt it answers `committed` with `sameCommand: receipt.commandType === type && receipt.commandDigest === digest`, plus `readOutcome(resultId)`. A hash or read failure answers `unknown`. Its result type `CommandResolve` makes `sameCommand` required (critique S8).
