@@ -1,7 +1,7 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
 
-import { entryCopy } from '../../shared/i18n/entryCopy';
+import { categoryGroupCopy, entryCopy } from '../../shared/i18n/entryCopy';
 import { entryFormCopy } from '../../shared/i18n/entryFormCopy';
 import { ledgerCopy } from '../../shared/i18n/ledgerCopy';
 import { parseAmount } from '../../shared/rules/amount';
@@ -13,6 +13,7 @@ import { Button } from '../../shared/ui/Button';
 import { CategoryPicker } from '../../shared/ui/CategoryPicker';
 import { KindToggle } from '../../shared/ui/KindToggle';
 import { LabelledInput } from '../../shared/ui/LabelledInput';
+import { textStyles } from '../../shared/ui/textStyles';
 import { colors, focusOutline } from '../../shared/ui/tokens';
 import { AMOUNT_MESSAGES, NOTE_MESSAGES, REASON_MESSAGES, isLocked, type DraftState, type Phase } from './draftPhases';
 import type { DraftStore } from './draftStore';
@@ -198,7 +199,13 @@ export function EntryForm({ store, port, language, today, onBack, keyboardOffset
           </Text>
         ) : null}
         {fields.kind === 'expense' ? (
-          <CategoryPicker language={language} value={fields.category} onChange={(category) => store.edit({ category })} disabled={locked} />
+          <View style={styles.category}>
+            {/* The prototype's label; the radio group carries the same name, so TalkBack reads it once, there. */}
+            <Text style={textStyles.fieldLabel} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {categoryGroupCopy[language]}
+            </Text>
+            <CategoryPicker language={language} value={fields.category} onChange={(category) => store.edit({ category })} disabled={locked} />
+          </View>
         ) : null}
         <Text testID="entry-date" style={styles.date}>
           {formDateText(date, today, language)}
@@ -252,6 +259,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700', color: colors.mainText, marginLeft: 8 },
   content: { padding: 16, gap: 16 },
   parsed: { color: colors.secondaryText, fontSize: 15 },
+  category: { gap: 8 },
   date: { color: colors.mainText, fontSize: 16 },
   message: { color: colors.error, fontSize: 15 },
   pending: { color: colors.secondaryText, fontSize: 15 },

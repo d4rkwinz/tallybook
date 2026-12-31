@@ -1,6 +1,6 @@
 # Tasks: record-entry-form
 
-## Progress: [4/13]
+## Progress: [12/13]
 
 ## 1. Store and phases
 
