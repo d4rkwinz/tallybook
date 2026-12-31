@@ -22,7 +22,8 @@ None.
 ## Errors and Edge Cases
 - A test that never ends fails at 30 s with Jest's timeout message (`limit-holds`).
 - With `testTimeout` removed, the 6 s test fails at 5000 ms (`limit-needed`), and `limit-holds` fails (both tests fail at 5000 ms).
-- With a much larger value (600000 tried), the fixture's Jest process is killed at 60 s and `limit-holds` fails.
+- With a much larger value (600000 tried), the fixture's Jest process is killed at 120 s and `limit-holds` fails.
+- A change to an existing file under `.github/`, `scripts/` or `src/testing/` fails `nothing-weakened`; a new file there (the fixture) is allowed.
 - A test with its own limit (30_000, 90_000, 120_000) is not affected; hooks without their own limit get 30 s.
 - Fake-timer tests do not read `testTimeout`.
 
@@ -49,7 +50,7 @@ None.
 | Risk | Mitigation |
 |------|------------|
 | A later removal of the limit is caught only by red CI | Lead default 3, recorded in the decision log |
-| `limit-holds` takes about 43 s against a 60 s bound | A kill at 60 s is reported as such |
+| `limit-holds` takes 38 to 66 s (tester, ambient and added load) against a 120 s bound | A kill at 120 s is reported as such |
 | Merge conflict in `package.json` on a pinned branch | Take main's `jest` block unchanged |
 
 ## Open Questions
