@@ -198,6 +198,13 @@ What each step measures, and what the platform does to the result:
 | The process ends on a swipe from recents | `pidof` before and after, once `dumpsys activity recents` shows the task gone (the swipe is repeated up to 3 times) | If the task is gone and the platform keeps the process, the swipe-away copy is untrue for this build: the criterion fails and the copy must name Force stop in a new revision; that is a defect of the copy, not of the measurement |
 | The clock moves over a month end | Screenshots of the month and the form's date, in the year of the Mac's date, the epoch computed for `persist.sys.timezone` | `cmd alarm set-time` or Settings by hand; either way counts and is recorded. The resync after automatic time is a recorded cleanup step, not judged; the session length decides nothing |
 
+Notes from the rehearsal on the emulator. They are ways to carry out the criteria above and change none of them:
+
+- **Vietnamese Telex input.** With the device in Vietnamese the keyboard is a Telex keyboard, and `adb shell input text` goes through it: the letters compose, so `cafe-sang` arrives as `càe-sang`. Type the note as `caffe-sang` (a doubled f undoes the mark and leaves one f). Type `luong-thang` as it is, then read the note field in a dump or a screenshot before the tap on Lưu, and type it again if a letter composed.
+- **Swipe from recents.** On the launcher of the Pixel_API_36 image a card is dismissed by a short fling of about 80 ms (`adb -s $S shell input swipe <x> <y1> <x> <y2> 80`). A swipe of 200 to 500 ms drags the card or opens another screen, so a repeat uses a shorter duration, not a longer one.
+- **Recreation on a font size change.** For the activity in the foreground the events buffer can write `wm_relaunch_resume_activity` (with the font-scale bit in its flags) instead of `wm_create_activity` or `wm_relaunch_activity`. That line also means the activity was recreated.
+- **The clock with the app in the foreground.** The Ledger reads local today again at its next minute timer: after a jump of the wall clock with the app in the foreground, the new day or month shows within about 60 s. A return from Home shows it at once. A foreground check therefore waits up to 60 s (poll every few seconds) before it records what the screen shows.
+
 ## Known limitations
 
 - The English copy ("Spent", "No transactions.", "December 2026") is a draft until the owner approves the translated copy before release.
