@@ -55,3 +55,9 @@ export const ledgerStalledCopy: Readonly<Record<Language, string>> = {
   vi: 'Việc đọc vẫn chưa xong. Hãy vuốt Sổ Kỳ khỏi danh sách ứng dụng gần đây, rồi mở lại.',
   en: 'Reading has not finished. Swipe Tallybook away from recent apps, then open it again.',
 };
+
+/** Below the stall line while a held refresh still shows the amounts of an earlier read. */
+export const ledgerOldAmountsCopy: Readonly<Record<Language, string>> = {
+  vi: 'Số đang hiện có thể là số cũ.',
+  en: 'The amounts shown may be old.',
+};
