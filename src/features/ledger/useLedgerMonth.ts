@@ -17,7 +17,14 @@ import type {
 // snapshot is shown only while its read key is current: the key changes with
 // the month, with each entry into ready and with each read retry, so a late
 // result, a result from before the opener left ready and a result for another
-// month are all dropped.
+// month are all dropped. A change of `refresh` reads the same month again
+// without changing the key, so what the month shows stays until the new reads
+// settle and their outcome replaces it; a newer read drops an older one. A read
+// of the shown month that has not settled STALL_MS after it started is flagged
+// as stalled until it settles or is dropped; its timer is cleared with it.
+
+/** How long a read of the shown month may run before the Ledger advises a way out. */
+export const STALL_MS = 15_000;
 
 export type LedgerTotals = { readonly expense: number; readonly income: number };
 
@@ -100,10 +107,15 @@ function sameState(a: LedgerOpenerState, b: LedgerOpenerState): boolean {
 
 type Tracked = { readonly opener: LedgerOpenerState; readonly entries: number };
 
-export function useLedgerMonth(port: LedgerPort, month: LocalMonth): LedgerView {
+/** The view and whether the current read of the shown month has stalled. */
+export type LedgerMonthState = { readonly view: LedgerView; readonly stalled: boolean };
+
+export function useLedgerMonth(port: LedgerPort, month: LocalMonth, refresh = 0): LedgerMonthState {
   const [tracked, setTracked] = useState<Tracked>(() => ({ opener: port.getState(), entries: 0 }));
   const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<{ key: string; outcome: ReadOutcome } | null>(null);
+  // The read (key and refresh) whose stall timer fired; it counts only while it is the current read.
+  const [stalledRead, setStalledRead] = useState<string | null>(null);
   const retryPending = useRef(false);
 
   useEffect(() => {
@@ -123,19 +135,33 @@ export function useLedgerMonth(port: LedgerPort, month: LocalMonth): LedgerView 
 
   const ready = tracked.opener.status === 'ready';
   const key = ready ? `${month}|${tracked.entries}|${attempt}` : null;
+  // refresh is not part of the key, so a refresh keeps the snapshot of the key.
+  const read = key === null ? null : `${key}#${refresh}`;
 
   useEffect(() => {
-    if (key === null) return undefined;
+    if (key === null || read === null) return undefined;
+    // The cleanup drops this read: a newer read, a new key, the opener leaving ready or an unmount.
     let current = true;
+    setStalledRead(null);
+    // A snapshot of another key never comes back: a month shown before and
+    // shown again with a new refresh shows reading, not its old total.
+    setSnapshot((shown) => (shown !== null && shown.key !== key ? null : shown));
     const list = settledRead(() => port.repository.listMonth(month));
     const totals = settledRead(() => port.repository.monthTotals(month));
+    const stall = setTimeout(() => {
+      if (current) setStalledRead(read);
+    }, STALL_MS);
     void Promise.all([list, totals]).then(([listResult, totalsResult]) => {
-      if (current) setSnapshot({ key, outcome: combineReads(listResult, totalsResult) });
+      clearTimeout(stall);
+      if (!current) return;
+      setSnapshot({ key, outcome: combineReads(listResult, totalsResult) });
+      setStalledRead(null);
     });
     return () => {
       current = false;
+      clearTimeout(stall);
     };
-  }, [key, month, port]);
+  }, [key, read, month, port]);
 
   const retryOpen = useCallback(() => {
     if (retryPending.current) return;
@@ -147,7 +173,18 @@ export function useLedgerMonth(port: LedgerPort, month: LocalMonth): LedgerView 
     setAttempt((value) => value + 1);
   }, []);
 
-  switch (tracked.opener.status) {
+  const view = viewOf(tracked.opener, snapshot, key, retryOpen, retryRead);
+  return { view, stalled: read !== null && stalledRead === read };
+}
+
+function viewOf(
+  opener: LedgerOpenerState,
+  snapshot: { readonly key: string; readonly outcome: ReadOutcome } | null,
+  key: string | null,
+  retryOpen: () => void,
+  retryRead: () => void,
+): LedgerView {
+  switch (opener.status) {
     case 'opening':
       return { status: 'opening' };
     case 'failed':

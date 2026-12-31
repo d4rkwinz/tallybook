@@ -4,7 +4,7 @@
 
 Tallybook (Vietnamese name Sổ Kỳ) is a personal spending ledger with a monthly budget, analysis and recurring fees. It ships in Vietnamese and English.
 
-**Current state: first Android slice.** The repository holds product, design, architecture and data documents, the approved HTML prototype, and an Expo app that builds a debug APK and opens the Ledger of the current month in Vietnamese or English. The Ledger shows the entries of the storage layer in `src/data` (expo-sqlite, migration 1, create, resolve and month reads) by day; recording entries and the other screens are not built. See [README.md](../README.md) for the document map and [docs/setup.md](../docs/setup.md) for the toolchain and commands.
+**Current state: first Android slice.** The repository holds product, design, architecture and data documents, the approved HTML prototype, and an Expo app that builds a debug APK and opens the Ledger of the current month in Vietnamese or English. The Ledger shows the entries of the storage layer in `src/data` (expo-sqlite, migration 1, create, resolve and month reads) by day, reads the month again in place when asked (refresh), announces its state and total through polite live regions and advises swiping the app away after a read error or a read held for 15 s; the kit holds the category picker for the coming entry form. Recording entries and the other screens are not built. See [README.md](../README.md) for the document map and [docs/setup.md](../docs/setup.md) for the toolchain and commands.
 
 ## Tech Stack
 
