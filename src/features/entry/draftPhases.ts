@@ -1,7 +1,7 @@
 import { parseAmount, type AmountError } from '../../shared/rules/amount';
 import { checkCategoryForKind, checkDescription, type CategoryCode, type EntryKind } from '../../shared/rules/entry';
 import type { Language } from '../../shared/rules/language';
-import { monthOf, type LocalDate, type LocalMonth } from '../../shared/rules/localDate';
+import { isFutureDate, monthOf, type LocalDate, type LocalMonth } from '../../shared/rules/localDate';
 import type {
   EntryCommand,
   EntryOpenerStatus,
@@ -14,9 +14,9 @@ import type {
 
 // The draft's phase by event, as one pure function: the table "Phase by event"
 // of the record-entry-form design. It reads no clock and no storage; the store
-// passes the opener state and today read at the press, and the ID source,
-// which this function calls only where the table makes an ID. The store runs
-// the call it returns.
+// passes the opener state at the press, the source of today (read at a first
+// edit, at Save and at a `future` answer) and the ID source, which this function
+// calls only where the table makes an ID. The store runs the call it returns.
 
 export const PHASES = [
   'none',
@@ -78,7 +78,10 @@ export type InFlight = { readonly call: Call['call']; readonly operationId: stri
 export type DraftState = {
   readonly phase: Phase;
   readonly fields: DraftFields;
-  /** The date the form shows once a field was edited; null while it follows local today. */
+  /**
+   * The date the form shows once a field was edited; null while it follows local today. It is
+   * the date of the command that Save sends, and in a locked phase the date of the command in flight.
+   */
   readonly shownDate: LocalDate | null;
   readonly operationId: string | null;
   /** The last command sent; a retry sends it again unchanged. */
@@ -419,6 +422,13 @@ function save(state: DraftState, opener: EntryOpenerStatus, language: Language, 
   if (!checked.ok) {
     return nothing({ ...state, phase: 'refused', lateAs: null, notice: checked.notice, openerAtPress: null, left: false });
   }
+  // Save sends the date the form shows. One that has not come yet (local today moved back)
+  // sends nothing: the form shows today from now on, and the next Save sends that.
+  const today = sources.readToday();
+  const date = state.shownDate ?? today;
+  if (isFutureDate(date, today)) {
+    return nothing({ ...state, phase: 'refused', shownDate: today, lateAs: null, notice: { kind: 'refusal', reason: 'future' }, openerAtPress: null, left: false });
+  }
   if (opener !== 'ready') {
     return nothing({ ...state, openerAtPress: opener, left: false });
   }
@@ -429,13 +439,12 @@ function save(state: DraftState, opener: EntryOpenerStatus, language: Language, 
       return nothing({ ...state, phase: 'idError', operationId: null, lateAs: null, notice: null, left: false });
     }
   }
-  const today = sources.readToday();
   const command: EntryCommand = {
     operationId,
     kind: state.fields.kind,
     amount: checked.amount,
     categoryCode: checked.categoryCode,
-    localDate: today,
+    localDate: date,
     description: state.fields.note,
   };
   return {
@@ -447,7 +456,7 @@ function save(state: DraftState, opener: EntryOpenerStatus, language: Language, 
       renew: false,
       reusedId: state.renew || state.operationId === null ? false : state.reusedId,
       left: false,
-      shownDate: today,
+      shownDate: date,
       inFlight: { call: 'create', operationId },
       lateAs: null,
       notice: null,
@@ -505,7 +514,7 @@ function matches(state: DraftState, call: Call['call'], operationId: string): bo
   return state.inFlight !== null && state.inFlight.call === call && state.inFlight.operationId === operationId;
 }
 
-function created(state: DraftState, operationId: string, result: EntrySaveResult): Step {
+function created(state: DraftState, operationId: string, result: EntrySaveResult, sources: DraftSources): Step {
   if (!matches(state, 'create', operationId)) {
     return nothing(state);
   }
@@ -534,6 +543,8 @@ function created(state: DraftState, operationId: string, result: EntrySaveResult
         notice: result.ids === undefined ? { kind: 'refusal', reason } : { kind: 'refusal', reason, ids: result.ids },
         retryableInARow: 0,
         unknownInARow: 0,
+        // The storage found the date in the future: the form moves to today, which the next Save sends.
+        ...(reason === 'future' ? { shownDate: sources.readToday() } : {}),
       });
     }
   }
@@ -644,7 +655,7 @@ export function step(state: DraftState, event: DraftEvent, sources: DraftSources
     case 'tryAgain':
       return tryAgain(state, event.opener, sources);
     case 'created':
-      return created(state, event.operationId, event.result);
+      return created(state, event.operationId, event.result, sources);
     case 'resolved':
       return resolved(state, event.operationId, event.result);
     case 'reopened':

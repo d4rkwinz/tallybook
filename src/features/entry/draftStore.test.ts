@@ -288,8 +288,9 @@ describe('draft store', () => {
     // A committed without an entry writes the month of the stored command.
     {
       const { store, fake, today } = setup();
-      typed(store);
+      // Typed on 2027-06-01: the command, and so the month, carries the date the form shows.
       today.value = date('2027-06-01');
+      typed(store);
       store.edit({ kind: 'income' });
       store.save('vi');
       await answerCreate(fake, { status: 'committed', replayed: false, entry: null, reason: 'deleted' });
@@ -338,12 +339,22 @@ describe('draft store', () => {
     expect(fake.creates).toHaveLength(4);
     expect(store.getState()).toMatchObject({ phase: 'editing', openerAtPress: 'failed' });
 
-    // Today is read at the press: a form opened before midnight saves with the date of the press.
+    // Today is read at the press: a form typed before midnight saves with the date it shows,
+    // and a shown date after today at the press sends nothing and moves the form to today.
     fake.status = 'ready';
     today.value = date('2027-05-22');
     store.save('vi');
-    expect(last(fake.creates).localDate).toBe('2027-05-22');
+    expect(last(fake.creates).localDate).toBe('2027-05-21');
+    expect(store.getState().shownDate).toBe('2027-05-21');
+    await answerCreate(fake, { status: 'committed', replayed: false, entry: ENTRY });
+    typed(store);
     expect(store.getState().shownDate).toBe('2027-05-22');
+    today.value = date('2027-05-21');
+    store.save('vi');
+    expect(fake.creates).toHaveLength(5);
+    expect(store.getState()).toMatchObject({ phase: 'refused', shownDate: '2027-05-21', notice: { kind: 'refusal', reason: 'future' } });
+    store.save('vi');
+    expect(last(fake.creates).localDate).toBe('2027-05-21');
   });
 
   it('pins the shown date at the first edit and keeps it until the press', () => {

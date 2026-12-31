@@ -216,7 +216,8 @@ export function AppShell({ port, store, language, today, readToday }: AppShellPr
                 {copy.bannerAdvice}
               </Text>
             ) : null}
-            {banner !== 'saving' ? <Button label={copy.bannerOpen} variant="secondary" onPress={openAdd} /> : null}
+            {/* Every banner opens the draft again; while it is unsettled that is the same locked form as the Add tab. */}
+            <Button label={copy.bannerOpen} variant="secondary" onPress={openAdd} />
           </View>
         ) : null}
         {/* One slot above the Ledger, always there, so that the first ‹ from the

@@ -146,6 +146,9 @@ export function EntryForm({ store, port, language, today, onBack, keyboardOffset
   }
 
   function save() {
+    // The date on the screen is the date sent: a press that reaches a date this render did not
+    // show (a tap before React rendered an earlier refusal that moved the date) does nothing.
+    if ((store.getState().shownDate ?? today) !== date) return;
     store.save(language);
     const after = store.getState();
     if (after.phase === 'refused' && after.notice?.kind === 'fields') {
