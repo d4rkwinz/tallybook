@@ -1,0 +1,45 @@
+{
+  "criteria": [
+    {
+      "id": "ci-typecheck-and-test",
+      "text": "The CI job typecheck-and-test is green on the head: strict type checking and every Jest test",
+      "verify": {
+        "kind": "ci-check",
+        "name": "typecheck-and-test"
+      }
+    },
+    {
+      "id": "limit-holds",
+      "text": "Under the repository Jest configuration, one Jest process on src/testing/timeLimit.fixture.ts reports in its JSON output exactly 2 tests: \"waits 6 s of real time and passes\" passed after at least 5900 ms, and \"never ends and fails at the configured limit\" failed with Exceeded timeout of 30000 ms; the process ends by itself within 120 s (it is killed at 120 s, which fails the criterion). Runs with /bin/sh",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && d=$(mktemp -d) && node -e '\nconst cp = require(\"child_process\"), fs = require(\"fs\"), path = require(\"path\");\nconst out = path.join(process.argv[1], \"report.json\");\nconst jest = require.resolve(\"jest/bin/jest\", { paths: [process.cwd()] });\nconst t0 = Date.now();\nconst run = cp.spawnSync(process.execPath, [jest, \"--ci\", \"--runInBand\", \"--json\", \"--outputFile\", out, \"--testMatch\", \"**/src/testing/timeLimit.fixture.ts\", \"--testPathIgnorePatterns\", \"/node_modules/\"], { encoding: \"utf8\", timeout: 120000 });\nconst ms = Date.now() - t0;\nif (run.error || run.signal) { console.log(\"jest did not end by itself within 120 s (\" + ms + \" ms)\"); process.exit(1); }\nconst report = JSON.parse(fs.readFileSync(out, \"utf8\"));\nconst tests = report.testResults.flatMap((file) => file.assertionResults);\nconst passed = tests.filter((t) => t.status === \"passed\");\nconst failed = tests.filter((t) => t.status === \"failed\");\nconst msg = failed.map((t) => t.failureMessages.join(\"\\n\")).join(\"\\n\");\nconsole.log(JSON.stringify({ ms, total: report.numTotalTests, passed: passed.map((t) => [t.title, t.duration]), failed: failed.map((t) => t.title), limit30: msg.includes(\"Exceeded timeout of 30000 ms\") }));\nconst ok = report.numTotalTests === 2 && passed.length === 1 && failed.length === 1\n  && passed[0].title === \"waits 6 s of real time and passes\" && passed[0].duration >= 5900\n  && failed[0].title === \"never ends and fails at the configured limit\" && msg.includes(\"Exceeded timeout of 30000 ms\")\n  && ms <= 120000;\nprocess.exit(ok ? 0 : 1);\n' \"$d\" && echo limit-holds",
+        "expect": {
+          "contains": "limit-holds"
+        }
+      }
+    },
+    {
+      "id": "limit-needed",
+      "text": "package.json sets jest.testTimeout to 30000, and the same Jest configuration without testTimeout, written to a file from mktemp -d (the checkout is not touched), fails \"waits 6 s of real time and passes\" with Exceeded timeout of 5000 ms in Jest JSON output, so the 30 s limit is what lets a 6 s test pass. Runs with /bin/sh",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && d=$(mktemp -d) && node -e '\nconst cp = require(\"child_process\"), fs = require(\"fs\"), path = require(\"path\");\nconst dir = process.argv[1];\nconst pkg = JSON.parse(fs.readFileSync(\"package.json\", \"utf8\"));\nif (pkg.jest.testTimeout !== 30000) { console.log(\"package.json jest.testTimeout is not 30000\"); process.exit(1); }\nconst config = { ...pkg.jest, rootDir: process.cwd() };\ndelete config.testTimeout;\nfs.writeFileSync(path.join(dir, \"jest.config.json\"), JSON.stringify(config));\nconst out = path.join(dir, \"report.json\");\nconst jest = require.resolve(\"jest/bin/jest\", { paths: [process.cwd()] });\nconst run = cp.spawnSync(process.execPath, [jest, \"--ci\", \"--runInBand\", \"--config\", path.join(dir, \"jest.config.json\"), \"--json\", \"--outputFile\", out, \"--testMatch\", \"**/src/testing/timeLimit.fixture.ts\", \"--testPathIgnorePatterns\", \"/node_modules/\", \"-t\", \"waits 6 s of real time\"], { encoding: \"utf8\", timeout: 60000 });\nif (run.error || run.signal) { console.log(\"jest did not end by itself within 60 s\"); process.exit(1); }\nconst report = JSON.parse(fs.readFileSync(out, \"utf8\"));\nconst tests = report.testResults.flatMap((file) => file.assertionResults);\nconst slow = tests.find((t) => t.title === \"waits 6 s of real time and passes\");\nconst msg = slow ? slow.failureMessages.join(\"\\n\") : \"\";\nconsole.log(JSON.stringify({ slow: slow && slow.status, limit5: msg.includes(\"Exceeded timeout of 5000 ms\"), passed: report.numPassedTests, failed: report.numFailedTests }));\nprocess.exit(slow && slow.status === \"failed\" && msg.includes(\"Exceeded timeout of 5000 ms\") && report.numFailedTests === 1 && report.numPassedTests === 0 ? 0 : 1);\n' \"$d\" && echo limit-needed",
+        "expect": {
+          "contains": "limit-needed"
+        }
+      }
+    },
+    {
+      "id": "nothing-weakened",
+      "text": "Against the merge base of the head and origin/main, with temporary files from mktemp -d: no test file (any __tests__ path or *.test or *.spec with extension js, jsx, ts, tsx, cjs, mjs, cts or mts) is changed, removed, renamed or changed in type; package-lock.json is unchanged; no existing file under .github/, scripts/ or src/testing/ is changed, removed or changed in type; package.json equals the base apart from jest.testTimeout, which is 30000; no added test file or fixture (a renamed file counts as added) holds skip, only, todo, failing, concurrent, xit, xtest, xdescribe, fit or fdescribe; no tracked js, jsx, ts, tsx, cjs, mjs file or package.json calls retryTimes. Runs with /bin/sh",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && d=$(mktemp -d) && tests='(^|/)__tests__/|[.](test|spec)[.][cm]?[jt]sx?$' && git diff --no-renames --name-only --diff-filter=MDT \"$base\" HEAD > \"$d/changed\" && ! grep -E \"$tests\" \"$d/changed\" && git diff --quiet \"$base\" HEAD -- package-lock.json && git diff --no-renames --name-only --diff-filter=MDT \"$base\" HEAD -- .github scripts src/testing > \"$d/infra\" && test ! -s \"$d/infra\" && git show \"$base:package.json\" > \"$d/base.json\" && git show HEAD:package.json > \"$d/head.json\" && node -e '\nconst fs = require(\"fs\");\nconst base = JSON.parse(fs.readFileSync(process.argv[1], \"utf8\")), head = JSON.parse(fs.readFileSync(process.argv[2], \"utf8\"));\nif (!head.jest || head.jest.testTimeout !== 30000) process.exit(1);\ndelete head.jest.testTimeout;\nprocess.exit(JSON.stringify(base) === JSON.stringify(head) ? 0 : 1);\n' \"$d/base.json\" \"$d/head.json\" && git diff --no-renames --name-only --diff-filter=A \"$base\" HEAD > \"$d/added\" && { grep -E \"$tests|[.]fixture[.][cm]?[jt]sx?$\" \"$d/added\" || true; } > \"$d/new-tests\" && : > \"$d/new-code\" && while IFS= read -r f; do git show \"HEAD:$f\" >> \"$d/new-code\"; done < \"$d/new-tests\" && ! grep -nE '(^|[^A-Za-z0-9_$.])((it|test|describe)[.](skip|only|todo|failing|concurrent)|(xit|xtest|xdescribe|fit|fdescribe)[ ]*[(])' \"$d/new-code\" && git ls-tree -r --name-only HEAD > \"$d/all\" && : > \"$d/retry\" && { while IFS= read -r f; do case \"$f\" in node_modules/*) ;; *.js|*.jsx|*.cjs|*.mjs|*.ts|*.tsx|package.json) git show \"HEAD:$f\" | grep -l 'retryTimes' > /dev/null && echo \"$f\" >> \"$d/retry\" ;; esac; done < \"$d/all\"; true; } && test ! -s \"$d/retry\" && echo nothing-weakened",
+        "expect": {
+          "contains": "nothing-weakened"
+        }
+      }
+    }
+  ]
+}
