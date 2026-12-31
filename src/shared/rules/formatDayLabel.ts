@@ -63,6 +63,12 @@ export function formatDayLabel(date: LocalDate, today: LocalDate, language: Lang
   if (date === dayBefore(today)) {
     return NAMED_DAYS[language].yesterday;
   }
+  return formatPlainDay(date, language);
+}
+
+/** The day and month without a year: "30 tháng 4" / "April 30". */
+export function formatPlainDay(date: LocalDate, language: Language): string {
+  checked(date, 'date');
   const month = Number(date.slice(5, 7));
   const dayNumber = Number(date.slice(8, 10));
   return language === 'vi' ? `${dayNumber} tháng ${month}` : `${ENGLISH_MONTH_NAMES[month - 1]} ${dayNumber}`;
