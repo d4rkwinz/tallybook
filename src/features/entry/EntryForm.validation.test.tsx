@@ -61,7 +61,7 @@ async function renderForm(language: Language = 'vi') {
     timers: { setTimeout: () => ({}), clearTimeout: () => undefined },
   });
   store.open();
-  await render(<EntryForm store={store} port={port} language={language} today={TODAY} onBack={() => undefined} />);
+  await render(<EntryForm store={store} port={port} language={language} today={TODAY} onBack={() => undefined} keyboardOffset={0} />);
   return { store, control, setState };
 }
 

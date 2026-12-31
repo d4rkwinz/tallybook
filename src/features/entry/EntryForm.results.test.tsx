@@ -47,7 +47,7 @@ async function renderForm(language: Language): Promise<Setup & { show: (language
   const setup = resultPort();
   setup.store.open();
   const element = (lang: Language) => (
-    <EntryForm store={setup.store} port={setup.port} language={lang} today={TODAY} onBack={() => undefined} />
+    <EntryForm store={setup.store} port={setup.port} language={lang} today={TODAY} onBack={() => undefined} keyboardOffset={0} />
   );
   const view = await render(element(language));
   return { ...setup, show: async (lang) => view.rerender(element(lang)) };

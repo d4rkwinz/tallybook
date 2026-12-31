@@ -31,6 +31,12 @@ export type EntryFormProps = {
   /** Local today from useLocalToday; shown until a field is edited. */
   readonly today: LocalDate;
   readonly onBack: () => void;
+  /**
+   * Distance in dp from the top of the window to the top of the form: the top
+   * safe-area inset of the shell. KeyboardAvoidingView measures its frame from
+   * its parent, while the keyboard top is given from the top of the window.
+   */
+  readonly keyboardOffset: number;
 };
 
 const LIVE = 'polite' as const;
@@ -108,7 +114,7 @@ function BackArrow({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-export function EntryForm({ store, port, language, today, onBack }: EntryFormProps) {
+export function EntryForm({ store, port, language, today, onBack, keyboardOffset }: EntryFormProps) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const opener = useSyncExternalStore(port.subscribe, () => port.getState().status);
   const amountRef = useRef<TextInput>(null);
@@ -148,7 +154,12 @@ export function EntryForm({ store, port, language, today, onBack }: EntryFormPro
   }
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior="height" testID="entry-form">
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior="height"
+      keyboardVerticalOffset={keyboardOffset}
+      testID="entry-form"
+    >
       <View style={styles.header}>
         <BackArrow label={copy.back} onPress={onBack} />
         <Text accessibilityRole="header" style={styles.title}>

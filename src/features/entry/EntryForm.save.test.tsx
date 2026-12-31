@@ -69,7 +69,7 @@ async function renderForm() {
     timers: { setTimeout: () => ({}), clearTimeout: () => undefined },
   });
   store.open();
-  await render(<EntryForm store={store} port={port} language="vi" today={TODAY} onBack={() => undefined} />);
+  await render(<EntryForm store={store} port={port} language="vi" today={TODAY} onBack={() => undefined} keyboardOffset={0} />);
   return { store, control, setState, made: () => made };
 }
 

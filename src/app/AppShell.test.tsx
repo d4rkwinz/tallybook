@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useLayoutEffect } from 'react';
-import { BackHandler, Keyboard, StyleSheet } from 'react-native';
+import { BackHandler, DeviceEventEmitter, Keyboard, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { createDraftStore } from '../features/entry/draftStore';
@@ -61,7 +61,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-async function renderShell(bottom = 0) {
+async function renderShell(bottom = 0, top = 0) {
   const { port, creates } = shellPort();
   const store = createDraftStore({
     port,
@@ -70,7 +70,7 @@ async function renderShell(bottom = 0) {
     timers: { setTimeout: () => ({}), clearTimeout: () => undefined },
   });
   await render(
-    <SafeAreaInsetsContext.Provider value={{ top: 0, left: 0, right: 0, bottom }}>
+    <SafeAreaInsetsContext.Provider value={{ top, left: 0, right: 0, bottom }}>
       <AppShell port={port} store={store} language="vi" today={TODAY} />
     </SafeAreaInsetsContext.Provider>,
   );
@@ -282,6 +282,70 @@ describe('AppShell', () => {
         expect(screen.getByTestId('shell-notice')).toHaveTextContent('Đã lưu.');
         await view.unmount();
       }
+    },
+    20_000,
+  );
+
+  // The emulator of the rehearsal in dp (1080 x 2424 px at 2.625): window 923 high, tab bar 93,
+  // numeric keyboard top at 631 (1657 px), text keyboard top at 587 (1541 px). Top insets: 54 is
+  // that emulator (142 px), 24 a phone without a cutout, 40 another cutout.
+  it.each([54, 24, 40])(
+    'ends the form at the keyboard top for a top inset of %i dp, so Save at the end of the scroll is above the keyboard',
+    async (top) => {
+      // The real Keyboard module and the real KeyboardAvoidingView: no spy on the listeners here.
+      jest.mocked(Keyboard.addListener).mockRestore();
+      const WINDOW = 923;
+      const BAR = 93;
+      const keyboard = (shown: boolean, screenY = 0) =>
+        act(async () => {
+          const event = { duration: 0, easing: 'keyboard', endCoordinates: { screenX: 0, screenY, width: 411, height: WINDOW - screenY } };
+          // iOS sends the will-event first; Android sends only the did-event. The view listens to one of them.
+          DeviceEventEmitter.emit(shown ? 'keyboardWillShow' : 'keyboardWillHide', event);
+          DeviceEventEmitter.emit(shown ? 'keyboardDidShow' : 'keyboardDidHide', event);
+        });
+      const layout = (height: number) =>
+        fireEvent(screen.getByTestId('entry-form'), 'layout', {
+          persist: () => undefined,
+          nativeEvent: { layout: { x: 0, y: 0, width: 411, height } },
+        });
+      const formHeight = () => StyleSheet.flatten(screen.getByTestId('entry-form').props.style).height;
+
+      await renderShell(24, top);
+      await fireEvent.press(screen.getByRole('tab', { name: 'Ghi giao dịch' }));
+      // Save stays the last control inside the scroll view, not pinned to the keyboard.
+      const scroll = screen.getByTestId('entry-form-scroll');
+      expect(within(scroll).getByRole('button', { name: 'Lưu' })).toBeOnTheScreen();
+
+      // First frame: the pane under the top inset, above the tab bar.
+      await layout(WINDOW - top - BAR);
+      expect(formHeight()).toBeUndefined();
+
+      // Numeric keyboard: the bar hides, the form's bottom (top inset + height) is the keyboard top.
+      await keyboard(true, 631);
+      expect(screen.queryByTestId('shell-tabs')).toBeNull();
+      expect(top + formHeight()).toBe(631);
+      // The view's own new frame does not move it again, though the pane grew by the bar.
+      await layout(631 - top);
+      expect(top + formHeight()).toBe(631);
+
+      // The note brings the taller text keyboard: the form follows it.
+      await keyboard(true, 587);
+      expect(top + formHeight()).toBe(587);
+      await layout(587 - top);
+      expect(top + formHeight()).toBe(587);
+
+      // The keyboard hides: the form fills the pane again and the bar returns, with no stale height.
+      await keyboard(false);
+      expect(formHeight()).toBeUndefined();
+      expect(screen.getByTestId('shell-tabs')).toBeOnTheScreen();
+      await layout(WINDOW - top - BAR);
+      expect(formHeight()).toBeUndefined();
+
+      // Shown again after the bar returned: the same end.
+      await keyboard(true, 631);
+      expect(top + formHeight()).toBe(631);
+      await keyboard(false);
+      await screen.unmount();
     },
     20_000,
   );

@@ -218,7 +218,16 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
           importantForAccessibility={draft.dialog ? 'no-hide-descendants' : 'auto'}
           pointerEvents={draft.dialog ? 'none' : 'auto'}
         >
-          <EntryForm store={store} port={port} language={language} today={today} onBack={leaveForm} />
+          {/* The pane starts at the top inset (the SafeAreaView of App) and the hidden Ledger
+              takes no room, so the form's top in the window is insets.top. */}
+          <EntryForm
+            store={store}
+            port={port}
+            language={language}
+            today={today}
+            onBack={leaveForm}
+            keyboardOffset={insets.top}
+          />
         </View>
       ) : null}
       {onAdd && draft.dialog ? (
