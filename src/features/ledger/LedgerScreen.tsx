@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 
-import { ledgerCopy, ledgerStalledCopy } from '../../shared/i18n/ledgerCopy';
+import { ledgerCopy, ledgerOldAmountsCopy, ledgerStalledCopy } from '../../shared/i18n/ledgerCopy';
 import { monthNavigationCopy } from '../../shared/i18n/monthNavigationCopy';
 import { strings } from '../../shared/i18n/strings';
 import type { EntryKind } from '../../shared/rules/entry';
@@ -193,6 +193,8 @@ export function LedgerScreen({ port, month, today, language, kind, onKindChange,
   // Below the reading or opening message, or above what a refresh keeps (a snapshot or a problem).
   const stallBelow = stalled && (view.status === 'reading' || view.status === 'opening');
   const stallAbove = stalled && !stallBelow;
+  // Only above a kept month view, whose totals and rows come from an earlier read.
+  const oldAmounts = stallAbove && view.status === 'month';
   const showsMonth = view.status === 'month';
   const sections = showsMonth
     ? groupByDay(view.entries, kind).map((group) => ({ key: group.date, group, data: group.rows }))
@@ -227,6 +229,12 @@ export function LedgerScreen({ port, month, today, language, kind, onKindChange,
         )}
       </View>
       {stallAbove ? <StalledLine language={language} /> : null}
+      {oldAmounts ? (
+        // A line of its own, so that the stall line's region keeps exactly the stall line.
+        <Text testID="ledger-stalled-old" accessibilityLiveRegion={LIVE} style={styles.stalled}>
+          {ledgerOldAmountsCopy[language]}
+        </Text>
+      ) : null}
       {view.status === 'month' || view.status === 'overflow' ? (
         <Summary view={view} language={language} kind={kind} onKindChange={onKindChange} />
       ) : (
