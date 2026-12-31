@@ -50,6 +50,12 @@ The coordinating agent set these defaults so that M1 can proceed. None is an own
 | Lead default, not an owner decision | The date `CHECK` was added to migration 1 in place, before any real data, and `SCHEMA_VERSION` stays 1. A version 1 file made before the date check is refused at open with `version 1 made before the date check`, never changed by the app, and removed by uninstalling the app. |
 | Decided by the coordinating agent, not an owner decision | The connection sets `synchronous = EXTRA` and keeps journal mode DELETE, and reads both back at open. In DELETE mode a commit becomes durable when the journal is deleted, and SQLite syncs the directory after that deletion only at `EXTRA`. The kill tests prove durability through process death only; power loss rests on SQLite's documented behavior. |
 
+## Decision log · 2026-12-31 · test time limit
+
+| Status and source | Choice and consequence |
+| --- | --- |
+| Lead defaults for test-time-limit, not owner decisions | Jest's `testTimeout` is 30000 ms for every test and hook without a limit of its own; this replaces the earlier plan to preload the React Native components in a Jest setup file and keep 5 s. No Jest test in `npm test` runs the time limit fixture; the tester's `limit-holds` and `limit-needed` commands run `src/testing/timeLimit.fixture.ts`, and `limit-holds` stops the fixture run after 120 s. A Jest cache in CI is a later change of its own. Cause: the first test of a React Native file transforms the components inside the test when the Jest cache is cold, as on every CI run: on Node 24.24.0 with one worker, 7889 ms cold and 637 ms warm for LedgerScreen.month, 7214 ms and 610 ms for useLedgerMonth, while their other tests take tens of ms. A test that never ends now fails after 30 s instead of 5 s, and a later removal of the limit shows only as red CI when a cold first test passes 5 s again. |
+
 ## Pending decisions
 
 The amount bound for limit, plan and payment fields and the device matrix have provisional defaults (see above); the owner can confirm or overrule them, and the device matrix is revisited once the owner's phone is known. Before scheduling, confirm supported cycles, trial handling, edit and undo policy, alert timing and lock-screen privacy. Before release, approve translated copy, distribution channel and device coverage. App version numbers and alert defaults remain proposals.
