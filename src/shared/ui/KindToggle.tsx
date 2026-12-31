@@ -47,7 +47,11 @@ function ToggleOption<T extends string>({
       // Without the prop the state is { checked } alone, as before.
       accessibilityState={disabled === undefined ? { checked: selected } : { checked: selected, disabled }}
       disabled={disabled}
-      onPress={() => onChange(option.value)}
+      // React Native checks disabled when a touch starts, not on release: a press that was
+      // already down when the toggle locked is refused here, with the newest value.
+      onPress={() => {
+        if (disabled !== true) onChange(option.value);
+      }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [

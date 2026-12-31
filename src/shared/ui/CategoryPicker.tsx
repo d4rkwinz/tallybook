@@ -58,7 +58,11 @@ function CategoryOption({
       accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
-      onPress={() => onChange(category)}
+      // React Native checks disabled when a touch starts, not on release: a press that was
+      // already down when the picker locked is refused here, with the newest value.
+      onPress={() => {
+        if (!disabled) onChange(category);
+      }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [
