@@ -9,7 +9,7 @@ Month navigation on the Ledger, and two additions to the Ledger asked for by the
 
 #### Scenario: Buttons call their handlers
 - WHEN the screen renders with a navigation prop whose next is disabled, in Vietnamese and in English, and both buttons are pressed
-- THEN the buttons are named "Tháng trước" and "Tháng sau" (or "Previous month" and "Next month"), `previous` ran once, `next` did not run, and next reports `disabled: true`
+- THEN the buttons are named "Tháng trước" and "Tháng sau" (or "Previous month" and "Next month"), `previous` ran once, `next` did not run, next reports `disabled: true`, and in the rendered tree the previous button comes before the month title and the next button after it
 
 #### Scenario: Live, wrapping title
 - WHEN the screen renders with the navigation prop
@@ -28,19 +28,27 @@ Month navigation on the Ledger, and two additions to the Ledger asked for by the
 - THEN it renders neither month button, and its only controls are the kind toggle and the retry, as before
 
 ### Requirement: One month limit
-`src/app/navigation.ts` SHALL export `pastOrNull(month, current)`, which returns `month` when it is before `current` and `null` otherwise, also for a `null` month. It SHALL be the only place of the month limit. The file SHALL also export these reducers of the shell's `Navigation` object: `shownMonth(nav, current)` = `pastOrNull(nav.ledgerMonth, current) ?? current`; `showPreviousMonth(nav, current)`, which sets `ledgerMonth` to `previousMonth(shownMonth(nav, current))` and clears the notice; `showNextMonth(nav, current)`, which sets it to `pastOrNull(nextMonth(shown), current)` and clears the notice, and returns `nav` unchanged when the shown month is the current one; `followCurrentMonth(nav, current)`, which sets `ledgerMonth` to null when `pastOrNull(current, ledgerMonth)` is not null, that is when the held month is after `current`. `showOutcome` SHALL set `ledgerMonth` to `pastOrNull(outcome.month, monthOf(today))`. The shell SHALL apply each reducer with `setNav((current) => …)`, so that two presses before a render count twice. "Next month" SHALL be disabled when `pastOrNull(shown, current)` is null. An effect on `ledgerMonth` and the current month SHALL apply `followCurrentMonth`. A held month equal to the current month stays held: it is shown as the current month, without "Về tháng hiện tại", and it is the month of an outcome taken while the rendered today was behind `readToday()`. "Previous month" SHALL be disabled when the shown month is 0001-01: the shown month is compared with that month, and `previousMonth` is not called in a `try` during render. The file SHALL import `LocalMonth` with `import type { LocalMonth }`, because `src/shared/rules/boundary.test.ts:65` refuses a file of `src/app` that holds the words `type LocalMonth`.
+`src/app/navigation.ts` SHALL export `pastOrNull(month, current)`, which returns `month` when it is before `current` and `null` otherwise, also for a `null` month. It SHALL compare the year and then the month (the whole `YYYY-MM` key), never the month number alone, so that December 2026 is before January 2027. It SHALL be the only place of the month limit. The file SHALL also export these reducers of the shell's `Navigation` object: `shownMonth(nav, current)` = `pastOrNull(nav.ledgerMonth, current) ?? current`; `showPreviousMonth(nav, current)`, which sets `ledgerMonth` to `previousMonth(shownMonth(nav, current))` and clears the notice, and returns `nav` unchanged when the shown month is 0001-01, so that `previousMonth` is never called on 0001-01 and never throws, also for a second press inside the same `act`; `showNextMonth(nav, current)`, which sets it to `pastOrNull(nextMonth(shown), current)` and clears the notice, and returns `nav` unchanged when the shown month is the current one; `followCurrentMonth(nav, current)`, which sets `ledgerMonth` to null when `pastOrNull(current, ledgerMonth)` is not null, that is when the held month is after `current`. `showOutcome` SHALL set `ledgerMonth` to `pastOrNull(outcome.month, monthOf(today))`. The shell SHALL apply each reducer with `setNav((current) => …)`, so that two presses before a render count twice. "Next month" SHALL be disabled when `pastOrNull(shown, current)` is null. An effect on `ledgerMonth` and the current month SHALL apply `followCurrentMonth`. A held month equal to the current month stays held: it is shown as the current month, without "Về tháng hiện tại", and it is the month of an outcome taken while the rendered today was behind `readToday()`. "Previous month" SHALL be disabled when the shown month is 0001-01: the shown month is compared with that month, and `previousMonth` is not called in a `try` during render. On 0001-01 a press on "Previous month" SHALL change nothing and throw nothing. The file SHALL import `LocalMonth` with `import type { LocalMonth }`, because `src/shared/rules/boundary.test.ts:65` refuses a file of `src/app` that holds the words `type LocalMonth`.
 
 #### Scenario: The limit
-- WHEN `pastOrNull` is called with (2027-04, 2027-05), (2027-05, 2027-05), (2027-06, 2027-05) and (null, 2027-05)
-- THEN it returns 2027-04, null, null and null
+- WHEN `pastOrNull` is called with (2027-04, 2027-05), (2026-12, 2027-01), (2027-01, 2026-12), (2027-05, 2027-05), (2027-06, 2027-05), (null, 2027-05) and (0001-01, 0001-02)
+- THEN it returns 2027-04, 2026-12, null, null, null, null and 0001-01
 
 #### Scenario: Back and forth
 - WHEN May 2027 is the current month and the person presses "Tháng trước" twice and "Tháng sau" three times
 - THEN the Ledger shows April 2027, March 2027, April 2027 and May 2027 in turn, stays on May 2027 at the last press, and "Tháng sau" is disabled on May 2027
 
+#### Scenario: Across a year end
+- WHEN local today is 2027-02-10 and the person presses "Tháng trước" twice and then "Tháng sau" twice
+- THEN the Ledger shows January 2027, December 2026, January 2027 and February 2027 in turn, and "Tháng sau" is disabled on February 2027
+
+#### Scenario: First month
+- WHEN local today is 0001-02-10 and the person presses "Tháng trước" once, and then once more
+- THEN after the first press the Ledger shows "Tháng 1, 1" and "Tháng trước" reports `disabled: true`; the second press changes nothing and throws nothing
+
 #### Scenario: Two presses in one frame
-- WHEN "Tháng trước" is pressed twice inside one `act`, before any render, from May 2027
-- THEN the Ledger shows March 2027
+- WHEN "Tháng trước" is pressed twice inside one `act`, before any render, from May 2027, and then "Tháng sau" is pressed twice inside one `act`
+- THEN the Ledger shows March 2027, and then May 2027
 
 #### Scenario: Last press wins
 - WHEN the reads of April and of March are held, "Tháng trước" is pressed twice, and the April reads are released after the March reads (and, in another run, before them)
@@ -77,7 +85,7 @@ When the stall line shows above a kept month view (a refresh of the shown month 
 - THEN the stall line shows, the sentence shows below it and above 0 ₫ in its own polite live region, and the stall line's region holds exactly the stall line
 
 #### Scenario: Never during a first read
-- WHEN the first reads are held for 15 s, the opener stays `opening` for 15 s, and a refresh is held for 15 s while the read error is kept
+- WHEN the first reads are held for 15 s, the opener stays `opening` for 15 s, and a refresh is held for 15 s while the read error is kept, while a stored value problem is kept and while an overflow is kept
 - THEN the stall line shows in each case and the sentence shows in none
 
 #### Scenario: Gone with the stall line
@@ -130,5 +138,5 @@ The app SHALL hold the shown month as `ledgerMonth`, where `null` means "the mon
 - THEN "Đã chi" is selected
 
 #### Scenario: Month not stored
-- WHEN April 2027 is shown and the App is rendered again in a fresh context on a new opener
-- THEN the Ledger shows the month of local today
+- WHEN local today is 2027-05-21, April 2027 is shown with "Đã thu" selected, and the App is unmounted, its draft store reset and the App rendered again on a new opener
+- THEN the Ledger shows May 2027 with "Đã chi" selected and no "Về tháng hiện tại"

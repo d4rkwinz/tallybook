@@ -24,13 +24,16 @@ record-entry-form holds one state, `nav: Navigation = { tab, ledgerMonth, kind, 
 ```
 current = monthOf(today)                                   // today from useLocalToday
 shown = shownMonth(nav, current)                           // pastOrNull(nav.ledgerMonth, current) ?? current
-onPrevious: setNav((n) => showPreviousMonth(n, current))   // previousMonth(shownMonth(n)), notice null; disabled when shown === '0001-01'
+onPrevious: setNav((n) => showPreviousMonth(n, current))   // n unchanged when shownMonth(n) === '0001-01', else previousMonth(shownMonth(n)), notice null
+previousDisabled = shown === '0001-01'                     // the guard above keeps previousMonth from throwing on a second press in one act
 onNext:     setNav((n) => showNextMonth(n, current))       // pastOrNull(nextMonth(shownMonth(n)), current), notice null
 nextDisabled = pastOrNull(shown, current) === null
 effect [nav.ledgerMonth, current]: setNav((n) => followCurrentMonth(n, current))   // null when pastOrNull(current, ledgerMonth) !== null, i.e. ledgerMonth AFTER current
 return link when pastOrNull(nav.ledgerMonth, current) !== null
 outcome: setNav((n) => showOutcome(n, outcome, readToday?.() ?? today))           // ledgerMonth = pastOrNull(outcome.month, monthOf(that day))
 ```
+
+`pastOrNull` compares the whole `YYYY-MM` key, year first (the keys are zero-padded, so `month < current` on the strings orders year and then month); a limit on the month number alone lets December 2026 count as after January 2027 (`past-or-null`, `shell-year-boundary`). The first month 0001-01 is guarded twice: ‹ is disabled there, and `showPreviousMonth` returns the state unchanged there, so `previousMonth`, which throws before 0001-01, is never called on it (`shell-first-month`).
 
 The outcome line is the rule of record-entry-form: null for the current month, and otherwise the entry's month, which is always earlier, because no entry is in the future. The only difference is that the current month comes from `readToday()` at the moment of the outcome (should-fix 5). `readToday` is an optional prop: `App` passes the platform one; `src/app/AppShell.test.tsx` renders the shell without it and gets the rendered today, as before.
 
@@ -89,9 +92,10 @@ Owner decisions of 2026-12-31, passed on by the coordinating agent: the buttons 
 | Item | Where |
 |---|---|
 | M1 glyph buttons | lam-dem-ui spec "Month step buttons"; criteria `stepper-names-without-text`, `existing-tests-unchanged` |
-| M3 one limit, criteria by owner | ledger-screen spec "One month limit"; criteria `past-or-null`, `shell-walk`, `clock-*`, `navigation-mutants` |
+| M3 one limit, criteria by owner | ledger-screen spec "One month limit"; criteria `past-or-null`, `shell-walk`, `shell-year-boundary`, `shell-first-month`, `clock-*`, `navigation-mutants` |
+| L3 nothing stored | spec "Kind not stored", "Month not stored"; criterion `app-not-stored` |
 | M10 test-integrity in zsh | criterion `test-integrity` |
-| Should-fix 1 updater | `shell-two-presses-one-act` |
+| Should-fix 1 updater | `shell-two-presses-one-act` (both buttons) |
 | Should-fix 4 top row | spec "Month buttons on the Ledger"; `screen-title-live-wrapping`; 360 dp in 3b's device session |
 | Should-fix 5 stale today | `outcome-stale-today` |
 | Should-fix 6 notice | `notice-cleared-by-move` |
@@ -142,4 +146,15 @@ Owner decisions of 2026-12-31, passed on by the coordinating agent: the buttons 
   | (17) the sentence inside the stall line's `Text` | old-amounts-kept-month, opening-advice-replaced |
 
   Restored: all passed. Found and corrected: (b) of `opening-advice-replaced` as first worded (settled reads, then opening at once) passed with the first form of fault 15, because the count is then raised only once; (b) now opens first, stalls, goes to ready and opens again. The three `not wrapped in act` warnings of `VirtualizedList` in `App.test.tsx`, `App.persist.test.tsx` and `App.results.test.tsx` show at 5b22502 without the stand-in too.
+- Rev 2 (the tester's ack of rev 1 found two faults that no criterion saw), on the same scratch copy of 5b22502: a stand-in of the shell (`pastOrNull` on `compareLocalMonths`, the four reducers with the 0001-01 guard in `showPreviousMonth`, the follow effect, the return link, `readToday`, a minimal `MonthStepper` and the `navigation` prop) with `navigation.test.ts` (the final `past-or-null`) and `App.navigation.test.tsx` (`shell-year-boundary`, `shell-first-month`, `shell-two-presses-one-act` with both buttons, `app-not-stored`), and the stored value problem and overflow cases added to `old-amounts-not-first-read`. `npx tsc --noEmit` clean; all 102 suites under `src` (306 tests) passed. Faults, each alone:
+
+  | Fault | Failed tests |
+  |---|---|
+  | `pastOrNull` compares only the month number (`month.slice(5) < current.slice(5)`) | shell-year-boundary, past-or-null |
+  | ‹ never disabled at 0001-01 (the reducer guard kept) | shell-first-month |
+  | ‹ never disabled and no guard in `showPreviousMonth` (`previousMonth` throws) | shell-first-month |
+  | (10) Tháng sau reads the shown month of the last render | shell-two-presses-one-act |
+  | the old-amount line above a kept stored value problem or overflow | old-amounts-not-first-read |
+
+  Restored: all passed. Not held by a criterion: a second press on ‹ inside one `act` from 0001-02 with ‹ still enabled; the guard in `showPreviousMonth` covers it (spec, "One month limit").
 - Not run: the criteria on a device; the copy and stepper unit criteria (`copy-parity`, `stepper-*`) were not written as tests, only exercised through the screen and shell tests.

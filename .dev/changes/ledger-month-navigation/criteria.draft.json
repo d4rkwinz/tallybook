@@ -49,17 +49,17 @@
     },
     {
       "id": "stepper-names-without-text",
-      "text": "MonthStepper with the names Tháng trước and Tháng sau renders two elements with the role button whose accessibilityLabel is that name, each with a touch target of at least 48 dp; no text node holds either name; the glyphs ‹ and › are hidden from accessibility",
+      "text": "MonthStepper with the names Tháng trước and Tháng sau renders two elements with the role button whose accessibilityLabel is that name, each with a touch target of at least 48 dp; no text node holds either name; the glyphs ‹ and › are hidden from accessibility; focusing a button gives it the kit's focusOutline",
       "verify": { "kind": "test", "ref": "src/shared/ui/MonthStepper.test.tsx", "name": "names each button only in its label and hides the glyphs" }
     },
     {
       "id": "stepper-disabled",
-      "text": "MonthStepper with next disabled: a press on next does not run its handler and next reports disabled: true; a press on previous runs its handler once",
+      "text": "MonthStepper with next disabled: a press on next does not run its handler, next reports disabled: true and its style has the opacity disabledOpacity of src/shared/ui/tokens.ts, and previous, enabled, has no such opacity and a press on it runs its handler once",
       "verify": { "kind": "test", "ref": "src/shared/ui/MonthStepper.test.tsx", "name": "ignores a disabled button" }
     },
     {
       "id": "screen-buttons-pass-through",
-      "text": "LedgerScreen with a navigation prop whose nextDisabled is true, in Vietnamese and in English: the buttons are named Tháng trước and Tháng sau (Previous month and Next month), a press on previous calls navigation.onPrevious once, a press on next calls nothing, and next reports disabled: true",
+      "text": "LedgerScreen with a navigation prop whose nextDisabled is true, in Vietnamese and in English: the buttons are named Tháng trước and Tháng sau (Previous month and Next month), a press on previous calls navigation.onPrevious once, a press on next calls nothing, and next reports disabled: true, and in the rendered tree the previous button comes before the month title and the next button after it",
       "verify": { "kind": "test", "ref": "src/features/ledger/LedgerScreen.navigation.test.tsx", "name": "passes the navigation prop to the buttons" }
     },
     {
@@ -104,12 +104,12 @@
     },
     {
       "id": "old-amounts-not-first-read",
-      "text": "LedgerScreen under fake timers, in Vietnamese and in English: first reads held for 15,000 ms, an opener that stays opening for 15,000 ms, and a refresh held for 15,000 ms while the read error is kept each show the stall line and no element with testID ledger-stalled-old and no text Số đang hiện có thể là số cũ. or The amounts shown may be old.",
+      "text": "LedgerScreen under fake timers, in Vietnamese and in English: first reads held for 15,000 ms, an opener that stays opening for 15,000 ms, and a refresh held for 15,000 ms while the read error is kept, while a stored value problem is kept and while an overflow is kept, each show the stall line and no element with testID ledger-stalled-old and no text Số đang hiện có thể là số cũ. or The amounts shown may be old.",
       "verify": { "kind": "test", "ref": "src/features/ledger/LedgerScreen.oldAmounts.test.tsx", "name": "never adds the old-amount line without kept amounts" }
     },
     {
       "id": "past-or-null",
-      "text": "pastOrNull gives 2027-04 for (2027-04, 2027-05), null for (2027-05, 2027-05), null for (2027-06, 2027-05), null for (null, 2027-05) and 0001-01 for (0001-01, 0001-02)",
+      "text": "pastOrNull gives 2027-04 for (2027-04, 2027-05), 2026-12 for (2026-12, 2027-01), null for (2027-01, 2026-12), null for (2027-05, 2027-05), null for (2027-06, 2027-05), null for (null, 2027-05) and 0001-01 for (0001-01, 0001-02)",
       "verify": { "kind": "test", "ref": "src/app/navigation.test.ts", "name": "keeps a month only when it is before the current one" }
     },
     {
@@ -124,13 +124,28 @@
     },
     {
       "id": "shell-two-presses-one-act",
-      "text": "Through the whole App from May 2027: two presses on Tháng trước inside one act, before any render, show Tháng 3, 2027",
+      "text": "Through the whole App from May 2027: two presses on Tháng trước inside one act, before any render, show Tháng 3, 2027, and then two presses on Tháng sau inside one act show Tháng 5, 2027",
       "verify": { "kind": "test", "ref": "src/app/App.navigation.test.tsx", "name": "counts two presses in one act as two months" }
     },
     {
       "id": "shell-last-press",
       "text": "Through the whole App with the reads of April and March held: two presses on Tháng trước, then the April reads released after the March reads, and in another run before them, show Tháng 3, 2027 with March's row in both runs; April's row is never in the tree after the second press",
       "verify": { "kind": "test", "ref": "src/app/App.navigation.test.tsx", "name": "shows the month of the last press when reads settle out of order" }
+    },
+    {
+      "id": "shell-year-boundary",
+      "text": "Through the whole App with local today 2027-02-10: Tháng trước twice shows Tháng 1, 2027 and Tháng 12, 2026, and Tháng sau twice shows Tháng 1, 2027 and Tháng 2, 2027, where Tháng sau is disabled",
+      "verify": { "kind": "test", "ref": "src/app/App.navigation.test.tsx", "name": "walks across a year end" }
+    },
+    {
+      "id": "shell-first-month",
+      "text": "Through the whole App with local today 0001-02-10: after one press on Tháng trước, Tháng trước reports disabled: true, and a further press changes nothing and throws nothing",
+      "verify": { "kind": "test", "ref": "src/app/App.navigation.test.tsx", "name": "disables Tháng trước on the first month" }
+    },
+    {
+      "id": "app-not-stored",
+      "text": "Through the whole App with local today 2027-05-21: with Tháng 4, 2027 shown and Đã thu selected, the App is unmounted, the draft store is reset and the App is rendered again on a new opener: the Ledger shows Tháng 5, 2027 with Đã chi selected and no Về tháng hiện tại",
+      "verify": { "kind": "test", "ref": "src/app/App.navigation.test.tsx", "name": "starts on the current month with Đã chi after a restart" }
     },
     {
       "id": "clock-keeps-past-month",
@@ -169,7 +184,7 @@
     },
     {
       "id": "navigation-mutants",
-      "text": "Each of these faults, put alone into a scratch copy of the head outside the repository, makes at least one of the tests of past-or-null, shell-walk, shell-back-to-null, shell-two-presses-one-act, shell-last-press, clock-keeps-past-month, clock-moves-back and outcome-stale-today fail, and the unedited copy passes them: (6) pastOrNull keeps the current month; (8) pastOrNull keeps any month and next is never disabled; (9) pastOrNull keeps any month; (10) Tháng trước reads the shown month of the last render instead of an updater; (11) the read effect of useLedgerMonth keeps a late result and the view does not compare its key; (12) the outcome takes the current month from the rendered today instead of readToday()",
+      "text": "Each of these faults, put alone into a scratch copy of the head outside the repository, makes at least one of the tests of past-or-null, shell-walk, shell-back-to-null, shell-two-presses-one-act, shell-last-press, clock-keeps-past-month, clock-moves-back and outcome-stale-today fail, and the unedited copy passes them: (6) pastOrNull keeps the current month; (8) pastOrNull keeps any month and next is never disabled; (9) pastOrNull keeps any month; (10) Tháng trước or Tháng sau reads the shown month of the last render instead of an updater; (11) the read effect of useLedgerMonth keeps a late result and the view does not compare its key; (12) the outcome takes the current month from the rendered today instead of readToday()",
       "verify": {
         "kind": "judged",
         "how": "Copy the files of the head to a new empty directory outside the repository (without .dev/config.yaml; the hook refuses a copy that holds it) and run npm ci there. Run npx jest --maxWorkers=1 on the named files once unedited: they must pass. For each fault write the smallest edit that makes it true (up to 30 lines in at most two files), run the named files, record that at least one test fails, and revert. Tests: (6), (8) and (9) App.navigation.test.tsx and App.navigation.clock.test.tsx; (10) App.navigation.test.tsx; (11) App.navigation.test.tsx; (12) App.navigation.outcome.test.tsx. A fault that needs more than the smallest edit is recorded and fails the criterion"

@@ -5,17 +5,17 @@
 ## 1. Kit
 
 - [ ] 1.1 `src/shared/i18n/monthNavigationCopy.ts` · Test: `src/shared/i18n/monthNavigationCopy.test.ts`
-- [ ] 1.2 `src/shared/ui/MonthStepper.tsx`: glyphs hidden, names only in `accessibilityLabel`, 48 dp, disabled · Test: `src/shared/ui/MonthStepper.test.tsx`
+- [ ] 1.2 `src/shared/ui/MonthStepper.tsx`: previous before the title slot and next after it, glyphs hidden, names only in `accessibilityLabel`, 48 dp, `focusOutline` when focused, disabled with `disabledOpacity` · Test: `src/shared/ui/MonthStepper.test.tsx`
 - [ ] 1.3 `ledgerOldAmountsCopy` in `src/shared/i18n/ledgerCopy.ts` (a separate export; `ledgerCopy` and `ledgerStalledCopy` unchanged) · Test: `src/shared/i18n/ledgerOldAmountsCopy.test.ts`
 
 ## 2. Ledger and shell
 
 - [ ] 2.1 `src/features/ledger/LedgerScreen.tsx`: optional `navigation`, live wrapping title, scroll to the top on a month change · Test: `src/features/ledger/LedgerScreen.navigation.test.tsx`
-- [ ] 2.2 `src/app/navigation.ts`: `pastOrNull` with `import type { LocalMonth }` · Test: `src/app/navigation.test.ts`
-- [ ] 2.3 `src/app/AppShell.tsx`: shown month, updaters, effect, return link · Test: `src/app/App.navigation.test.tsx`, `src/app/App.navigation.clock.test.tsx`
+- [ ] 2.2 `src/app/navigation.ts`: `pastOrNull` comparing year and month, with `import type { LocalMonth }`; `showPreviousMonth` unchanged on 0001-01 so that `previousMonth` never throws · Test: `src/app/navigation.test.ts`
+- [ ] 2.3 `src/app/AppShell.tsx`: shown month, updaters, effect, return link, ‹ disabled on 0001-01; a restart starts on the current month with Đã chi (criteria `shell-year-boundary`, `shell-first-month`, `app-not-stored`) · Test: `src/app/App.navigation.test.tsx`, `src/app/App.navigation.clock.test.tsx`
 - [ ] 2.4 `src/app/AppShell.tsx`: outcome month from `readToday()`, notice rule, banner order · Test: `src/app/App.navigation.outcome.test.tsx`
 - [ ] 2.5 `src/features/ledger/useLedgerMonth.ts` and `LedgerScreen.tsx`: 15 s per entry into opening, the stall line below the opening message, the carry-over across a replaced connection, the timer cleared when opening ends or on unmount (L9) · Test: `src/features/ledger/LedgerScreen.opening.test.tsx`
-- [ ] 2.6 `src/features/ledger/LedgerScreen.tsx`: the old-amount line below the stall line, only above a kept month view (L10) · Test: `src/features/ledger/LedgerScreen.oldAmounts.test.tsx`
+- [ ] 2.6 `src/features/ledger/LedgerScreen.tsx`: the old-amount line below the stall line, only above a kept month view, never above a kept read error, stored value problem or overflow (L10) · Test: `src/features/ledger/LedgerScreen.oldAmounts.test.tsx`
 
 ## 3. Docs
 
@@ -28,5 +28,5 @@
 - Read against the tests of record-entry-form (second reading): no whole-App test lists the Ledger's controls, and the shell already has the banner order of this change.
 - The device checks of this change run in the session of record-entry-date.
 - This change still writes nothing to storage: no file of `src/data` changes (criterion `no-storage-writes`).
-- `criteria.draft.json` holds 34 criteria (26 before the owner's answer on the step 3 list; added: `no-storage-writes`, `old-amounts-copy`, `opening-advice-at-15s`, `opening-advice-replaced`, `opening-advice-ends`, `old-amounts-kept-month`, `old-amounts-not-first-read`, `ledger-advice-mutants`).
+- `criteria.draft.json` holds 37 criteria (26 before the owner's answer on the step 3 list; added: `no-storage-writes`, `old-amounts-copy`, `opening-advice-at-15s`, `opening-advice-replaced`, `opening-advice-ends`, `old-amounts-kept-month`, `old-amounts-not-first-read`, `ledger-advice-mutants`; rev 2 added `shell-year-boundary`, `shell-first-month` and `app-not-stored` and reworded `past-or-null`, `old-amounts-not-first-read`, `shell-two-presses-one-act`, `screen-buttons-pass-through`, `stepper-disabled`, `stepper-names-without-text` and fault (10) of `navigation-mutants`, as the tester's ack of rev 1 asked).
 - Existing tests that hold the exact stall line stay unchanged: `src/features/ledger/LedgerScreen.advice.test.tsx`, `src/features/ledger/LedgerScreen.live.test.tsx` and `src/app/AppShell.banners.test.tsx` (the stall line's `Text` keeps its exact text; the old-amount line is a sibling in its own region). `src/app/App.reopen.test.tsx` holds a reopen for 15 s behind the hidden Ledger, which now shows the stall line; it asserts nothing about it and stays unchanged.
