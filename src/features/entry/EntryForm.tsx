@@ -1,16 +1,20 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
+import { AccessibilityInfo, Keyboard, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
 
 import { entryCopy } from '../../shared/i18n/entryCopy';
+import { adviceNamingMonth, entryDateCopy } from '../../shared/i18n/entryDateCopy';
 import { entryFormCopy } from '../../shared/i18n/entryFormCopy';
 import { ledgerCopy } from '../../shared/i18n/ledgerCopy';
 import { parseAmount } from '../../shared/rules/amount';
 import { formatAmountDigits } from '../../shared/rules/formatAmount';
-import { formatDayLabel } from '../../shared/rules/formatDayLabel';
+import { formatEntryDate } from '../../shared/rules/formatEntryDate';
+import { formatMonth } from '../../shared/rules/formatMonth';
 import type { Language } from '../../shared/rules/language';
-import type { LocalDate } from '../../shared/rules/localDate';
+import { monthOf, type LocalDate } from '../../shared/rules/localDate';
 import { Button } from '../../shared/ui/Button';
+import { CalendarDialog } from '../../shared/ui/CalendarDialog';
 import { CategoryPicker } from '../../shared/ui/CategoryPicker';
+import { FieldButton } from '../../shared/ui/FieldButton';
 import { KindToggle } from '../../shared/ui/KindToggle';
 import { LabelledInput } from '../../shared/ui/LabelledInput';
 import { colors, focusOutline } from '../../shared/ui/tokens';
@@ -52,28 +56,38 @@ const OPENER_MESSAGE: Readonly<Record<Exclude<EntryOpenerStatus, 'ready'>, 'open
   closed: 'closed',
 };
 
-const ENGLISH_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-function plainDay(date: LocalDate, language: Language): string {
-  const month = Number(date.slice(5, 7));
-  const day = Number(date.slice(8, 10));
-  return language === 'vi' ? `${day} tháng ${month}` : `${ENGLISH_MONTHS[month - 1]} ${day}`;
-}
-
-/** "Hôm nay, 21 tháng 5" / "Today, May 21"; a day that is neither today nor yesterday shows the date alone. */
+/** "Ngày: Hôm nay, 21 tháng 5" / "Date: Today, May 21"; another year adds the year. */
 export function formDateText(date: LocalDate, today: LocalDate, language: Language): string {
-  const plain = plainDay(date, language);
-  const label = formatDayLabel(date, today, language);
-  return `${entryFormCopy[language].datePrefix}: ${label === plain ? plain : `${label}, ${plain}`}`;
+  return `${entryFormCopy[language].datePrefix}: ${formatEntryDate(date, today, language)}`;
 }
 
-type Messages = { amount?: string; note?: string; form?: string };
+/** Phases in which a stored command waits or is in flight: the field shows its date. */
+const SHOWS_COMMAND: readonly Phase[] = ['retryable', 'notSaved', 'unknown', 'reopening', 'saving', 'resolving', 'reused'];
 
-function messagesOf(state: DraftState, language: Language): Messages {
+/**
+ * The date the field shows, which is the date the next Save or Try again sends: the stored
+ * command's date while that command will be sent again or is in flight, else the chosen day,
+ * else the shown date of record-entry-form (local today while the form is untouched).
+ */
+export function fieldDate(state: DraftState, today: LocalDate): LocalDate {
+  if (state.command !== null && SHOWS_COMMAND.includes(state.phase)) return state.command.localDate;
+  return state.fields.chosenDate ?? state.shownDate ?? today;
+}
+
+/** An advice text that names the month of the stored command when it is not the current month (L7). */
+function advice(text: string, state: DraftState, today: LocalDate, language: Language): string {
+  const command = state.command;
+  if (command === null || monthOf(command.localDate) === monthOf(today)) return text;
+  return adviceNamingMonth(text, formatMonth(monthOf(command.localDate), language), language);
+}
+
+type Messages = { amount?: string; note?: string; form?: string; date?: string };
+
+function messagesOf(state: DraftState, today: LocalDate, language: Language): Messages {
   const copy = entryFormCopy[language];
   if (state.phase === 'idError') return { form: copy.idError };
   if (state.phase === 'unknown' || state.phase === 'resolving') {
-    return { form: state.unknownInARow >= 2 ? copy.unknownAgain : copy.unknown };
+    return { form: state.unknownInARow >= 2 ? advice(copy.unknownAgain, state, today, language) : copy.unknown };
   }
   const notice = state.notice;
   if (notice === null) return {};
@@ -82,8 +96,13 @@ function messagesOf(state: DraftState, language: Language): Messages {
       return {
         ...(notice.amount ? { amount: copy.messages[AMOUNT_MESSAGES[notice.amount]] } : {}),
         ...(notice.note ? { note: copy.messages[NOTE_MESSAGES[notice.note]] } : {}),
+        ...(notice.date ? { date: entryDateCopy[language].dateFutureChosen } : {}),
       };
     case 'refusal': {
+      // A chosen day gets its own message: "save again to use today" would not be true for it.
+      if (notice.reason === 'future' && state.fields.chosenDate !== undefined) {
+        return { date: entryDateCopy[language].dateFutureChosen };
+      }
       const { key, target } = REASON_MESSAGES[notice.reason];
       const text = notice.ids && notice.ids.length > 0 ? `${copy.messages[key]} ${notice.ids.join(', ')}` : copy.messages[key];
       return { [target]: text };
@@ -123,9 +142,16 @@ export function EntryForm({ store, port, language, today, onBack, keyboardOffset
   const kinds = entryCopy[language];
   const locked = isLocked(state.phase);
   const fields = state.fields;
-  const messages = messagesOf(state, language);
+  const messages = messagesOf(state, today, language);
   const parsed = parseAmount(fields.amount, language);
-  const date = state.shownDate ?? today;
+  const date = fieldDate(state, today);
+  const dateRef = useRef<Text>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  const dateY = useRef(0);
+  // The calendar's latest day while it is open. It lives in this component, so a remount of
+  // the App closes it; a draft that locks closes it too (C4).
+  const [calendarLatest, setCalendarLatest] = useState<LocalDate | null>(null);
+  if (locked && calendarLatest !== null) setCalendarLatest(null);
 
   const draftTryAgain = DRAFT_TRY_AGAIN.includes(state.phase);
   const openerTryAgain = !draftTryAgain && opener === 'failed';
@@ -145,14 +171,31 @@ export function EntryForm({ store, port, language, today, onBack, keyboardOffset
     store.tryAgain();
   }
 
+  /** The date field: the keyboard closes first (C2); a locked draft opens nothing. */
+  function openCalendar() {
+    Keyboard.dismiss();
+    if (isLocked(store.getState().phase)) return;
+    setCalendarLatest(store.showToday());
+  }
+
+  /** `focus()` does nothing on a field that is not a TextInput: an accessibility focus event and a scroll. */
+  function focusDate() {
+    const node = dateRef.current;
+    if (node !== null) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
+    scrollRef.current?.scrollTo({ y: dateY.current, animated: true });
+  }
+
   function save() {
     // The date on the screen is the date sent: a press that reaches a date this render did not
     // show (a tap before React rendered an earlier refusal that moved the date) does nothing.
-    if ((store.getState().shownDate ?? today) !== date) return;
+    if (fieldDate(store.getState(), today) !== date) return;
     store.save(language);
     const after = store.getState();
     if (after.phase === 'refused' && after.notice?.kind === 'fields') {
-      (after.notice.amount ? amountRef : noteRef).current?.focus();
+      // The first field with an error, in the order amount, date, note.
+      if (after.notice.amount) amountRef.current?.focus();
+      else if (after.notice.date) focusDate();
+      else noteRef.current?.focus();
     }
   }
 
@@ -169,7 +212,7 @@ export function EntryForm({ store, port, language, today, onBack, keyboardOffset
           {copy.title}
         </Text>
       </View>
-      <ScrollView testID="entry-form-scroll" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} testID="entry-form-scroll" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <KindToggle
           options={[
             { value: 'expense', label: kinds.expense },
@@ -200,9 +243,28 @@ export function EntryForm({ store, port, language, today, onBack, keyboardOffset
         {fields.kind === 'expense' ? (
           <CategoryPicker language={language} value={fields.category} onChange={(category) => store.edit({ category })} disabled={locked} />
         ) : null}
-        <Text testID="entry-date" style={styles.date}>
-          {formDateText(date, today, language)}
-        </Text>
+        <View onLayout={(event) => (dateY.current = event.nativeEvent.layout.y)}>
+          <FieldButton
+            ref={dateRef}
+            testID="entry-date"
+            text={formDateText(date, today, language)}
+            onPress={openCalendar}
+            disabled={locked}
+            {...(messages.date ? { error: messages.date } : {})}
+          />
+        </View>
+        {calendarLatest !== null && !locked ? (
+          <CalendarDialog
+            value={date}
+            latest={calendarLatest}
+            language={language}
+            onChoose={(chosenDate) => {
+              store.edit({ chosenDate });
+              setCalendarLatest(null);
+            }}
+            onClose={() => setCalendarLatest(null)}
+          />
+        ) : null}
         <LabelledInput
           ref={noteRef}
           label={copy.noteLabel}
@@ -230,7 +292,7 @@ export function EntryForm({ store, port, language, today, onBack, keyboardOffset
         ) : null}
         {state.stall ? (
           <Text accessibilityLiveRegion={LIVE} style={styles.message}>
-            {copy.stallAdvice}
+            {advice(copy.stallAdvice, state, today, language)}
           </Text>
         ) : null}
         {draftTryAgain ? (
@@ -252,7 +314,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700', color: colors.mainText, marginLeft: 8 },
   content: { padding: 16, gap: 16 },
   parsed: { color: colors.secondaryText, fontSize: 15 },
-  date: { color: colors.mainText, fontSize: 16 },
   message: { color: colors.error, fontSize: 15 },
   pending: { color: colors.secondaryText, fontSize: 15 },
 });

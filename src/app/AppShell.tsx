@@ -8,7 +8,9 @@ import type { DraftStore } from '../features/entry/draftStore';
 import type { EntryPort } from '../features/entry/ports';
 import { LedgerScreen } from '../features/ledger/LedgerScreen';
 import type { LedgerPort } from '../features/ledger/ports';
+import { adviceNamingMonth } from '../shared/i18n/entryDateCopy';
 import { shellCopy } from '../shared/i18n/entryFormCopy';
+import { formatMonth } from '../shared/rules/formatMonth';
 import type { Language } from '../shared/rules/language';
 import { compareLocalDates, monthOf, type LocalDate } from '../shared/rules/localDate';
 import { Button } from '../shared/ui/Button';
@@ -213,7 +215,9 @@ export function AppShell({ port, store, language, today, readToday }: AppShellPr
             </Text>
             {banner === 'saving' && draft.stall ? (
               <Text accessibilityLiveRegion="polite" style={styles.bannerText}>
-                {copy.bannerAdvice}
+                {draft.command !== null && monthOf(draft.command.localDate) !== currentMonth
+                  ? adviceNamingMonth(copy.bannerAdvice, formatMonth(monthOf(draft.command.localDate), language), language)
+                  : copy.bannerAdvice}
               </Text>
             ) : null}
             {/* Every banner opens the draft again; while it is unsettled that is the same locked form as the Add tab. */}

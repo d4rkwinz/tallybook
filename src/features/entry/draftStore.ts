@@ -8,6 +8,7 @@ import {
   type DraftFields,
   type DraftSources,
   type DraftState,
+  type Phase,
 } from './draftPhases';
 import type { EntryPort, EntryResolveResult, EntrySaveResult } from './ports';
 
@@ -60,11 +61,22 @@ export type DraftStore = {
   leave(): void;
   keepEditing(): void;
   discard(): void;
+  /**
+   * The calendar opens: reads local today and returns it as the calendar's latest day. With no
+   * chosen day in `editing`, `refused` or `idError`, the shown date becomes that day (L5). In
+   * `retryable` and `notSaved` a stored command waits with its date, which the form shows, so
+   * nothing moves (C6). Outside the phase table: an open is not an edit, so it neither clears a
+   * notice nor renews an ID.
+   */
+  showToday(): LocalDate;
   /** Clears the outcome slot when it holds this operation's outcome. */
   takeOutcome(operationId: string): void;
   /** The store's entry for results. */
   deliver(result: DeliveredResult): void;
 };
+
+/** The phases whose shown date the calendar moves to today when no day is chosen (L5, C6). */
+const SHOWS_TODAY: readonly Phase[] = ['editing', 'refused', 'idError'];
 
 const defaultTimers: DraftTimers = {
   setTimeout: (callback, ms) => setTimeout(callback, ms),
@@ -188,6 +200,14 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
     tryAgain() {
       if (guard) return;
       dispatch({ type: 'tryAgain', opener: port.getState().status });
+    },
+    showToday() {
+      const today = deps.readToday();
+      if (state.fields.chosenDate === undefined && SHOWS_TODAY.includes(state.phase) && state.shownDate !== today) {
+        state = { ...state, shownDate: today };
+        notify();
+      }
+      return today;
     },
     leave: () => dispatch({ type: 'leave' }),
     keepEditing: () => dispatch({ type: 'keepEditing' }),

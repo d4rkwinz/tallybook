@@ -46,6 +46,11 @@ export type DraftFields = {
   /** The expense category; an income always sends `income`. */
   readonly category: ExpenseCategory;
   readonly note: string;
+  /**
+   * The day chosen in the calendar; absent until a day is chosen. Save sends it in
+   * place of the shown date, and a draft that ends takes it with it.
+   */
+  readonly chosenDate?: LocalDate;
 };
 
 export const DEFAULT_FIELDS: DraftFields = { kind: 'expense', amount: '', category: 'food', note: '' };
@@ -54,7 +59,8 @@ export type NoteError = 'too-long' | 'lone-surrogate';
 
 /** What the form shows for the draft, besides the opener state. */
 export type DraftNotice =
-  | { readonly kind: 'fields'; readonly amount?: AmountError; readonly note?: NoteError }
+  /** `date: 'future-chosen'`: the chosen day is after local today at the press (L6). */
+  | { readonly kind: 'fields'; readonly amount?: AmountError; readonly note?: NoteError; readonly date?: 'future-chosen' }
   | { readonly kind: 'refusal'; readonly reason: EntryRefusal; readonly ids?: readonly string[] }
   /** A storage or device error, or a resolve that answered not-committed (no reason). */
   | { readonly kind: 'retryable'; readonly reason?: EntryRetryableReason }
@@ -269,7 +275,8 @@ export function isTyped(fields: DraftFields): boolean {
     fields.kind !== DEFAULT_FIELDS.kind ||
     fields.amount !== DEFAULT_FIELDS.amount ||
     fields.category !== DEFAULT_FIELDS.category ||
-    fields.note !== DEFAULT_FIELDS.note
+    fields.note !== DEFAULT_FIELDS.note ||
+    fields.chosenDate !== undefined
   );
 }
 
@@ -419,14 +426,25 @@ function save(state: DraftState, opener: EntryOpenerStatus, language: Language, 
     return nothing(state);
   }
   const checked = check(state.fields, language);
-  if (!checked.ok) {
-    return nothing({ ...state, phase: 'refused', lateAs: null, notice: checked.notice, openerAtPress: null, left: false });
-  }
-  // Save sends the date the form shows. One that has not come yet (local today moved back)
-  // sends nothing: the form shows today from now on, and the next Save sends that.
+  // Save sends the date the form shows: the chosen day when there is one, else the shown date.
   const today = sources.readToday();
-  const date = state.shownDate ?? today;
-  if (isFutureDate(date, today)) {
+  const chosen = state.fields.chosenDate;
+  const chosenFuture = chosen !== undefined && isFutureDate(chosen, today);
+  if (!checked.ok || chosenFuture) {
+    // A chosen day that has not come yet (the clock moved back) is the person's own choice: it
+    // stays, and Save refuses until another day is chosen or the clock reaches it (L6, C3).
+    const notice: DraftNotice = !checked.ok
+      ? chosenFuture && checked.notice.kind === 'fields'
+        ? { ...checked.notice, date: 'future-chosen' }
+        : checked.notice
+      : { kind: 'fields', date: 'future-chosen' };
+    return nothing({ ...state, phase: 'refused', lateAs: null, notice, openerAtPress: null, left: false });
+  }
+  // A shown date that has not come yet (local today moved back) sends nothing: the form shows
+  // today from now on, and the next Save sends that.
+  const shown = state.shownDate ?? today;
+  const date = chosen ?? shown;
+  if (chosen === undefined && isFutureDate(shown, today)) {
     return nothing({ ...state, phase: 'refused', shownDate: today, lateAs: null, notice: { kind: 'refusal', reason: 'future' }, openerAtPress: null, left: false });
   }
   if (opener !== 'ready') {
@@ -456,7 +474,7 @@ function save(state: DraftState, opener: EntryOpenerStatus, language: Language, 
       renew: false,
       reusedId: state.renew || state.operationId === null ? false : state.reusedId,
       left: false,
-      shownDate: date,
+      shownDate: shown,
       inFlight: { call: 'create', operationId },
       lateAs: null,
       notice: null,
