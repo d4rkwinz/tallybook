@@ -25,6 +25,7 @@ The same-day UI research surveyed Mobbin bill screens, Dribbble concepts and ReU
 | Builder choice for CI, not an owner decision | The job `android-debug-build` builds the PR head rather than the merge commit, so its printed APK digests belong to the reviewed commit. `typecheck-and-test` still runs on the merge commit. |
 | Implements the settled no-backup rule | A local config plugin sets `allowBackup` false and adds `dataExtractionRules` (Android 12 and later: cloud backup and device-to-device transfer) and `fullBackupContent` (Android 11 and older), each excluding all nine domains. It lands before the first database. Cross-platform transfer stays off without its own section while `allowBackup` is false and the app declares no iOS identity. These rules do not protect a debug build: the debug APK is debuggable, so `adb shell run-as` can copy its data on every Android version. On Android 12 and later, `adb backup` can copy it too: Android then ignores `allowBackup` for a debuggable app that targets Android 12 or later, as this app does. On Android 11 and older, `allowBackup` false stops `adb backup`. Never keep real data in a debug build. |
 | Owner decision · 2026-12-30 | No APK is published on GitHub in any form, neither as an artifact nor as a release, because the repository is public. CI builds, verifies and prints the SHA-256; testers build locally. |
+| Owner decision · 2026-12-31 | Passed on by the coordinating agent. While a `full` merge grant is in force, the lead may merge owner-review PRs without asking the owner, except a PR that changes any file in `.orpus/` or `.claude/`, which the owner merges. Each such merge still needs a reviewer SHIP, green CI, a passing `orpus check` and a fresh oracle critique of the head, and a product change is asked before the work. Granting rights, overriding a failed criterion, merging a weakened contract and releasing stay with the owner. The rule is in `.orpus/team/lead.md`; the gate does not hold the exception until each `full` grant denies those paths. |
 
 ## Decision log · 2026-12-30 · provisional defaults
 
@@ -51,7 +52,7 @@ The coordinating agent set these defaults so that M1 can proceed. None is an own
 
 ## Decision log · 2026-12-31 · Ledger refresh and kit
 
-The coordinating agent set these defaults for the Ledger changes of PR 11 and of ledger-refresh-and-kit. None is an owner decision; the owner can overrule each one.
+The coordinating agent set these defaults for the Ledger changes of PR 11 and of ledger-refresh-and-kit. None of these defaults was an owner decision when it was set; the last row records what the owner has since agreed to. The owner can overrule each of the others.
 
 | Status and source | Choice and consequence |
 | --- | --- |
@@ -64,10 +65,17 @@ The coordinating agent set these defaults for the Ledger changes of PR 11 and of
 | Lead default of PR 11, not an owner decision | A control on the navy summary shows the prototype's on-navy focus outline #8993EB. |
 | Lead default of PR 11, not an owner decision | When both month reads fail, the Ledger shows a read error first, then a stored value problem (with every ID), then an overflow. |
 | Not proven on a device | The swipe-away words and the TalkBack announcements of the Ledger's live regions are checked in Jest only. Whether swiping the app away from recent apps ends its process (the `pidof` step) and what TalkBack says are checked on a device in record-entry-form; if the process survives the swipe, that change rewrites the copy to name Force stop in Settings. |
+| Owner's answer of 2026-12-31, relayed by the coordinating agent | The owner was asked about eleven departures from the prototype and answered "Đồng ý tất cả". Two of them are in this change. (1) When reading the Ledger takes more than 15 s, or a read fails, the app says: "Hãy vuốt Sổ Kỳ khỏi danh sách ứng dụng gần đây, rồi mở lại." This covers the 15 s advice row above, which records the lead default this change was built on; the owner has now agreed to it. (2) A category is chosen with buttons that are always visible, in place of the prototype's select. The wording of the Vietnamese copy stays a draft; the owner reviews it with a trial build. The rows above stay as written, and every other default in them stays a lead default. |
+
+## Decision log · 2026-12-31 · test time limit
+
+| Status and source | Choice and consequence |
+| --- | --- |
+| Lead defaults for test-time-limit, not owner decisions | Jest's `testTimeout` is 30000 ms for every test and hook without a limit of its own; this replaces the earlier plan to preload the React Native components in a Jest setup file and keep 5 s. No Jest test in `npm test` runs the time limit fixture; the tester's `limit-holds` and `limit-needed` commands run `src/testing/timeLimit.fixture.ts`, and `limit-holds` stops the fixture run after 120 s. A Jest cache in CI is a later change of its own. Cause: the first test of a React Native file transforms the components inside the test when the Jest cache is cold, as on every CI run: on Node 24.24.0 with one worker, 7889 ms cold and 637 ms warm for LedgerScreen.month, 7214 ms and 610 ms for useLedgerMonth, while their other tests take tens of ms. A test that never ends now fails after 30 s instead of 5 s, and a later removal of the limit shows only as red CI when a cold first test passes 5 s again. |
 
 ## Decision log · 2026-12-31 · record entry form
 
-The coordinating agent set these defaults for record-entry-form, the Add form for local today. None is an owner decision; the owner can overrule each one.
+The coordinating agent set these defaults for record-entry-form, the Add form for local today. None of these defaults was an owner decision when it was set; the last row records what the owner has since agreed to. The owner can overrule each of the others.
 
 | Status and source | Choice and consequence |
 | --- | --- |
@@ -87,6 +95,7 @@ The coordinating agent set these defaults for record-entry-form, the Add form fo
 | Lead default 14, not an owner decision | A process that ends during a save gives no message after the restart: the entry is stored once or not at all, the draft is lost, and the person must look at the Ledger. |
 | Lead answer a, not an owner decision | A resolve that finds another command's entry under the draft's operation ID (amount, kind, category, date or note differ; the note compared after NFC) ends the draft with the earlier-version notice, never with "Đã lưu.", and the Ledger shows that entry's month and kind. The notice gets a second sentence, draft copy added after the approval: "Giao dịch bạn vừa nhập chưa được lưu. Hãy xem Sổ và nhập lại nếu cần." / "The entry you just typed was not saved. Look at the Ledger and enter it again if you need it." |
 | Lead answer b, not an owner decision | In the ID error (no operation ID could be made), leaving a typed draft asks, and Discard ends the draft with no write; nothing is in flight. |
+| Owner's answers of 2026-12-31, relayed by the coordinating agent | The owner was asked about eleven departures from the prototype and wrote "Đồng ý tất cả". The points of this change: (2) a category is chosen with buttons in place of a select; (3) the amount field has no live grouping, and the formatted amount shows below it; (4) Save is always enabled, and a wrong amount is told on Save; (5) there are only two text tabs, Sổ and Ghi, and the tab bar hides while the keyboard is open; (6) leaving a typed form asks whether to discard it, "Đã lưu." shows after a save, and advice shows when a save takes over 15 s; (7) a note over 100 characters is told on Save and never cut; (8) "Về tháng hiện tại" shows while an earlier month is shown; (10) the Ledger shows banners with "Mở lại" while a save is slow, failed or unsure; (11) the first form records today only, with the date as text, an earlier day follows in the next step, still in M1, and the owner gets a trial build only when both are in. With these points the owner has agreed to lead defaults 1, 3, 4, 5, 8, 9 and 13, and to the banners through which lead default 2 shows an unsettled draft. The rows above stay as written, and every other default and answer in them stays the lead's. The wording of the Vietnamese copy stays a draft; the owner reviews it with a trial build. The owner agreed to the swipe-away advice, not to its effect: that the swipe ends the process is not proven on a device yet. |
 
 ## Pending decisions
 
