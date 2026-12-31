@@ -54,11 +54,15 @@ export function showNextMonth(nav: Navigation, current: LocalMonth): Navigation 
 
 /**
  * Lets go of a held month that is after the current one (local today moved
- * back). A held month equal to the current one stays held: it may be the month
- * of an outcome taken while the rendered today was behind readToday().
+ * back). The shown month changes then, from the held month to the current one,
+ * so the notice is cleared; in every other case nav is returned unchanged. A
+ * held month equal to the current one stays held: it may be the month of an
+ * outcome taken while the rendered today was behind readToday().
  */
 export function followCurrentMonth(nav: Navigation, current: LocalMonth): Navigation {
-  return nav.ledgerMonth !== null && pastOrNull(current, nav.ledgerMonth) !== null ? { ...nav, ledgerMonth: null } : nav;
+  return nav.ledgerMonth !== null && pastOrNull(current, nav.ledgerMonth) !== null
+    ? { ...nav, ledgerMonth: null, notice: null }
+    : nav;
 }
 
 /** A committed save: the Ledger of the entry's month on its kind, read again, with its notice. */

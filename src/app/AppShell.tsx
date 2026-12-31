@@ -10,7 +10,7 @@ import { LedgerScreen } from '../features/ledger/LedgerScreen';
 import type { LedgerPort } from '../features/ledger/ports';
 import { shellCopy } from '../shared/i18n/entryFormCopy';
 import type { Language } from '../shared/rules/language';
-import { monthOf, type LocalDate } from '../shared/rules/localDate';
+import { compareLocalDates, monthOf, type LocalDate } from '../shared/rules/localDate';
 import { Button } from '../shared/ui/Button';
 import { colors, focusOutline, radius, size } from '../shared/ui/tokens';
 import {
@@ -48,6 +48,10 @@ export type AppShellProps = {
 };
 
 type Banner = 'saving' | 'unknown' | 'notSaved';
+
+function laterDate(a: LocalDate, b: LocalDate): LocalDate {
+  return compareLocalDates(a, b) >= 0 ? a : b;
+}
 
 /** The banner above the Ledger for a draft the person has left. */
 export function bannerOf(state: DraftState): Banner | null {
@@ -115,11 +119,12 @@ export function AppShell({ port, store, language, today, readToday }: AppShellPr
   readTodayRef.current = readToday;
 
   // On mount and on each store change, take a committed outcome. Its month is
-  // compared with local today read now, which may be ahead of the rendered today.
+  // compared with the later of local today read now and the rendered today:
+  // either may be ahead of the other for up to a minute.
   const outcome = draft.outcome;
   useEffect(() => {
     if (outcome === null) return;
-    const outcomeToday = readTodayRef.current?.() ?? todayRef.current;
+    const outcomeToday = laterDate(readTodayRef.current?.() ?? todayRef.current, todayRef.current);
     setNav((current) => showOutcome(current, outcome, outcomeToday));
     store.takeOutcome(outcome.operationId);
   }, [outcome, store]);
@@ -151,6 +156,8 @@ export function AppShell({ port, store, language, today, readToday }: AppShellPr
     setNav((current) => followCurrentMonth(current, currentMonth));
   }, [nav.ledgerMonth, currentMonth]);
   const shown = shownMonth(nav, currentMonth);
+  const heldPast = pastOrNull(nav.ledgerMonth, currentMonth) !== null;
+  const slotEmpty = nav.notice === null && !heldPast;
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
@@ -212,14 +219,29 @@ export function AppShell({ port, store, language, today, readToday }: AppShellPr
             {banner !== 'saving' ? <Button label={copy.bannerOpen} variant="secondary" onPress={openAdd} /> : null}
           </View>
         ) : null}
-        {nav.notice !== null ? (
-          <Text accessibilityLiveRegion="polite" style={styles.notice} testID="shell-notice">
-            {nav.notice === 'saved' ? copy.saved : copy.earlierVersion}
-          </Text>
-        ) : null}
-        {pastOrNull(nav.ledgerMonth, currentMonth) !== null ? (
-          <Button label={copy.backToCurrentMonth} variant="secondary" onPress={() => setNav(backToCurrentMonth)} />
-        ) : null}
+        {/* One slot above the Ledger, always there, so that the first ‹ from the
+            current month, with or without the notice, leaves the top row in place
+            and a second tap there does not land on the link. Each line is at least
+            as high as the empty slot and grows with the font scale. */}
+        <View
+          style={styles.slot}
+          testID="shell-slot"
+          accessibilityElementsHidden={slotEmpty}
+          importantForAccessibility={slotEmpty ? 'no-hide-descendants' : 'auto'}
+        >
+          {nav.notice !== null ? (
+            <View style={styles.slotLine} testID="shell-slot-line">
+              <Text accessibilityLiveRegion="polite" style={styles.notice} testID="shell-notice">
+                {nav.notice === 'saved' ? copy.saved : copy.earlierVersion}
+              </Text>
+            </View>
+          ) : null}
+          {heldPast ? (
+            <View style={styles.slotLine} testID="shell-slot-line">
+              <Button label={copy.backToCurrentMonth} variant="secondary" onPress={() => setNav(backToCurrentMonth)} />
+            </View>
+          ) : null}
+        </View>
         <LedgerScreen
           port={port}
           month={shown}
@@ -287,7 +309,10 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   banner: { backgroundColor: colors.inset, padding: 12, gap: 8 },
   bannerText: { color: colors.mainText, fontSize: 15 },
-  notice: { color: colors.income, fontSize: 15, paddingHorizontal: 16, paddingVertical: 8 },
+  slot: { minHeight: size.touchTarget },
+  // minHeight, not height: a line grows with the font scale and is never cut.
+  slotLine: { minHeight: size.touchTarget, justifyContent: 'center' },
+  notice: { color: colors.income, fontSize: 15, paddingHorizontal: 16 },
   dialog: {
     position: 'absolute',
     left: 16,

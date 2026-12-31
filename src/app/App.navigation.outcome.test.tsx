@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useLocales, type Locale } from 'expo-localization';
+import { StyleSheet } from 'react-native';
 
 import type { DatabaseOpener } from '../data/openDatabase';
 import type { FaultFactory } from '../data/testing/faultDriver';
@@ -250,6 +251,117 @@ describe('App month navigation and saves', () => {
     await settle(5);
     expect(notice()).toHaveTextContent('Đã lưu.');
     await fireEvent.press(previous());
+    await settle();
+    expect(screen.getByText('Tháng 4, 2027')).toBeOnTheScreen();
+    expect(notice()).toBeNull();
+    await view.unmount();
+  });
+
+  it('keeps one slot of at least 48 dp above the Ledger, empty, with the link or with the notice', async () => {
+    // Jest measures no layout: this checks the structure that keeps the top row in place.
+    const slot = () => screen.getByTestId('shell-slot', { includeHiddenElements: true });
+    const minHeight = () => StyleSheet.flatten(slot().props.style).minHeight;
+    const hidden = () => slot().props.importantForAccessibility === 'no-hide-descendants' && slot().props.accessibilityElementsHidden === true;
+    const lineHeights = () =>
+      screen
+        .getAllByTestId('shell-slot-line', { includeHiddenElements: true })
+        .map((line) => StyleSheet.flatten(line.props.style).minHeight);
+    const view = await render(<App />);
+    await settle();
+
+    // Current month, nothing to show: the slot is there, empty and hidden from TalkBack.
+    expect(minHeight()).toBeGreaterThanOrEqual(48);
+    const empty = minHeight();
+    expect(hidden()).toBe(true);
+    expect(screen.queryAllByTestId('shell-slot-line', { includeHiddenElements: true })).toHaveLength(0);
+
+    // An earlier month: the link is in the slot, which keeps the same minimum height.
+    await fireEvent.press(previous());
+    await settle();
+    expect(minHeight()).toBe(empty);
+    expect(hidden()).toBe(false);
+    expect(within(slot()).getByRole('button', { name: 'Về tháng hiện tại' })).toBeOnTheScreen();
+    expect(lineHeights()).toEqual([empty]);
+
+    // The current month after a save: "Đã lưu." is in the slot, on a line of the same height.
+    await saveExpense();
+    await settle(5);
+    expect(screen.getByText('Tháng 5, 2027')).toBeOnTheScreen();
+    expect(minHeight()).toBe(empty);
+    expect(hidden()).toBe(false);
+    expect(within(slot()).getByTestId('shell-notice')).toHaveTextContent('Đã lưu.');
+    expect(backLink()).toBeNull();
+    expect(lineHeights()).toEqual([empty]);
+
+    // ‹ from there clears the notice and shows the link in the same slot.
+    await fireEvent.press(previous());
+    await settle();
+    expect(notice()).toBeNull();
+    expect(minHeight()).toBe(empty);
+    expect(lineHeights()).toEqual([empty]);
+    expect(within(slot()).getByRole('button', { name: 'Về tháng hiện tại' })).toBeOnTheScreen();
+    await view.unmount();
+  });
+
+  it('puts the notice and the link on two lines of the slot, notice first', async () => {
+    mockClock.today = '2027-05-31' as LocalDate;
+    const view = await render(<App />);
+    await settle();
+    await pressAdd();
+    await fireEvent.changeText(amountField(), '45.000');
+    driver().failOn(/^INSERT INTO entry/i, 'before', 1);
+    await fireEvent.press(saveButton());
+    await settle();
+    await moveToday('2027-06-01');
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Thử lại' })[0]!);
+    await settle(5);
+    expect(screen.getByText('Tháng 5, 2027')).toBeOnTheScreen();
+    const slot = screen.getByTestId('shell-slot');
+    const lines = within(slot).getAllByTestId('shell-slot-line');
+    expect(lines).toHaveLength(2);
+    expect(within(lines[0]!).getByTestId('shell-notice')).toHaveTextContent('Đã lưu.');
+    expect(within(lines[1]!).getByRole('button', { name: 'Về tháng hiện tại' })).toBeOnTheScreen();
+    for (const line of lines) expect(StyleSheet.flatten(line.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    await view.unmount();
+  });
+
+  it('compares the month of a save with the later of readToday and the rendered today', async () => {
+    mockClock.today = '2027-06-01' as LocalDate;
+    const view = await render(<App />);
+    await settle();
+    // The clock moves back: readToday() says 2027-05-31, the rendered today is still June.
+    mockClock.today = '2027-05-31' as LocalDate;
+    await saveExpense();
+    await settle(5);
+    expect(screen.getByText('Tháng 5, 2027')).toBeOnTheScreen();
+    expect(ledgerRows()).toEqual([ROW]);
+    expect(notice()).toHaveTextContent('Đã lưu.');
+    expect(backLink()).not.toBeNull();
+    // The rendered today follows: May is the current month, with its row and the notice.
+    await moveToday('2027-05-31');
+    await settle();
+    expect(screen.getByText('Tháng 5, 2027')).toBeOnTheScreen();
+    expect(ledgerRows()).toEqual([ROW]);
+    expect(notice()).toHaveTextContent('Đã lưu.');
+    expect(backLink()).toBeNull();
+    await view.unmount();
+  });
+
+  it('clears the notice when today moves back before the held month', async () => {
+    mockClock.today = '2027-05-31' as LocalDate;
+    const view = await render(<App />);
+    await settle();
+    await pressAdd();
+    await fireEvent.changeText(amountField(), '45.000');
+    driver().failOn(/^INSERT INTO entry/i, 'before', 1);
+    await fireEvent.press(saveButton());
+    await settle();
+    await moveToday('2027-06-01');
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Thử lại' })[0]!);
+    await settle(5);
+    expect(screen.getByText('Tháng 5, 2027')).toBeOnTheScreen();
+    expect(notice()).toHaveTextContent('Đã lưu.');
+    await moveToday('2027-04-30');
     await settle();
     expect(screen.getByText('Tháng 4, 2027')).toBeOnTheScreen();
     expect(notice()).toBeNull();

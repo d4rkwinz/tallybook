@@ -71,6 +71,16 @@ describe('navigation', () => {
     expect(followCurrentMonth(none, m('2027-05'))).toBe(none);
   });
 
+  it('clears the notice when it lets go of a held month, and only then', () => {
+    expect(followCurrentMonth(at('2027-05', 'saved'), m('2027-04'))).toEqual(at(null));
+    const same = at('2027-05', 'saved');
+    expect(followCurrentMonth(same, m('2027-05'))).toBe(same);
+    const past = at('2027-03', 'saved');
+    expect(followCurrentMonth(past, m('2027-04'))).toBe(past);
+    const none = at(null, 'saved');
+    expect(followCurrentMonth(none, m('2027-04'))).toBe(none);
+  });
+
   it('holds the month of an outcome only when it is before the month of today', () => {
     const outcome = (month: string) => ({ month: m(month), kind: 'expense' as const, notice: 'saved' as const, operationId: 'op' });
     const today = '2027-05-21' as LocalDate;
