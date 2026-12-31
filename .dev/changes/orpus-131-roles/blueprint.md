@@ -38,6 +38,7 @@ Checked at proposal time (2026-12-31) on scratch trees outside the repository, e
   - drop each of the 12 insertions in turn (the "May not" bullet, each of the 5 short sentences, the conditions, the weakened-contract sentence, the 2 reviewer insertions, the protocol sentence, the decision row);
   - one folder name missing in the step 6 short sentence, in the "May not" bullet, in the protocol sentence and in the reviewer bullet;
   - inversions: the short sentence that replaced the old "Never merge" sentence, written as "is yours to merge"; "merge nothing for that PR" written as "merge that PR" in the bullet and in the conditions; the bullet moved from "May not" to "May"; the weakened-contract sentence given to the lead; "does not include" written as "does include" in the reviewer; "merged by the owner" written as "merged by the lead" in the protocol; the decision row saying the lead merges;
+  - the first condition, the second condition, the departure sentence or only the clause "a lead default in `docs/context.md` is not an approval" dropped from step 6;
   - the short sentence doubled in step 4;
   - a lost `tallybook/docs` edit.
 - `only-named-files-change` was run in scratch repositories where HEAD is a local commit on top of `origin/main`, on the same branch. It passes with and without the change's own files. It fails when `process-contract.md` or `docs/context.md` is missing, and when `AGENTS.md`, `.orpus/config.toml`, `.dev/config.yaml`, `docs/prd.md` or a stray `spec.md.bak` is added.
@@ -71,7 +72,7 @@ Checked at proposal time (2026-12-31) on scratch trees outside the repository, e
 |------|------------|
 | The gate lets a `full` grant cover a PR that changes `.orpus/` or `.claude/` | The "May not" bullet and the short sentences; the grant patterns asked outside this PR |
 | The lead merges a CI change that produces its own green CI | Stated in the Summary; oracle critique required |
-| The `gh api` file list is refused for a lead session | Untried; the bullet says to merge nothing when the list cannot be read |
+| The `gh api` file list fails for a lead session | Tried from the lead session on a merged PR: it works and the hook allows it; the bullet still says to merge nothing when the list cannot be read |
 | A copy changes a byte | Digest criteria |
 
 ## Open Questions

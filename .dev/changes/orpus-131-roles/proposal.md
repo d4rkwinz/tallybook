@@ -11,7 +11,7 @@
 
 **The exception.** A PR that adds, changes, renames or deletes a file under `.orpus/` or `.claude/` stays the owner's under every grant.
 
-**What every merge still needs.** A reviewer SHIP, green CI, a passing `orpus check <n> --merger`, a fresh oracle critique of the head with its must-fix items closed, and, for a product change, the owner's answer asked before the work.
+**What every merge still needs.** A reviewer SHIP, green CI, a passing `orpus check <n> --merger`, a fresh oracle critique of the head with its must-fix items closed, and, for a product change, the owner's approval before the work (an approved plan, spec or prototype, or the owner's answer, named in the PR body).
 
 **What enforces it.** The gate does not hold the exception until every `full` grant in force denies those paths; until then the lead holds it.
 
@@ -64,9 +64,11 @@ Each insertion is a whole sentence or a whole bullet after a fixed anchor of the
 
 **The two conditions**, in step 6 directly after short sentence 3:
 
-> Two more conditions hold for every merge of yours, and no command checks them. First, a fresh oracle critique, by a session that did not write, test, review or lead the PR, has judged the head you merge, and its must-fix items are closed. Second, when the PR changes what the product does, or a requirement or decision in `docs/`, the owner was asked before the work and the PR body quotes the answer. When one is missing, merge nothing for that PR; for a missing answer, open an Item for the owner.
+> Two more conditions hold for every merge of yours, and no command checks them. First, a fresh oracle critique, by a session that did not write, test, review or lead the PR, has judged the head you merge, and its must-fix items are closed. Second, a product change was approved by the owner before the work, and the PR body names where: the approved plan, spec or prototype, or the owner's answer. What departs from them needs an answer of its own, and a lead default in `docs/context.md` is not an approval. When one is missing, merge nothing for that PR; for a missing answer, open an Item for the owner.
 
-The definition of "fresh" ("by a session that did not write, test, review or lead the PR") is the oracle's wording, not the owner's. **The owner confirms it by merging this PR.**
+Two parts of this text are readings, not the owner's words. **The owner confirms both by merging this PR.**
+- The definition of "fresh" ("by a session that did not write, test, review or lead the PR") is the oracle's wording.
+- The second condition is the lead's reading of "product changes are asked before the work". It differs from the critique's text ("a requirement or decision in `docs/`"), because that text would ask the owner about every row added to `docs/context.md`, lead defaults included, and said nothing about work the owner had already approved in a plan.
 
 **Weakened contracts**, directly after the two conditions:
 
@@ -190,8 +192,8 @@ No digest of these files is pinned: `.orpus/config.toml` has no `rules_pin` and 
 |------|------------|
 | Under a `full` grant the lead merges a PR that changes `.orpus/` or `.claude/`, because the gate allows it | The "May not" bullet says the rule comes before every other line and that no passing line or check makes the PR the lead's; the short sentence at each other place; the file-list command with old names; the reviewer's verdict. The grant patterns, asked outside this PR, would let the gate hold it too |
 | The lead merges a change to the CI that produces its own "green CI" | Stated to the owner in the Summary; the fresh oracle critique is required before every such merge |
-| A product decision lands without the owner | The second condition in step 6: the owner was asked before the work, and the PR body quotes the answer |
-| The `gh api` file list is refused by the hook for a lead session | Not tried from a lead session (oracle: not checked); the bullet says to merge nothing when the list cannot be read |
+| A product decision lands without the owner | The second condition in step 6: the owner approved the change before the work, the PR body names where, a departure needs its own answer, and a lead default is no approval |
+| The `gh api` file list fails for a lead session | Tried from the lead session on a merged PR (2026-12-31): it works and the hook allows it. The bullet still says to merge nothing when the list cannot be read |
 | A later upgrade drops the exception | The upgrade text above; the upgrade's own contract carries the criterion |
 | A copy loses or changes a byte | Digest criteria |
 

@@ -40,14 +40,14 @@ The system SHALL state that a PR that changes a file under `.orpus/` or `.claude
 - THEN the exception criterion fails
 
 ### Requirement: The owner's conditions in step 6
-The system SHALL state in step 6 of `lead.md`, after the short sentence that follows the full-grant "That includes" sentence, the two conditions that no command checks: a fresh oracle critique, by a session that did not write, test, review or lead the PR, has judged the head and its must-fix items are closed; and for a change of what the product does, or of a requirement or decision in `docs/`, the owner was asked before the work and the PR body quotes the answer. When one is missing the lead merges nothing for that PR, and for a missing answer it opens an Item for the owner. After them the system SHALL state that a weakened contract is the owner's on every PR.
+The system SHALL state in step 6 of `lead.md`, after the short sentence that follows the full-grant "That includes" sentence, the two conditions that no command checks: a fresh oracle critique, by a session that did not write, test, review or lead the PR, has judged the head and its must-fix items are closed; and a product change was approved by the owner before the work, with the PR body naming where (the approved plan, spec or prototype, or the owner's answer), a departure from them needing an answer of its own, and a lead default in `docs/context.md` being no approval. When one is missing the lead merges nothing for that PR, and for a missing answer it opens an Item for the owner. After them the system SHALL state that a weakened contract is the owner's on every PR.
 
 #### Scenario: Conditions present
 - WHEN step 6 of `lead.md` is read on the head
 - THEN it holds both conditions and the weakened-contract sentence word for word
 
 #### Scenario: A missing or inverted condition fails
-- WHEN a condition or the weakened-contract sentence is missing or inverted
+- WHEN either condition, the sentence that a lead default in `docs/context.md` is not an approval, or the weakened-contract sentence is missing or inverted
 - THEN the conditions criterion fails
 
 ### Requirement: The decision is recorded

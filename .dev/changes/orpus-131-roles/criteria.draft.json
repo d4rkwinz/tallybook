@@ -7,7 +7,7 @@
         "kind": "command",
         "run": "cd \"$(git rev-parse --show-toplevel)\" && shasum -a 256 .orpus/team/lead.md",
         "expect": {
-          "contains": "63fa44f7c39c599e613ce41e5c1266c5a58b2039624863e09f75497d98112f38"
+          "contains": "5199548f7362ac83a292a79aeb13fc9b01acb58ff9fe8fa5dbf36ece99b52eb3"
         }
       }
     },
@@ -57,10 +57,10 @@
     },
     {
       "id": "owner-conditions-in-step-6",
-      "text": "Step 6 of lead.md holds, word for word, the two conditions that no command checks (a fresh oracle critique of the head with its must-fix items closed; for a product, requirement or docs/ decision change, the owner asked before the work and quoted in the PR body) and the sentence \"A weakened contract is the owner's on every PR.\"",
+      "text": "Step 6 of lead.md holds, word for word, the two conditions that no command checks (a fresh oracle critique of the head with its must-fix items closed; a product change approved by the owner before the work, the PR body naming where, a departure needing an answer of its own, and a lead default in docs/context.md being no approval) and the sentence \"A weakened contract is the owner's on every PR.\"",
       "verify": {
         "kind": "command",
-        "run": "cd \"$(git rev-parse --show-toplevel)\" && awk -v m='Two more conditions hold for every merge of yours, and no command checks them. First, a fresh oracle critique, by a session that did not write, test, review or lead the PR, has judged the head you merge, and its must-fix items are closed. Second, when the PR changes what the product does, or a requirement or decision in `docs/`, the owner was asked before the work and the PR body quotes the answer. When one is missing, merge nothing for that PR; for a missing answer, open an Item for the owner.' -v w='A weakened contract is the owner'\\''s on every PR.' '/^6\\. Merge, only with a grant/ && index($0, m) && index($0, w) { f = 1 } END { exit !f }' .orpus/team/lead.md",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && awk -v m='Two more conditions hold for every merge of yours, and no command checks them. First, a fresh oracle critique, by a session that did not write, test, review or lead the PR, has judged the head you merge, and its must-fix items are closed. Second, a product change was approved by the owner before the work, and the PR body names where: the approved plan, spec or prototype, or the owner'\\''s answer. What departs from them needs an answer of its own, and a lead default in `docs/context.md` is not an approval. When one is missing, merge nothing for that PR; for a missing answer, open an Item for the owner.' -v w='A weakened contract is the owner'\\''s on every PR.' '/^6\\. Merge, only with a grant/ && index($0, m) && index($0, w) { f = 1 } END { exit !f }' .orpus/team/lead.md",
         "expect": {
           "exit": 0
         }
