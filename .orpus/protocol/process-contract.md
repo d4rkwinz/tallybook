@@ -29,4 +29,4 @@ A gate that cannot run (a broken environment, a busy machine) is reported as not
 - Each PR has three sessions: a dev, a tester and a reviewer. No session holds two of these roles on one PR.
 - The lead starts each session with the lines `orpus team start-cmd` prints, and registers it with the `orpus role set` line printed last.
 - A session reads its persona first: `orpus team brief <role>`.
-- Only the lead merges, with `orpus merge`, under a grant; owner-review PRs are merged by the owner, unless a grant given with `--owner-review` covers them.
+- Only the lead merges, with `orpus merge`, under a grant; owner-review PRs are merged by the owner, unless a grant given with `--owner-review` covers them. A PR that changes a file under `.orpus/` or `.claude/` is merged by the owner under every grant.

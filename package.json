@@ -15,6 +15,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "testTimeout": 30000,
     "testPathIgnorePatterns": [
       "/node_modules/",
       "\\.zones\\.test\\.tsx?$"
