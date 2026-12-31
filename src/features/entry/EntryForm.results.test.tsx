@@ -72,25 +72,27 @@ describe('EntryForm results', () => {
   afterEach(() => jest.useRealTimers());
 
   it('a refusal keeps the draft and shows its message inline in both languages', async () => {
+    // The IDs of a stored-value problem follow its message: they point to the damaged entries.
     const cases = [
-      ['future', 'entry-message', 'dateFuture'],
-      ['too-long', 'entry-note-message', 'noteTooLong'],
-      ['lone-surrogate', 'entry-note-message', 'noteLoneSurrogate'],
-      ['overflow', 'entry-message', 'overflow'],
-      ['stored-value-problem', 'entry-message', 'storedValueProblem'],
+      ['future', 'entry-message', 'dateFuture', []],
+      ['too-long', 'entry-note-message', 'noteTooLong', []],
+      ['lone-surrogate', 'entry-note-message', 'noteLoneSurrogate', []],
+      ['overflow', 'entry-message', 'overflow', []],
+      ['stored-value-problem', 'entry-message', 'storedValueProblem', ['e-7', 'e-9']],
     ] as const;
     for (const language of ['vi', 'en'] as const) {
-      for (const [reason, where, key] of cases) {
+      for (const [reason, where, key, ids] of cases) {
         const { control, store } = await renderForm(language);
         await fireEvent.changeText(amountField(language), '45000');
         await fireEvent.changeText(noteField(language), 'Phở');
         await fireEvent.press(saveButton(language));
         expect(saveButton(language)).toBeDisabled();
-        await answerLast(control, { status: 'not-committed', reason });
+        await answerLast(control, ids.length > 0 ? { status: 'not-committed', reason, ids } : { status: 'not-committed', reason });
+        const message = entryFormCopy[language].messages[key];
         expect({ reason, language, text: textOf(where) }).toEqual({
           reason,
           language,
-          text: entryFormCopy[language].messages[key],
+          text: ids.length > 0 ? `${message} e-7, e-9` : message,
         });
         // The draft stays and unlocks.
         expect(amountField(language).props.value).toBe('45000');
@@ -154,6 +156,10 @@ describe('EntryForm results', () => {
       expect(amountField(language).props.editable).toBe(false);
       expect(noteField(language).props.editable).toBe(false);
       expect(saveButton(language)).toBeDisabled();
+      // Every radio of the form, the two kinds and the six categories, is locked too.
+      const radios = screen.getAllByRole('radio');
+      expect(radios).toHaveLength(8);
+      for (const radio of radios) expect(radio).toBeDisabled();
       await fireEvent.changeText(amountField(language), '99');
       await fireEvent.press(saveButton(language));
       await advance(45_000);

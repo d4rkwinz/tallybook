@@ -291,11 +291,12 @@ describe('App results', () => {
 
         // The same ID, injected for a save of 54000.
         mockIds.next = [reusedId];
-        await saveIn(language, language === 'vi' ? '54.000' : '54,000');
         const made = mockIds.made;
+        await saveIn(language, language === 'vi' ? '54.000' : '54,000');
         expect(spies.create.mock.calls[1]![0]).toMatchObject({ operationId: reusedId, amount: 54000 });
         expect(spies.resolve.mock.calls.map(([id]) => id)).toEqual([reusedId]);
-        expect(mockIds.made).toBe(made);
+        // One ID, made when Add opened; operation-reused and its resolve make none.
+        expect(mockIds.made).toBe(made + 1);
         expect(draft().phase).toBe('none');
         expect(notice()).toHaveTextContent(shellCopy[language].earlierVersion);
         expect(shellCopy[language].earlierVersion).toMatch(language === 'vi' ? /Giao dịch bạn vừa nhập chưa được lưu\./ : /The entry you just typed was not saved\./);
