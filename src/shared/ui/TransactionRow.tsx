@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import type { EntryCopy } from '../i18n/entryCopy';
+import { entryCopy } from '../i18n/entryCopy';
 import type { CategoryCode, EntryKind } from '../rules/entry';
 import { formatAmountDigits } from '../rules/formatAmount';
 import type { Language } from '../rules/language';
@@ -23,31 +23,38 @@ export type TransactionEntry = {
 export type TransactionRowProps = {
   readonly entry: TransactionEntry;
   readonly language: Language;
-  readonly copy: EntryCopy;
   readonly onPress?: () => void;
   readonly testID?: string;
 };
 
-export function accessibleRowName(entry: TransactionEntry, language: Language, copy: EntryCopy): string {
+/** A description that is empty or only white space counts as no description. */
+function noteOf(entry: TransactionEntry): string {
+  return entry.description.trim() === '' ? '' : entry.description;
+}
+
+export function accessibleRowName(entry: TransactionEntry, language: Language): string {
+  const copy = entryCopy[language];
+  const description = noteOf(entry);
   const categoryName = copy.categories[entry.category];
   const kindWord = entry.kind === 'income' ? copy.income : copy.expense;
   const parts = [
-    entry.description === kindWord ? '' : entry.description,
-    categoryName === entry.description || categoryName === kindWord ? '' : categoryName,
+    description === kindWord ? '' : description,
+    categoryName === description || categoryName === kindWord ? '' : categoryName,
     `${kindWord} ${formatAmountDigits(entry.amount, language)} ${UNIT}`,
   ];
   return parts.filter((part) => part !== '').join(', ');
 }
 
-export function TransactionRow({ entry, language, copy, onPress, testID = 'transaction-row' }: TransactionRowProps) {
+export function TransactionRow({ entry, language, onPress, testID = 'transaction-row' }: TransactionRowProps) {
   const { fontScale } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
   const stacked = Math.round(fontScale * 100) / 100 >= STACKING_FONT_SCALE;
-  const categoryName = copy.categories[entry.category];
-  const title = entry.description === '' ? categoryName : entry.description;
+  const categoryName = entryCopy[language].categories[entry.category];
+  const description = noteOf(entry);
+  const title = description === '' ? categoryName : description;
   const isIncome = entry.kind === 'income';
   const digits = formatAmountDigits(entry.amount, language);
-  const name = accessibleRowName(entry, language, copy);
+  const name = accessibleRowName(entry, language);
   const layout = [styles.row, stacked ? styles.stacked : styles.beside];
 
   const content = (

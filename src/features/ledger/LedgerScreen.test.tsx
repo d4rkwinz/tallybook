@@ -1,37 +1,29 @@
-import { render, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 
 import type { Language } from '../../shared/rules/language';
 import { strings } from '../../shared/i18n/strings';
-import { expectNoControls } from '../../testing/controls';
-import { LedgerScreen } from './LedgerScreen';
+import { day, fakePort, monthKey, monthOf, renderLedger } from './testing/fakePort';
 
 const otherLanguage: Record<Language, Language> = { vi: 'en', en: 'vi' };
 
+// The empty Ledger of December 2026 on a ready port, after its snapshot.
+async function renderEmptyLedger(language: Language) {
+  const fake = fakePort({ data: () => monthOf([]) });
+  await renderLedger({ port: fake.port, language, month: monthKey('2026-12'), today: day('2026-12-15') });
+  await screen.findByText('0 ₫');
+}
+
 function renderedText(): string {
-  return JSON.stringify(screen.toJSON());
+  // The list's host node carries its header and empty elements as props; the
+  // rendered children hold the same text, so those props are skipped.
+  return JSON.stringify(screen.toJSON(), (key, value) =>
+    key === 'ListHeaderComponent' || key === 'ListEmptyComponent' ? undefined : value,
+  );
 }
 
 describe('LedgerScreen', () => {
-  it('shows the Vietnamese empty Ledger', async () => {
-    await render(<LedgerScreen strings={strings.vi} monthLabel="Tháng 12, 2026" />);
-
-    expect(screen.getByText('Tháng 12, 2026')).toBeOnTheScreen();
-    expect(screen.getByText('Đã chi')).toBeOnTheScreen();
-    expect(screen.getByText('0 ₫')).toBeOnTheScreen();
-    expect(screen.getByText('Không có giao dịch.')).toBeOnTheScreen();
-  });
-
-  it('shows the English empty Ledger', async () => {
-    await render(<LedgerScreen strings={strings.en} monthLabel="December 2026" />);
-
-    expect(screen.getByText('December 2026')).toBeOnTheScreen();
-    expect(screen.getByText('Spent')).toBeOnTheScreen();
-    expect(screen.getByText('0 ₫')).toBeOnTheScreen();
-    expect(screen.getByText('No transactions.')).toBeOnTheScreen();
-  });
-
   it.each<Language>(['vi', 'en'])('shows no %s-foreign text', async (language) => {
-    await render(<LedgerScreen strings={strings[language]} monthLabel="12/2026" />);
+    await renderEmptyLedger(language);
 
     const text = renderedText();
     for (const foreign of Object.values(strings[otherLanguage[language]])) {
@@ -39,14 +31,8 @@ describe('LedgerScreen', () => {
     }
   });
 
-  it('renders no control', async () => {
-    await render(<LedgerScreen strings={strings.vi} monthLabel="Tháng 12, 2026" />);
-
-    expectNoControls(screen);
-  });
-
   it('hides the decorative mark from accessibility', async () => {
-    await render(<LedgerScreen strings={strings.en} monthLabel="December 2026" />);
+    await renderEmptyLedger('en');
 
     expect(screen.queryByTestId('ledger-mark')).toBeNull();
     const mark = screen.getByTestId('ledger-mark', { includeHiddenElements: true });

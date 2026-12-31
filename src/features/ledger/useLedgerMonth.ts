@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { LocalMonth } from '../../shared/rules/localDate';
+import type {
+  LedgerEntry,
+  LedgerMonthList,
+  LedgerMonthTotals,
+  LedgerOpenerState,
+  LedgerPort,
+  LedgerReadReason,
+} from './ports';
+
+// The Ledger's view model. It follows the opener with getState(), read again on
+// every notification and once more after subscribing, and never trusts the
+// state passed to a listener. In ready it reads the shown month's rows and
+// totals in the same tick and publishes them together as one snapshot. A
+// snapshot is shown only while its read key is current: the key changes with
+// the month, with each entry into ready and with each read retry, so a late
+// result, a result from before the opener left ready and a result for another
+// month are all dropped.
+
+export type LedgerTotals = { readonly expense: number; readonly income: number };
+
+export type LedgerView =
+  | { readonly status: 'opening' }
+  | { readonly status: 'failed'; readonly retry: () => void }
+  | { readonly status: 'too-new' }
+  | { readonly status: 'closed' }
+  | { readonly status: 'reading' }
+  | { readonly status: 'read-error'; readonly retry: () => void }
+  | { readonly status: 'stored-value-problem'; readonly ids: readonly string[] }
+  | { readonly status: 'overflow' }
+  | { readonly status: 'month'; readonly entries: readonly LedgerEntry[]; readonly totals: LedgerTotals };
+
+type ReadOutcome =
+  | { readonly status: 'read-error' }
+  | { readonly status: 'stored-value-problem'; readonly ids: readonly string[] }
+  | { readonly status: 'overflow' }
+  | { readonly status: 'month'; readonly entries: readonly LedgerEntry[]; readonly totals: LedgerTotals };
+
+type Problem = { readonly reason: string; readonly ids?: readonly string[] };
+
+/** What each known reason shows; the type checker asks for a new reason here. */
+const REASON_OUTCOME: Readonly<Record<LedgerReadReason, (ids: readonly string[]) => ReadOutcome>> = {
+  'storage-error': () => ({ status: 'read-error' }),
+  'stored-value-problem': (ids) => ({ status: 'stored-value-problem', ids }),
+  overflow: () => ({ status: 'overflow' }),
+};
+
+function outcomeOf(problem: Problem): ReadOutcome {
+  const known = Object.prototype.hasOwnProperty.call(REASON_OUTCOME, problem.reason);
+  if (!known) {
+    // A reason this code does not know is a read error with a retry, never an empty month.
+    return { status: 'read-error' };
+  }
+  const ids = Array.isArray(problem.ids) ? problem.ids.map(String) : [];
+  return REASON_OUTCOME[problem.reason as LedgerReadReason](ids);
+}
+
+const RANK: Readonly<Record<ReadOutcome['status'], number>> = {
+  'read-error': 0,
+  'stored-value-problem': 1,
+  overflow: 2,
+  month: 3,
+};
+
+/** One outcome for both reads: a read error first, then a stored value problem (with every ID), then an overflow. */
+export function combineReads(list: LedgerMonthList, totals: LedgerMonthTotals): ReadOutcome {
+  const problems: ReadOutcome[] = [];
+  if (!list.ok) problems.push(outcomeOf(list));
+  if (!totals.ok) problems.push(outcomeOf(totals));
+  if (problems.length === 0 && list.ok && totals.ok) {
+    return { status: 'month', entries: list.entries, totals: { expense: totals.expense, income: totals.income } };
+  }
+  const first = [...problems].sort((a, b) => RANK[a.status] - RANK[b.status])[0];
+  if (first.status === 'stored-value-problem') {
+    const ids = problems.flatMap((problem) => (problem.status === 'stored-value-problem' ? problem.ids : []));
+    return { status: 'stored-value-problem', ids: [...new Set(ids)] };
+  }
+  return first;
+}
+
+const READ_FAILED = { ok: false, reason: 'storage-error' } as const;
+
+/** A read that rejects or throws counts as a storage error. */
+function settledRead<T>(read: () => Promise<T>): Promise<T | typeof READ_FAILED> {
+  try {
+    return read().catch(() => READ_FAILED);
+  } catch {
+    return Promise.resolve(READ_FAILED);
+  }
+}
+
+function sameState(a: LedgerOpenerState, b: LedgerOpenerState): boolean {
+  if (a.status !== b.status) return false;
+  if (a.status === 'too-new' && b.status === 'too-new') return a.version === b.version;
+  if (a.status === 'failed' && b.status === 'failed') return a.error === b.error;
+  return true;
+}
+
+type Tracked = { readonly opener: LedgerOpenerState; readonly entries: number };
+
+export function useLedgerMonth(port: LedgerPort, month: LocalMonth): LedgerView {
+  const [tracked, setTracked] = useState<Tracked>(() => ({ opener: port.getState(), entries: 0 }));
+  const [attempt, setAttempt] = useState(0);
+  const [snapshot, setSnapshot] = useState<{ key: string; outcome: ReadOutcome } | null>(null);
+  const retryPending = useRef(false);
+
+  useEffect(() => {
+    const follow = () => {
+      const next = port.getState();
+      setTracked((previous) => {
+        if (sameState(previous.opener, next)) return previous;
+        retryPending.current = false;
+        const entered = next.status === 'ready' && previous.opener.status !== 'ready';
+        return { opener: next, entries: entered ? previous.entries + 1 : previous.entries };
+      });
+    };
+    const unsubscribe = port.subscribe(() => follow());
+    follow();
+    return unsubscribe;
+  }, [port]);
+
+  const ready = tracked.opener.status === 'ready';
+  const key = ready ? `${month}|${tracked.entries}|${attempt}` : null;
+
+  useEffect(() => {
+    if (key === null) return undefined;
+    let current = true;
+    const list = settledRead(() => port.repository.listMonth(month));
+    const totals = settledRead(() => port.repository.monthTotals(month));
+    void Promise.all([list, totals]).then(([listResult, totalsResult]) => {
+      if (current) setSnapshot({ key, outcome: combineReads(listResult, totalsResult) });
+    });
+    return () => {
+      current = false;
+    };
+  }, [key, month, port]);
+
+  const retryOpen = useCallback(() => {
+    if (retryPending.current) return;
+    retryPending.current = true;
+    void port.retry().catch(() => undefined);
+  }, [port]);
+
+  const retryRead = useCallback(() => {
+    setAttempt((value) => value + 1);
+  }, []);
+
+  switch (tracked.opener.status) {
+    case 'opening':
+      return { status: 'opening' };
+    case 'failed':
+      return { status: 'failed', retry: retryOpen };
+    case 'too-new':
+      return { status: 'too-new' };
+    case 'closed':
+      return { status: 'closed' };
+    case 'ready':
+      break;
+    default:
+      return { status: 'closed' };
+  }
+  if (snapshot === null || snapshot.key !== key) {
+    return { status: 'reading' };
+  }
+  const { outcome } = snapshot;
+  return outcome.status === 'read-error' ? { status: 'read-error', retry: retryRead } : outcome;
+}

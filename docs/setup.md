@@ -1,6 +1,6 @@
 # Setup, build and checks
 
-This guide builds the Tallybook debug app and the release-variant test APK for Android and runs their checks. The app opens an empty Ledger in Vietnamese or English, following the device language. The storage layer in `src/data` stores entries on the device and has its own checks, but no screen uses it yet: recording entries and every other screen come in later milestones.
+This guide builds the Tallybook debug app and the release-variant test APK for Android and runs their checks. The app opens the Ledger of the current local month in Vietnamese or English, following the device language. The Ledger shows the entries that the storage layer in `src/data` keeps on the device, grouped by day; the storage layer has its own checks. Recording entries and every other screen come in later milestones.
 
 Expo SDK 57 with minimum Android API 24 is the **current default, not an owner approval** ([technology choices](../TECHSTACK.md)).
 
@@ -84,7 +84,7 @@ The release-variant APK is a **test build, not a release**. It is signed with th
 1. Build both APKs and run `npm run android:verify` as above.
 2. Take each digest with `shasum -a 256 android/app/build/outputs/apk/*/app-*.apk`. Two test builds are told apart by the commit they were built from (`git rev-parse HEAD`) and their SHA-256: `versionCode` stays 1 until a later change raises it per build. A local build need not have the same digest as the CI build of the same commit.
 3. Check the signer: `$ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk` must verify with one signer whose certificate SHA-256 digest is `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`, the Expo template debug key. Do not install an APK with another signer.
-4. Install it with `adb install -r android/app/build/outputs/apk/release/app-release.apk`. It can replace the debug build, because both use the same application ID and key. Open the app with Metro stopped: it shows the empty Ledger.
+4. Install it with `adb install -r android/app/build/outputs/apk/release/app-release.apk`. It can replace the debug build, because both use the same application ID and key. Open the app with Metro stopped: it shows the Ledger of the current month, empty on a new install. A device that ran an earlier build of the record-entry-ledger branch can hold a `tallybook.db` made before the date check, which the app refuses; uninstall the app there first with `adb uninstall com.kobiqx.tallybook`.
 
 A permanent signing key must be decided before the first build that holds real data. Android refuses an update signed with another key, and the app keeps no backup, so moving from this test key to a release key later means uninstalling and losing the data on the device.
 
@@ -123,7 +123,7 @@ From a clean clone of the commit under test, with Node 24.24.0 and `ANDROID_HOME
    - at each `PAUSE` line lists `files/SQLite` with sizes, reads the process ID with `pidof`, kills it with `adb shell run-as com.kobiqx.tallybook kill -9 <pid>` (falling back to `adb shell am force-stop com.kobiqx.tallybook`), prints the method and the old process ID, and starts the app again with `am start` unless Android already did;
    - waits for the next phase line from a process ID other than the old one;
    - exits 0 only after `tallybook-storage-suite summary: <n> passed, 0 failed`, and writes the full log to the file it names (the first argument, or a new file under `$TMPDIR`).
-6. In the same shell, `adb shell run-as com.kobiqx.tallybook ls files/SQLite` prints a list that includes `storage-suite-state.db`, and every name starts with `storage-suite-`.
+6. In the same shell, `adb shell run-as com.kobiqx.tallybook ls files/SQLite` prints a list that includes `storage-suite-state.db`. Every other name starts with `storage-suite-`, apart from `tallybook.db`, which is there once the app has been started normally on this install; the suite never opens it.
 
 The suite runs in five phases kept in `storage-suite-state.db`, one per app process, across four kills:
 
@@ -146,12 +146,12 @@ npm run android
 
 Detach every phone before `npm run android`, so that `adb devices` lists only the emulator. Without `--device`, `expo run:android` installs on the first device that `adb devices` lists. Even with `--device`, Expo runs `adb reverse` on every attached device.
 
-The empty Ledger shows the app mark and the current local month, the Spent summary with 0 ₫, and the empty-history message.
+On a new install the Ledger is empty: it shows the app mark and the current local month, the Spent summary with 0 ₫, and the empty-history message.
 
 | Device language | Launcher name | Visible text |
 | --- | --- | --- |
-| Tiếng Việt | Sổ Kỳ | Tháng 12, 2026 · Đã chi · 0 ₫ · Không có giao dịch. |
-| English | Tallybook | December 2026 · Spent · 0 ₫ · No transactions. |
+| Tiếng Việt | Sổ Kỳ | Tháng 12, 2026 · Đã chi · Đã thu · 0 ₫ · Không có giao dịch. |
+| English | Tallybook | December 2026 · Spent · Income · 0 ₫ · No transactions. |
 | Any other language | Tallybook | English, as above |
 
 English is the fallback for any other device language. The owner settled this on 2026-12-30 ([decision log](context.md)).
@@ -175,7 +175,7 @@ The plugin also lists Tallybook in Android 13+ per-app language settings (**Sett
 ## Known limitations
 
 - The English copy ("Spent", "No transactions.", "December 2026") is a draft until the owner approves the translated copy before release.
-- The empty Ledger has no add action. It is deferred to M1 together with entry recording.
+- The Ledger has no add action. It is deferred to M1 together with entry recording.
 - The launcher icon is the Expo template icon.
 - Version 0.1.0 and versionCode 1 are proposals.
 - The debug APK needs Metro. The release-variant test APK opens without it, but it is signed with the public template key and is not a release.
