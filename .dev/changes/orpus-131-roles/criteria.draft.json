@@ -106,6 +106,28 @@
         "kind": "ci-check",
         "name": "naming"
       }
+    },
+    {
+      "id": "context-diff-is-the-one-row",
+      "text": "Against origin/main the PR adds to docs/context.md exactly one line, the row of decision-recorded-in-context, and removes or changes no other line, so no second or contradicting row or edit rides along",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && test \"$(git diff -U0 origin/main...HEAD -- docs/context.md | grep -E '^[-+]' | grep -vE '^(\\+\\+\\+|---) ')\" = '+| Owner decision · 2026-12-31 | Passed on by the coordinating agent. While a `full` merge grant is in force, the lead may merge owner-review PRs without asking the owner, except a PR that changes any file in `.orpus/` or `.claude/`, which the owner merges. Each such merge still needs a reviewer SHIP, green CI, a passing `orpus check` and a fresh oracle critique of the head, and a product change is asked before the work. Granting rights, overriding a failed criterion, merging a weakened contract and releasing stay with the owner. The rule is in `.orpus/team/lead.md`; the gate does not hold the exception until each `full` grant denies those paths. |'",
+        "expect": {
+          "exit": 0
+        }
+      }
+    },
+    {
+      "id": "pr-body-quotes-owner",
+      "text": "The body of the PR from docs/orpus-131-roles quotes the owner's statement of 2026-12-31 word for word on one line and says that the owner merges the PR",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && test \"$(gh pr list --head docs/orpus-131-roles --state all --json body --jq '.[0].body | contains(\"Decided by the owner on 2026-12-31, passed on by the coordinating agent: while the full merge grant is in force the lead may merge PRs that change important files without asking the owner, except a PR that changes any file in .orpus/ or .claude/; those the owner merges. Still required: reviewer SHIP, green CI, orpus check passed, and an oracle as the handbook says. Unchanged: product changes are asked before the work; granting rights, overriding a failed criterion, merging a weakened contract and releasing are done by the owner only.\") and contains(\"This PR changes `.orpus/`, so the owner merges it.\")')\" = true",
+        "expect": {
+          "exit": 0
+        }
+      }
     }
   ]
 }

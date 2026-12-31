@@ -42,7 +42,8 @@ Checked at proposal time (2026-12-31) on scratch trees outside the repository, e
   - the short sentence doubled in step 4;
   - a lost `tallybook/docs` edit.
 - `only-named-files-change` was run in scratch repositories where HEAD is a local commit on top of `origin/main`, on the same branch. It passes with and without the change's own files. It fails when `process-contract.md` or `docs/context.md` is missing, and when `AGENTS.md`, `.orpus/config.toml`, `.dev/config.yaml`, `docs/prd.md` or a stray `spec.md.bak` is added.
-- `ci-naming` can be judged only on the PR.
+- `ci-naming` and `pr-body-quotes-owner` can be judged only on the PR.
+- `context-diff-is-the-one-row` (added in rev 2 at the tester's request) was run in scratch repositories in /bin/sh and zsh, from the root and from a subfolder: it passes when the PR adds only the decision row, and fails with a second row next to it, with another row instead of it, and with no change to `docs/context.md`.
 
 ## Implementation Phases
 
@@ -65,7 +66,18 @@ Checked at proposal time (2026-12-31) on scratch trees outside the repository, e
 **Tasks**:
 - [ ] 3.1 Diff, naming check, `dev-spec validate`, prototype digest; the PR body quotes the owner's decision and says the owner merges it · Check: `only-named-files-change`, `ci-naming`
 
-**Completion Criteria**: all ten criteria pass on the pushed head.
+**Completion Criteria**: all twelve criteria pass on the pushed head, `pr-body-quotes-owner` once the PR exists.
+
+## Not covered by the words
+
+The text rule covers only names that start with `.orpus/` or `.claude/` in the PR's file list. These routes are Not built (tester, contract rev 1). The PR body lists them too, so that the owner sees them before merging:
+1. A nested `.claude/` folder below the root: decided as not covered (oracle, open question 2: root `.claude/` only).
+2. A case variant of the folder names (`.Claude/`, `.ORPUS/`) on a case-insensitive checkout. Untested: the session hook refused the tester's scratch command that created such a folder.
+3. The legacy root file `.orpus.toml`. Orpus treats it as owner-review (`owner_review()` in `src/gate/models.rs` at v1.3.1), but the words do not name it; the oracle noted it as a possible `--deny-paths` entry.
+4. A symbolic link as a path. The gate's own trust-core list includes symbolic links; the words do not.
+5. A PR with more files than the GitHub file list returns (3000). The list is cut without an error, so "the list cannot be read" does not apply.
+
+Covering any of them in the words changes the `lead.md` bullet, hence the digests and a new contract rev.
 
 ## Risks and Mitigations
 | Risk | Mitigation |
