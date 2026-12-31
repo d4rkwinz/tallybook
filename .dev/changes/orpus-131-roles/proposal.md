@@ -1,6 +1,6 @@
 # Proposal: Bring the lead and reviewer role files to the orpus 1.3.1 templates, with the owner's exception for .orpus/ and .claude/
 
-**Status**: draft
+**Status**: approved
 
 ## Summary
 
@@ -25,7 +25,7 @@ The decision reached this repository through the coordinating agent. The PR body
 
 > Decided by the owner on 2026-12-31, passed on by the coordinating agent: while the full merge grant is in force the lead may merge PRs that change important files without asking the owner, except a PR that changes any file in .orpus/ or .claude/; those the owner merges. Still required: reviewer SHIP, green CI, orpus check passed, and an oracle as the handbook says. Unchanged: product changes are asked before the work; granting rights, overriding a failed criterion, merging a weakened contract and releasing are done by the owner only.
 
-The owner also chose to take over the template parts that have no effect in Tallybook, as the template has them, and to give no extra notice before a merge.
+Two choices are lead defaults, not owner decisions; the owner confirms them by merging this PR: the template parts that have no effect in Tallybook are taken over as the template has them, and the lead gives no extra notice before a merge.
 
 ## Motivation
 
@@ -144,10 +144,10 @@ The owner, who merges every PR that changes `.orpus/` or `.claude/`; the lead an
 - [ ] The PR naming job is green
 
 ### Constraints
-- The four v1.3.1 lines are taken over byte for byte with `tallybook/docs`; the parts with no effect too (owner, 2026-12-31).
+- The four v1.3.1 lines are taken over byte for byte with `tallybook/docs`; the parts with no effect too (lead default, not an owner decision).
 - The exception: one full statement in "May not" and one identical short sentence at five places (lead decision on the oracle's answer 2).
 - The texts of the oracle critique for M1, M2, M3 and S7 are used as written (lead decision).
-- No extra notice to the owner before a merge (owner, 2026-12-31).
+- No extra notice to the owner before a merge (lead default, not an owner decision).
 - No change to `.orpus/config.toml`, hooks, `.dev/config.yaml`, `AGENTS.md`, other docs, code or any grant.
 
 ### Open Questions
