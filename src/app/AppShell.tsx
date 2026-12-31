@@ -14,13 +14,19 @@ import { monthOf, type LocalDate } from '../shared/rules/localDate';
 import { Button } from '../shared/ui/Button';
 import { colors, focusOutline, radius, size } from '../shared/ui/tokens';
 import {
+  FIRST_MONTH,
   INITIAL_NAVIGATION,
   backToCurrentMonth,
   clearNotice,
+  followCurrentMonth,
+  pastOrNull,
   setKind,
   showAdd,
   showLedger,
+  showNextMonth,
   showOutcome,
+  showPreviousMonth,
+  shownMonth,
   type Navigation,
 } from './navigation';
 
@@ -34,6 +40,11 @@ export type AppShellProps = {
   readonly store: DraftStore;
   readonly language: Language;
   readonly today: LocalDate;
+  /**
+   * Local today at this call; the month of a committed outcome is compared with
+   * it. Without it the shell uses the rendered today.
+   */
+  readonly readToday?: () => LocalDate;
 };
 
 type Banner = 'saving' | 'unknown' | 'notSaved';
@@ -88,7 +99,7 @@ function Tab({
   );
 }
 
-export function AppShell({ port, store, language, today }: AppShellProps) {
+export function AppShell({ port, store, language, today, readToday }: AppShellProps) {
   const draft = useSyncExternalStore(store.subscribe, store.getState);
   const insets = useSafeAreaInsets();
   const copy = shellCopy[language];
@@ -100,12 +111,16 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
   const [keyboard, setKeyboard] = useState(false);
   const todayRef = useRef(today);
   todayRef.current = today;
+  const readTodayRef = useRef(readToday);
+  readTodayRef.current = readToday;
 
-  // On mount and on each store change, take a committed outcome.
+  // On mount and on each store change, take a committed outcome. Its month is
+  // compared with local today read now, which may be ahead of the rendered today.
   const outcome = draft.outcome;
   useEffect(() => {
     if (outcome === null) return;
-    setNav((current) => showOutcome(current, outcome, todayRef.current));
+    const outcomeToday = readTodayRef.current?.() ?? todayRef.current;
+    setNav((current) => showOutcome(current, outcome, outcomeToday));
     store.takeOutcome(outcome.operationId);
   }, [outcome, store]);
 
@@ -130,6 +145,12 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
     firstMonth.current = currentMonth;
     setNav((current) => (current.ledgerMonth === null ? clearNotice(current) : current));
   }, [currentMonth]);
+
+  // Local today moving back before a held month lets go of it.
+  useEffect(() => {
+    setNav((current) => followCurrentMonth(current, currentMonth));
+  }, [nav.ledgerMonth, currentMonth]);
+  const shown = shownMonth(nav, currentMonth);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
@@ -196,12 +217,19 @@ export function AppShell({ port, store, language, today }: AppShellProps) {
             {nav.notice === 'saved' ? copy.saved : copy.earlierVersion}
           </Text>
         ) : null}
-        {nav.ledgerMonth !== null ? (
+        {pastOrNull(nav.ledgerMonth, currentMonth) !== null ? (
           <Button label={copy.backToCurrentMonth} variant="secondary" onPress={() => setNav(backToCurrentMonth)} />
         ) : null}
         <LedgerScreen
           port={port}
-          month={nav.ledgerMonth ?? currentMonth}
+          month={shown}
+          navigation={{
+            // Updaters, so that two presses before a render count twice.
+            onPrevious: () => setNav((current) => showPreviousMonth(current, currentMonth)),
+            onNext: () => setNav((current) => showNextMonth(current, currentMonth)),
+            previousDisabled: shown === FIRST_MONTH,
+            nextDisabled: pastOrNull(shown, currentMonth) === null,
+          }}
           today={today}
           language={language}
           kind={nav.kind}

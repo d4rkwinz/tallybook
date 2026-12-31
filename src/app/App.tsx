@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { useDeviceLanguageCodes } from '../platform/locale';
+import { readToday } from '../platform/today';
 import { useLocalToday } from '../platform/useLocalToday';
 import { colors } from '../shared/ui/tokens';
 import { AppShell } from './AppShell';
@@ -23,7 +24,7 @@ export default function App() {
       {/* The tab bar adds the bottom inset itself. */}
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <StatusBar style="dark" />
-        <AppShell port={port} store={store} language={language} today={today} />
+        <AppShell port={port} store={store} language={language} today={today} readToday={readToday} />
       </SafeAreaView>
     </SafeAreaProvider>
   );
