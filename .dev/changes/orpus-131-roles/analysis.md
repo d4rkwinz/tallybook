@@ -18,16 +18,20 @@ Scope: bring `.orpus/team/lead.md` and `.orpus/team/roles/reviewer.md` to the or
 - [Direct] `.orpus/team/lead.md` equals the v1.3.0 `templates/lead.md` with every `orpus/docs` replaced by `tallybook/docs` (8 places, all on lines 40 and 48), and nothing else — ran: `sed 's#orpus/docs#tallybook/docs#g' <v1.3.0 templates/lead.md> | cmp - .orpus/team/lead.md` (equal)
 - [Direct] `.orpus/team/roles/reviewer.md` equals the v1.3.0 `templates/roles/reviewer.md` with the header `# Role reviewer (kind reviewer)` and one blank line added at the top, and `{{docs-branch}}` filled as `tallybook/docs` (2 places, line 38), and nothing else — ran: `{ printf '# Role reviewer (kind reviewer)\n\n'; sed 's#{{docs-branch}}#tallybook/docs#g' <v1.3.0 templates/roles/reviewer.md>; } | cmp - .orpus/team/roles/reviewer.md` (equal)
 - [Direct] The v1.3.1 `templates/lead.md` names `orpus/docs` in 13 places (5 more than v1.3.0, all in the changed lines); `templates/roles/reviewer.md` keeps 2 `{{docs-branch}}` placeholders — ran: `grep -o` counts on the v1.3.0 and v1.3.1 files
-- [Direct] Rendered with the same edits only, the v1.3.1 files have SHA-256 `40a026abdfa20d37d90cccee920bc56ab262e8851a983467c59e7a9834ba5257` (lead.md, 14066 bytes) and `b2896d81e57f362548ccf62c084d2c3560f99fdbf0357a3b4476ad3d238dd8df` (reviewer.md, 5082 bytes). With the six exception insertions of proposal.md added, the expected files have SHA-256 `a2e161e4257b6a58424afa67b15c8906be23be77c948f5d7146bf74f53094177` (lead.md, 14917 bytes, 13 × `tallybook/docs`) and `c57d244e937ae2b8887b628ddc842733abb023f36b82539ebe819da6fa717058` (reviewer.md, 5298 bytes, 2 × `tallybook/docs`). Today's files hash to `d7ab89ff…` and `cdb9a1a4…` — ran: `shasum -a 256` on the rendered files and on the repository files
+- [Direct] Rendered with the same edits only, the v1.3.1 files have SHA-256 `40a026abdfa20d37d90cccee920bc56ab262e8851a983467c59e7a9834ba5257` (lead.md, 14066 bytes) and `b2896d81e57f362548ccf62c084d2c3560f99fdbf0357a3b4476ad3d238dd8df` (reviewer.md, 5082 bytes). With the insertions of proposal.md added (third draft), the expected files have SHA-256 `63fa44f7c39c599e613ce41e5c1266c5a58b2039624863e09f75497d98112f38` (lead.md, 15873 bytes, 13 × `tallybook/docs`), `7effbded6340d8204851c1edd21402906cbedae726bb915a12c8134b4a8b2e47` (reviewer.md, 5400 bytes, 2 × `tallybook/docs`) and `8e603d29aa6fe6b4c69468a13c85ae5f50980851e435bc3abcf7c3daf77ae2ab` (process-contract.md, 2303 bytes, from the file at 9dec92f). Today's files hash to `d7ab89ff…` and `cdb9a1a4…` — ran: `shasum -a 256` on the rendered files and on the repository files
 
 ### The owner's exception and the gate
 
-- [Direct] The Tallybook owner decided on 2026-12-31 (passed on by the coordinating agent) that under a full grant the lead merges owner-review PRs without asking, except any PR that changes a file under `.orpus/` or `.claude/`, which the owner merges — the task brief of this revision
+- [Direct] The Tallybook owner decided on 2026-12-31, passed on by the coordinating agent: under the full grant the lead merges important files without asking, except a PR that changes any file in `.orpus/` or `.claude/`; still required are a reviewer SHIP, green CI, a passing orpus check and an oracle; product changes are asked before the work; grants, overriding a failed criterion, weakened contracts and releases stay the owner's — the task briefs of the second and third drafts (quoted in proposal.md)
+- [Direct] The oracle critique of cd19bf9 (APPROVE AFTER CHANGES, M1 to M4, S1 to S7) found: the "May not" bullet of `lead.md` (line 27) still lets a covering grant make `.orpus/` and `.claude/` PRs the lead's; `process-contract.md:32` and the reviewer's full-grant sentence say the same; step 6 lacks the oracle and product conditions; a comma-joined `--deny-paths` value is one literal pattern — the lead accepted all of them with the report's texts (task brief of the third draft)
+- [Direct] `--deny-paths` takes one GLOB per value (`num_args = 1..`, no value delimiter), so each pattern needs its own flag — ran: `git show v1.3.1:src/base/args.rs` (lines 107-114)
+- [Direct] The merger's changed-file list includes the old name of a renamed file — ran: `git show v1.3.1:src/merge/delegate.rs` (lines 843-846)
+- [Direct] `docs/context.md:21` records that the coordinating agent "approves proposals and merges, each time after an independent critique", with no exception for `.orpus/` or `.claude/` — `docs/context.md:21`
 - [Direct] Under an owner-review opt-in, `merger_read` adds the trust-core refusals (`.orpus/`, `.github/`, `.claude/`, root agent files, symbolic links, `chain.trust_core`) only at level `Standard`; at level `Full` they are not added — ran: `git show v1.3.1:src/merge/delegate.rs` (lines 1647-1650, 1682-1691); `git show v1.3.1:src/gate/delegation.rs` (lines 494-512, 564-571)
 - [Direct] No key of `.orpus/config.toml` limits a full grant by path; `chain.trust_core` binds only a standard grant — ran: `git show v1.3.1:src/gate/config.rs` (lines 405-480), `src/merge/delegate.rs:1682-1688`
 - [Direct] A grant's `deny_paths` (flag `--deny-paths`) drops it from the owner-review opt-in and gives a merger failure when a changed file matches — ran: `git show v1.3.1:src/gate/delegation.rs` (lines 97, 694-707, 799, 840); `src/merge/delegate.rs:164`, `:249`
 - [Direct] The session hook refuses `orpus delegate grant`, `--help` included, for a dev session — ran: `orpus delegate grant --help` (refused by the orpus hook)
-- [Direct] No Tallybook file names an oracle or a handbook — searched: `grep -rni 'oracle\|handbook'` in `.orpus`, `AGENTS.md`, `docs`, `README.md`, `.dev/project.md` (none)
+- [Direct] No role or protocol file names an oracle or an independent critique; the only such rule is the "independent critique" of `docs/context.md:21` — searched: `grep -rni 'oracle\|handbook'` in `.orpus`, `AGENTS.md`, `docs`, `README.md`, `.dev/project.md` (none); `docs/context.md:21`
 - [Direct] Both files were last changed by `896e485` (#2, team setup) — ran: `git log --oneline -- .orpus/team/lead.md .orpus/team/roles/reviewer.md`
 
 ### Where the new text has an effect in Tallybook
@@ -44,9 +48,9 @@ Scope: bring `.orpus/team/lead.md` and `.orpus/team/roles/reviewer.md` to the or
 
 - [Direct] No other file in `.orpus/protocol`, `.orpus/config.toml`, `AGENTS.md`, `docs/`, `README.md` or `.dev/` repeats the old rule ("with no exception", "for each owner-review PR that is ready") — searched: `grep -rn "no exception\|owner's to merge\|owner-review PR that is ready"` in the repository without `.git` and `node_modules` (hits only in the two target files)
 - [Direct] `.orpus/team/roles/lead.md:3` and `.orpus/team/bots/lead/SOUL.md:3` only point to `.orpus/team/lead.md` and repeat none of its text — `.orpus/team/roles/lead.md:3`, `.orpus/team/bots/lead/SOUL.md:3`
-- [Direct] `.orpus/protocol/process-contract.md:32` says "owner-review PRs are merged by the owner, unless a grant given with `--owner-review` covers them"; this agrees with the 1.3.1 text, so it needs no change — `.orpus/protocol/process-contract.md:32`
+- [Direct] `.orpus/protocol/process-contract.md:32` says "owner-review PRs are merged by the owner, unless a grant given with `--owner-review` covers them"; this agrees with the 1.3.1 text but not with the owner's exception, so it gets one sentence (oracle M2) — `.orpus/protocol/process-contract.md:32`
 - [Direct] `AGENTS.md:26` says only that the lead merges with `orpus merge <pr>` under a grant of the owner — `AGENTS.md:26`
-- [Direct] `.orpus/config.toml` (37 lines) has no `[team]` table, so no `rules_pin` and no `rules_repo`: no digest of the rule files is pinned — `.orpus/config.toml:1-37`
+- [Direct] `.orpus/config.toml` (37 lines) has `[team.roles.*]` tables (lines 8 to 20) but no `rules_pin` and no `rules_repo`: no digest of the rule files is pinned — `.orpus/config.toml:1-37`
 - [Direct] `orpus team brief` prints a role file as it is on the default branch with the commit it read it at, and hashes nothing; only a `rules_pin` makes it read at a pinned commit — ran: `orpus team brief --help` text in `src/cli/team_cmd_brief.rs:17` at v1.3.1
 - [Direct] A contract pins a hash (`ref_sha256`) only for the `ref` file of a `test` criterion — `.orpus/protocol/criteria-standard.md:31-33`
 - [Direct] The hook in `.claude/settings.json` runs `orpus hook claude`; the hook reads no digest of these files — `.claude/settings.json:7`, `:19`; searched: `grep -n 'sha256\|digest\|pin'` in `.orpus/config.toml` and `.claude/settings.json` (none)
@@ -64,8 +68,10 @@ The new text takes effect for both roles only after it merges into `main`.
 
 | File | Why |
 |------|-----|
-| `.orpus/team/lead.md` | Steps 4 and 6 and the second Reports bullet become the v1.3.1 lines, with `tallybook/docs` for `orpus/docs`, plus five exception sentences |
-| `.orpus/team/roles/reviewer.md` | The first Reports bullet becomes the v1.3.1 line, with `tallybook/docs` for `{{docs-branch}}`, plus one exception bullet |
+| `.orpus/team/lead.md` | Steps 4 and 6 and the second Reports bullet become the v1.3.1 lines, with `tallybook/docs` for `orpus/docs`; plus the "May not" bullet, the short sentence at five places, the two conditions and the weakened-contract sentence |
+| `.orpus/team/roles/reviewer.md` | The first Reports bullet becomes the v1.3.1 line, with `tallybook/docs` for `{{docs-branch}}`; plus one sentence in it and one bullet after it |
+| `.orpus/protocol/process-contract.md` | One sentence on `.orpus/` and `.claude/` appended to the last line |
+| `docs/context.md` | One decision row "Owner decision · 2026-12-31" |
 
 ## Conventions to Follow
 

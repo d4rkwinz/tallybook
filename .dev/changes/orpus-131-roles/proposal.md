@@ -1,169 +1,183 @@
-# Proposal: Bring the lead and reviewer role files to the orpus 1.3.1 templates, with Tallybook's exception for .orpus/ and .claude/
+# Proposal: Bring the lead and reviewer role files to the orpus 1.3.1 templates, with the owner's exception for .orpus/ and .claude/
 
 **Status**: draft
 
 ## Summary
 
-**This change widens what the lead may merge: under a grant of level `full` that covers a PR, the lead merges owner-review PRs without asking the owner and without an owner Item first, after a SHIP by a reviewer on another model, green CI and `orpus check <n> --merger`. The exception is any PR that changes a file under `.orpus/` or `.claude/`: the owner merges those under every grant. The gate does not hold that exception; the lead does.**
+**What the lead gains.** While a `full` grant covers a PR, the lead may merge owner-review PRs into `main` without asking the owner. In Tallybook these are PRs that change:
+- `prototype/`, `.dev/config.yaml`, `docs/spec.md`, `docs/prd.md`, `docs/context.md` or `docs/delivery.md`;
+- `.github/`, which includes the CI that produces the lead's own "green CI";
+- `AGENTS.md` and the other root agent instruction files.
 
-The change takes the four lines that orpus 1.3.1 changed in its templates over into `.orpus/team/lead.md` (steps 4 and 6 and the second Reports bullet) and `.orpus/team/roles/reviewer.md` (the `docs/adr/` Reports bullet). It keeps Tallybook's earlier edits (`tallybook/docs`, the reviewer header) and adds a new Tallybook edit: five sentences in `lead.md` and one bullet in `reviewer.md` that state the owner's exception for `.orpus/` and `.claude/`.
+**The exception.** A PR that adds, changes, renames or deletes a file under `.orpus/` or `.claude/` stays the owner's under every grant.
 
-**This PR changes files under `.orpus/`, so the owner merges it**, by the exception it adds and because orpus treats `.orpus/` as owner-review in every repository (`src/gate/models.rs:506` at v1.3.1).
+**What every merge still needs.** A reviewer SHIP, green CI, a passing `orpus check <n> --merger`, a fresh oracle critique of the head with its must-fix items closed, and, for a product change, the owner's answer asked before the work.
+
+**What enforces it.** The gate does not hold the exception until every `full` grant in force denies those paths; until then the lead holds it.
+
+**This PR changes `.orpus/`, so the owner merges it.**
+
+The change takes the four lines that orpus 1.3.1 changed in its templates over into `.orpus/team/lead.md` and `.orpus/team/roles/reviewer.md`. It adds the owner's exception and the two conditions as Tallybook's own sentences: one full statement in the lead's "May not" list and one identical short sentence at each other place. One sentence goes into `.orpus/protocol/process-contract.md`, and the decision is recorded in `docs/context.md`.
+
+## The owner's decision
+
+The decision reached this repository through the coordinating agent. The PR body quotes it word for word, so that the owner's merge confirms it:
+
+> Decided by the owner on 2026-12-31, passed on by the coordinating agent: while the full merge grant is in force the lead may merge PRs that change important files without asking the owner, except a PR that changes any file in .orpus/ or .claude/; those the owner merges. Still required: reviewer SHIP, green CI, orpus check passed, and an oracle as the handbook says. Unchanged: product changes are asked before the work; granting rights, overriding a failed criterion, merging a weakened contract and releasing are done by the owner only.
+
+The owner also chose to take over the template parts that have no effect in Tallybook, as the template has them, and to give no extra notice before a merge.
 
 ## Motivation
 
-Tallybook runs orpus 1.3.1 (ran: `orpus --version`), but its lead and reviewer role files follow the 1.3.0 templates, so a lead and a reviewer read rules that differ from what the tool says. The installed `orpus team next` already prints the 1.3.1 `owner:` and `review:` lines (`src/team/next_ready.rs:35`, `:40` at v1.3.1). `orpus team init` keeps existing role files, so the update is by hand (v1.3.1 CHANGELOG, #468).
+Tallybook runs orpus 1.3.1 (ran: `orpus --version`), but its lead and reviewer role files follow the 1.3.0 templates. The installed `orpus team next` already prints the 1.3.1 `owner:` and `review:` lines (`src/team/next_ready.rs:35`, `:40` at v1.3.1). `orpus team init` keeps existing role files, so the update is by hand (v1.3.1 CHANGELOG, #468). Orpus #468 is text only: the 1.3.1 rule comes from ADR-0038 decision 16 of the orpus project, amended on 2026-12-28.
 
-The 1.3.1 rule comes from ADR-0038 decision 16 of the orpus project, amended by the orpus owner on 2026-12-28. Orpus #468 states it in the templates and is text only.
-
-**The Tallybook owner's decision of 2026-12-31** (passed on by the coordinating agent): while a full merge grant is in force, the lead may merge owner-review PRs without asking the owner, except any PR that changes a file under `.orpus/` or `.claude/`; those PRs the owner merges. Still required: a SHIP, green CI, `orpus check` and the oracle of the handbook. Unchanged: product changes are asked before the work; grants, `--override-eval-fail`, weakened contracts and releases stay the owner's only. The owner also answered the three questions of the first draft: take the parts with no effect over as the template has them; the owner adopts the rule with the exception; no extra notice before a merge.
+A `full` grant on `main` without `deny_paths` is in force until 2027-01-06T02:26Z (`dlg-5fcfdf0a` in `delegations.jsonl` on `tallybook/ledger`, per the oracle critique). Today's files still say the owner's no-exception rules, but the gate already lets that grant cover PRs that change `.orpus/`: #3 and #4 changed `.orpus/protocol/process-contract.md` and were merged as owner-review PRs under it (oracle critique, answer 4).
 
 ### The four 1.3.1 lines in plain words
 
-1. **Lead step 4** (`.orpus/team/lead.md:40`). Before: every `owner:` line of `orpus team next` meant "open an Item for the owner", and the only exception to "merge only what a `merge:` line names" was a plain PR into the docs branch. After: an `owner:` line goes to the owner unless step 6 lets the lead merge the PR. The exceptions add a docs-branch PR with a `review:` line that step 6 allows. Under a `full` grant they also add a docs-branch PR with a rule-file `owner:` line or a `review:` line.
-2. **Lead step 6** (`.orpus/team/lead.md:48`). Before: a docs-branch PR that changed `AGENTS.md`, `CLAUDE.md` or `.github/` was the owner's "with no exception", and so was a PR that added or changed an ADR (a record PR excepted). After: under a `full` grant that covers the PR, the lead merges it without asking the owner. It needs a SHIP by an independent reviewer on another model, green CI and `orpus check <n> --merger`. This covers any owner-review PR and those docs-branch PRs. A report that does not say whether an ADR changed no longer sends the PR to the owner by itself. These stay the owner's: grants, confirms, binaries, release publishing, `--override-eval-fail` and a weakened contract on an owner-review PR. Merging decides nothing.
-3. **Lead Reports** (`.orpus/team/lead.md:56`). Before: an owner Item for each ready owner-review PR. After: an Item only for a ready owner-review PR that the lead may not merge.
-4. **Reviewer Reports** (`.orpus/team/roles/reviewer.md:38`). Before: the owner-only rules for ADR changes and for `AGENTS.md`, `CLAUDE.md` and `.github/` applied with no exception. After: they apply only without a `full` grant. Under one, the reviewer states whether each ADR change only records what the owner decided, and whether the PR body quotes those words.
+1. **Lead step 4** (`.orpus/team/lead.md:40`). An `owner:` line goes to the owner unless step 6 lets the lead merge the PR. Under a `full` grant the lead may also merge a docs-branch PR with a rule-file `owner:` line or a `review:` line.
+2. **Lead step 6** (`.orpus/team/lead.md:48`). Under a `full` grant that covers the PR, the lead merges it without asking the owner, after a SHIP by an independent reviewer on another model, green CI and `orpus check <n> --merger`. That includes any owner-review PR and docs-branch PRs that add or change an ADR or change `AGENTS.md`, `CLAUDE.md` or `.github/`. A report that does not say whether an ADR changed no longer sends the PR to the owner by itself. Grants, confirms, binaries, release publishing, `--override-eval-fail` and a weakened contract on an owner-review PR stay the owner's. Merging decides nothing.
+3. **Lead Reports** (`.orpus/team/lead.md:56`). An owner Item only for a ready owner-review PR that the lead may not merge.
+4. **Reviewer Reports** (`.orpus/team/roles/reviewer.md:38`). The owner-only rules for ADR changes and for `AGENTS.md`, `CLAUDE.md` and `.github/` apply only without a `full` grant. Under one, the reviewer states whether each ADR change only records the owner's decision.
 
-### The Tallybook exception: the exact new text
+**Parts with no effect today.** The docs-branch, ADR and `CLAUDE.md` parts have no target: origin has no `tallybook/docs` branch (ran: `git ls-remote --heads origin`), there is no `docs/adr/` and no `CLAUDE.md`, and the grant in force names only `main`. They become active if someone creates that branch, that folder or that file.
 
-Every insertion is a whole sentence or a whole bullet placed after a fixed anchor of the template. No word of a template sentence changes. Each one names both directories with the same phrase, `a file under `.orpus/` or `.claude/``.
+## Tallybook's insertions: exact text and places
 
-`.orpus/team/lead.md`, step 4, after the sentence that ends "…whose routes are in step 6.":
+Each insertion is a whole sentence or a whole bullet after a fixed anchor of the file. No word of a template sentence changes.
 
-> In this repository a PR that changes a file under `.orpus/` or `.claude/` is the owner's to merge under every grant, a `full` grant included, whatever line names it: merge nothing for it, and open an Item for the owner that names the PR.
+### `.orpus/team/lead.md`
 
-`.orpus/team/lead.md`, step 6, after its first sentence, which ends "…because the registered lead merges a PR after a SHIP when a grant covers it.":
+**The full statement**, a new bullet of "May not", directly after the bullet "- Merge an owner-review PR: one that changes `.orpus/`, `.github/`, `.claude/`, …" (line 27 today):
 
-> Never merge a PR that changes a file under `.orpus/` or `.claude/`: in this repository the owner merges it under every grant, a `full` grant included, even when a `merge:` line names it and `cd <checkout> && orpus check <n> --merger` passes, because the gate does not hold this rule; open an Item for the owner that names the PR.
+> - Merge a PR that adds, changes, renames or deletes a file under `.orpus/` or `.claude/`. In this repository the owner merges it under every grant, a `full` grant included, and this rule comes before every other line of this file. The gate does not hold it: a `merge:`, `ready:`, `owner:` or `review:` line, or a passing `cd <checkout> && orpus check <n> --merger`, does not make the PR yours. Before each merge, list the PR's files, old names included: `cd <checkout> && gh api --paginate 'repos/{owner}/{repo}/pulls/<n>/files' --jq '.[] | .filename, (.previous_filename // empty)'`. When a name starts with `.orpus/` or `.claude/`, or the list cannot be read, merge nothing for that PR.
 
-`.orpus/team/lead.md`, step 6, after the sentence that ends "…whatever its `owner:` or `review:` line of step 4 says.":
+**The short sentence**, byte for byte the same at five places:
 
-> It does not include a PR that changes a file under `.orpus/` or `.claude/`, which the owner merges.
+> A PR that changes a file under `.orpus/` or `.claude/` is the owner's to merge under every grant (see "May not").
 
-`.orpus/team/lead.md`, step 6, after its last sentence, which ends "…and the `merge:` lines of step 2 show whether one does.":
+1. Step 4, after the sentence that ends "…whose routes are in step 6."
+2. Step 6, after its first sentence, which ends "…because the registered lead merges a PR after a SHIP when a grant covers it."
+3. Step 6, after the sentence that ends "…whatever its `owner:` or `review:` line of step 4 says."
+4. Step 6, after its last sentence, which ends "…and the `merge:` lines of step 2 show whether one does."
+5. The second Reports bullet, after "…for each owner-review PR that is ready and that you may not merge." This bullet already asks for an owner Item for a ready PR the lead may not merge, which covers the exception. The short sentence does not ask for an Item on every run, so the Reports bullet decides when an Item is due.
 
-> A PR that changes a file under `.orpus/` or `.claude/` stays the owner's even then.
+**The two conditions**, in step 6 directly after short sentence 3:
 
-`.orpus/team/lead.md`, second Reports bullet, after "…and for each owner-review PR that is ready and that you may not merge.":
+> Two more conditions hold for every merge of yours, and no command checks them. First, a fresh oracle critique, by a session that did not write, test, review or lead the PR, has judged the head you merge, and its must-fix items are closed. Second, when the PR changes what the product does, or a requirement or decision in `docs/`, the owner was asked before the work and the PR body quotes the answer. When one is missing, merge nothing for that PR; for a missing answer, open an Item for the owner.
 
-> That includes every ready PR that changes a file under `.orpus/` or `.claude/`, under every grant.
+The definition of "fresh" ("by a session that did not write, test, review or lead the PR") is the oracle's wording, not the owner's. **The owner confirms it by merging this PR.**
 
-`.orpus/team/roles/reviewer.md`, a new Reports bullet after the `docs/adr/` bullet:
+**Weakened contracts**, directly after the two conditions:
+
+> A weakened contract is the owner's on every PR.
+
+### `.orpus/team/roles/reviewer.md`
+
+In the `docs/adr/` bullet, after the sentence that ends "…with green checks and `orpus check <n> --merger` showing that the grant covers it.":
+
+> That does not include a PR that changes a file under `.orpus/` or `.claude/`, which the owner merges.
+
+A new Reports bullet after the `docs/adr/` bullet:
 
 > - When a PR changes a file under `.orpus/` or `.claude/`, say so in the verdict report: in this repository the owner merges such a PR under every grant, a `full` grant included, and the gate does not hold that rule.
 
-**The Reports line.** The 1.3.1 bullet already asks for an owner Item for "each owner-review PR that is ready and that you may not merge". With the exception in steps 4 and 6, a ready PR that changes `.orpus/` or `.claude/` is such a PR: orpus always treats both folders as owner-review, and the lead may not merge it. So the bullet covers the exception as written. The added sentence only names the case, so that a reader of the Reports line alone does not miss it. The way to the owner stays "an Item" as the file says today. The file does not name the coordinating agent.
+### `.orpus/protocol/process-contract.md`
 
-**The reviewer bullet (recommended).** The gate cannot see the exception, and under a `full` grant `orpus check <n> --merger` prints no trust-core line for these folders (see "Does the tool enforce it?"). A one-sentence bullet in the verdict report gives the lead a second signal, next to the changed-file list it reads itself. This is the smallest text that does it. Without the bullet the reviewer digest would be `b2896d81e57f362548ccf62c084d2c3560f99fdbf0357a3b4476ad3d238dd8df` (the plain 1.3.1 rendering).
+After its last sentence, "…owner-review PRs are merged by the owner, unless a grant given with `--owner-review` covers them.", on the same line:
 
-### A Tallybook edit on top of the template, and how an upgrade keeps it
+> A PR that changes a file under `.orpus/` or `.claude/` is merged by the owner under every grant.
 
-Tallybook's own edits of the template after this change:
-- (a) `lead.md`: `orpus/docs` written as `tallybook/docs` (13 places);
-- (b) `reviewer.md`: the header `# Role reviewer (kind reviewer)` and a blank line;
-- (c) `reviewer.md`: `{{docs-branch}}` filled as `tallybook/docs` (2 places);
-- (d) **new**: the five exception sentences in `lead.md` and the exception bullet in `reviewer.md` above.
+### `docs/context.md`
 
-Edits (a) to (c) were already there; (d) is the owner's decision of 2026-12-31.
+A new row of the first decision log, after the row "Owner decision · 2026-12-30 | No APK is published on GitHub …":
 
-How the next template upgrade keeps (d):
-- `orpus team init` never overwrites an existing role file (v1.3.1 CHANGELOG), so an upgrade is always by hand.
-- Render the new template with (a) to (c), then insert each sentence of (d) after the same anchor. If the new template moves or rewords an anchor, put the sentence at each place where the new text lets the lead merge an owner-review PR without asking.
-- Recompute both digests.
-- The criterion `orpus-claude-exception-everywhere` and the spec requirement "Tallybook exception for .orpus/ and .claude/" (`.dev/specs/team-rules/spec.md` after archive) carry over unchanged. A new revision that drops a sentence fails them.
-- Because (d) is made only of whole sentences, `diff` of the rendered template against the file shows exactly the six insertions.
+> | Owner decision · 2026-12-31 | Passed on by the coordinating agent. While a `full` merge grant is in force, the lead may merge owner-review PRs without asking the owner, except a PR that changes any file in `.orpus/` or `.claude/`, which the owner merges. Each such merge still needs a reviewer SHIP, green CI, a passing `orpus check` and a fresh oracle critique of the head, and a product change is asked before the work. Granting rights, overriding a failed criterion, merging a weakened contract and releasing stay with the owner. The rule is in `.orpus/team/lead.md`; the gate does not hold the exception until each `full` grant denies those paths. |
 
-### Does the tool enforce the exception?
+`docs/context.md:21` says the coordinating agent "approves proposals and merges, each time after an independent critique"; the new row records the exception and the conditions next to it.
 
-**No. Under a `full` grant, `orpus merge` 1.3.1 does not hold it; the lead holds it.**
+## The gate and the grant
 
-- For an owner-review PR, `merger_read` computes the trust-core lines (`src/merge/delegate.rs:1647-1650` at v1.3.1). These are the "changes X, which is in the trust core; only the owner merges it" refusals.
-- They cover `.orpus/`, `.github/`, `.claude/` (any `.claude` path segment), the root agent files, symbolic links and `chain.trust_core` (`src/gate/delegation.rs:494-512`, `:564-571`).
-- The function adds them to the merge failures only when the opted-in level is `Standard` (`src/merge/delegate.rs:1682-1691`). At level `Full` they are not added. So a full grant that covers the PR lets `orpus merge` merge a PR that changes `.orpus/` or `.claude/`.
+`orpus merge` 1.3.1 does not hold the exception under a `full` grant. The trust-core refusals ("changes X, which is in the trust core; only the owner merges it") cover `.orpus/` and `.claude/`. `merger_read` adds them only when the grant level is `Standard` (`src/merge/delegate.rs:1682-1691` at v1.3.1). `.orpus/config.toml` has no key that limits a `full` grant by path: `chain.trust_core` binds only a standard grant (`src/merge/delegate.rs:1682-1688`).
 
-**`.orpus/config.toml` has no setting that holds it under a `full` grant.**
-- `chain.trust_core` binds only a standard grant (`src/merge/delegate.rs:1682-1688`).
-- `chain.owner_review` only marks PRs as owner-review, and a full grant covers those.
-- No other key of the config schema (`src/gate/config.rs:405-480`) limits a full grant by path.
+The gate does not hold the rule until every `full` grant in force has `--deny-paths '.orpus/' --deny-paths '.claude/' --deny-paths '**/.claude/**'`, each pattern with its own flag; its `deny_paths` in `delegations.jsonl` on `tallybook/ledger` must then read `[".orpus/",".claude/","**/.claude/**"]` (`orpus delegate show` cannot tell a comma-joined value from three). That is asked of the owner outside this PR.
 
-**What could hold it is the grant itself.** A grant's scope has `deny_paths` (`src/gate/delegation.rs:97`), set with `orpus delegate grant --deny-paths` (`src/merge/delegate.rs:164`, `:249`). A grant whose denied paths match a changed file is dropped from the owner-review opt-in (`src/gate/delegation.rs:799`). It also gives a merger failure "… matches its denied paths" (`src/gate/delegation.rs:694-707`, `:840`). Only the owner gives grants, so this is the owner's choice; it is Open Question 1. I could not read the help of `orpus delegate grant`: the session hook refuses that command for a dev, `--help` included.
+## Tallybook's own edits, the next upgrade and undo
 
-### What has no effect in Tallybook today
+After this change, Tallybook's own edits are:
+- `lead.md` writes `orpus/docs` as `tallybook/docs` (13 places);
+- `reviewer.md` has the header `# Role reviewer (kind reviewer)` and fills `{{docs-branch}}` as `tallybook/docs` (2 places);
+- the insertions above: the "May not" bullet, the short sentence at five places, the two conditions and the weakened-contract sentence in `lead.md`; two insertions in `reviewer.md`; one in `process-contract.md`.
 
-These parts have no effect, and the owner decided to take them over as the template has them:
-- every docs-branch part: origin has no `tallybook/docs` branch (ran: `git ls-remote --heads origin`);
-- every ADR part: there is no `docs/adr/` (ran: `ls docs/adr`);
-- `CLAUDE.md`: there is no such file (ran: `ls CLAUDE.md`).
+`orpus team init` never overwrites an existing role file, so an upgrade is always by hand. Once this change is archived, nothing runs its criteria or its spec again. They are no safeguard for a later upgrade; the upgrade's own contract must carry the checks again. The digests therefore stay in the criteria only, not in the spec.
 
-What takes effect: lines 2 and 3 for owner-review PRs into `main` under a `full` grant. In Tallybook these are `prototype/`, `.dev/config.yaml`, the four core docs (`.orpus/config.toml:24`), `.github/` and the root agent files such as `AGENTS.md`. The exception adds that `.orpus/` and `.claude/` stay with the owner.
+**Undo.** At once: `orpus delegate revoke <id>` (or `--all`) stops the lead's merges; any session may run it. Then a PR that reverts this commit, which the owner merges because it changes `.orpus/`. The lead reads its file from the default branch at the start of each run, so the old text applies from its next run. A merge already made is not undone.
+
+**Next upgrade.** Before replacing a role file, list Tallybook's own lines: render the old template with the name edits and `diff` it against the file. Put the "May not" bullet back first, then the short sentence at each place where the new text lets the lead merge. The upgrade's own contract must carry the exception criterion again. The upgrade changes `.orpus/`, so the owner merges it and sees that diff.
 
 ## Requirements
 
 ### Problem Statement
-`.orpus/team/lead.md` and `.orpus/team/roles/reviewer.md` follow the orpus 1.3.0 templates while the tool is 1.3.1. They must also carry the owner's exception for `.orpus/` and `.claude/`, which the gate does not hold under a `full` grant.
+The lead and reviewer role files follow orpus 1.3.0 while the tool is 1.3.1, and none of the repository's rule texts states the owner's decision of 2026-12-31: its exception for `.orpus/` and `.claude/`, which the gate does not hold under a `full` grant, and its two conditions.
 
 ### Target Users
 The owner, who merges every PR that changes `.orpus/` or `.claude/`; the lead and reviewer sessions, which read these files from `main`.
 
 ### User Stories
 1. As a lead, I want my loop to state the 1.3.1 merge rule so that what I read matches what `orpus team next` prints.
-2. As the owner, I want every place that lets the lead merge an owner-review PR without asking to say that a PR changing `.orpus/` or `.claude/` is mine, so that a lead that reads one place alone cannot merge such a PR under a `full` grant.
-3. As a reviewer, I want my brief to tell me to name a change under `.orpus/` or `.claude/` in my verdict, so that the lead gets a signal the gate does not give.
-4. As the owner, I want Tallybook's older edits kept and nothing else changed, so that the only change I review is the four lines and the exception.
+2. As the owner, I want the exception stated in full once and in the same short sentence at every other place that lets the lead merge, so that a lead that reads one place alone cannot merge a PR that changes `.orpus/` or `.claude/`.
+3. As the owner, I want the oracle critique and the product-change rule in the step where the lead merges, so that the lead's rules are no wider than my decision.
+4. As a reviewer, I want my brief to take the two folders out of the full-grant rule and to ask me to name such a change in my verdict.
+5. As a later reader, I want the decision in `docs/context.md` and the process contract to agree with the lead's file.
+6. As the owner, I want Tallybook's older edits kept and nothing else changed.
 
 ### Success Criteria
-- [ ] `shasum -a 256 .orpus/team/lead.md` prints `a2e161e4257b6a58424afa67b15c8906be23be77c948f5d7146bf74f53094177`
-- [ ] `shasum -a 256 .orpus/team/roles/reviewer.md` prints `c57d244e937ae2b8887b628ddc842733abb023f36b82539ebe819da6fa717058`
+- [ ] `lead.md`, `reviewer.md` and `process-contract.md` match the digests in `criteria.draft.json`
 - [ ] Each of the four 1.3.1 lines is present
-- [ ] The exception phrase naming both `.orpus/` and `.claude/` is in step 4, three times in step 6, in the Reports bullet and in the reviewer bullet
-- [ ] `lead.md` names `tallybook/docs` 13 times and `reviewer.md` 2 times, neither names `orpus/docs` or `{{docs-branch}}`, and `reviewer.md` keeps its header
-- [ ] The PR changes no file outside the two role files and this change's dev-workflow files
+- [ ] The "May not" bullet is in the "May not" section word for word; the short sentence stands exactly once in step 4, three times in step 6 and once in Reports; the reviewer and protocol sentences are there word for word
+- [ ] Step 6 holds the two conditions and the weakened-contract sentence word for word
+- [ ] `docs/context.md` holds the 2026-12-31 row word for word
+- [ ] Tallybook's older edits are kept
+- [ ] The PR changes exactly the four named files, apart from this change's dev-workflow files
 - [ ] The PR naming job is green
 
 ### Constraints
-- The four v1.3.1 lines are taken over byte for byte, with `orpus/docs` and `{{docs-branch}}` written as `tallybook/docs` (`.orpus/team/lead.md:40`, `.orpus/team/roles/reviewer.md:38`); the parts with no effect are taken over too (owner, 2026-12-31).
-- The exception is added as whole sentences after fixed anchors, without a change to a template sentence (owner, 2026-12-31, the exception; delegated: the placement and the wording).
+- The four v1.3.1 lines are taken over byte for byte with `tallybook/docs`; the parts with no effect too (owner, 2026-12-31).
+- The exception: one full statement in "May not" and one identical short sentence at five places (lead decision on the oracle's answer 2).
+- The texts of the oracle critique for M1, M2, M3 and S7 are used as written (lead decision).
 - No extra notice to the owner before a merge (owner, 2026-12-31).
-- The reviewer header `# Role reviewer (kind reviewer)` stays (`.orpus/team/roles/reviewer.md:1`).
-- No change to `.orpus/config.toml`, protocol files, hooks, `.dev/config.yaml`, `AGENTS.md`, docs or code; no grant setting is changed.
+- No change to `.orpus/config.toml`, hooks, `.dev/config.yaml`, `AGENTS.md`, other docs, code or any grant.
 
 ### Open Questions
-- **1. Should the owner's full grants deny `.orpus/` and `.claude/`, so that the gate holds the exception?** `orpus merge` refuses a PR whose changed file matches a grant's `deny_paths` (`src/gate/delegation.rs:694-707`, `:799`). Recommendation: yes. Give each full grant `--deny-paths '.orpus/,.claude/,**/.claude/**'`, because `.claude/` as a glob matches only the root folder (`src/gate/delegation.rs:468-474`). The text in the role files stays either way. I did not check the exact flag syntax, because the hook refuses `orpus delegate grant --help` for a dev.
-  - If yes: the owner adds the denied paths when giving or renewing a full grant; no repository file changes.
-  - If no: the rule rests on the lead and the reviewer report alone.
-- **2. Does ".claude/" mean only the root folder, or every `.claude` folder in the tree?** Orpus counts any `.claude` path segment as trust core (`src/gate/delegation.rs:511`), but the owner wrote `.claude/`. Recommendation: the root folder, as written. Tallybook tracks only `.claude/settings.json` at the root (ran: `git ls-files | grep '\.claude/'`).
-  - If every folder: the sentences say "a file under `.orpus/` or in a `.claude/` folder", and the digests and the criterion change.
-- **3. Take the reviewer bullet?** Recommendation: yes, as written. It is one sentence, and it is the only signal besides the lead's own reading.
-  - If no: the reviewer digest is `b2896d81e57f362548ccf62c084d2c3560f99fdbf0357a3b4476ad3d238dd8df`, and the reviewer part of `orpus-claude-exception-everywhere` is dropped.
-- **4. What is "the oracle of the handbook" that the owner's decision names as still required?** No Tallybook file names an oracle or a handbook (searched: `grep -rni 'oracle\|handbook'` in `.orpus`, `AGENTS.md`, `docs`, `README.md`, `.dev/project.md`). The 1.3.1 text already requires a SHIP by an independent reviewer on another model. Recommendation: if the oracle is a step of its own, write it into the lead loop in a separate change; this change does not add it.
+- None. The grant's `deny_paths` are asked of the owner outside this PR (see "The gate and the grant").
 
 ## Scope
 
 ### In Scope
 
-- `.orpus/team/lead.md`: step 4, step 6 and the second Reports bullet become the v1.3.1 lines with `tallybook/docs`, plus the five exception sentences.
-- `.orpus/team/roles/reviewer.md`: the `docs/adr/` Reports bullet becomes the v1.3.1 line with `tallybook/docs`, plus the exception bullet.
+- `.orpus/team/lead.md`: the three 1.3.1 lines and the insertions above.
+- `.orpus/team/roles/reviewer.md`: the 1.3.1 line and the two insertions above.
+- `.orpus/protocol/process-contract.md`: one sentence.
+- `docs/context.md`: one decision row.
 
 ### Out of Scope
 
-- `.orpus/config.toml`, hooks, `.dev/config.yaml`, code, and any grant (Open Question 1 is the owner's).
-- `.orpus/protocol/*`: `process-contract.md:32` already agrees ("owner-review PRs are merged by the owner, unless a grant given with `--owner-review` covers them").
-- `AGENTS.md`: its Orpus section says only that the lead merges under a grant (`AGENTS.md:26`).
-- `.orpus/team/roles/lead.md` and `.orpus/team/bots/lead/SOUL.md`: they only point to `lead.md`.
-- `docs/`, `README.md`: none repeats the old rule (searched: `grep -rn "no exception\|owner's to merge\|owner-review PR that is ready"`).
-- Creating a `tallybook/docs` branch or a `docs/adr/` folder.
-- Separate change: the oracle step, if Open Question 4 asks for one.
+- `.orpus/config.toml`: it has `[team.roles.*]` tables (lines 8 to 20) but no `rules_pin` and no `rules_repo`, so no digest of these files is pinned; no key of it can hold the exception.
+- Hooks, `.dev/config.yaml`, code and any grant.
+- `AGENTS.md`, `.orpus/team/roles/lead.md`, `SOUL.md`, `dev.md`, `tester.md`, `handoff.md`: they do not contradict the rule (oracle critique, answer 5).
+- `.orpus/protocol/criteria-standard.md:33`: it repeats "unless a grant given with `--owner-review` covers it" for pinned test files; it is harmless once the "May not" bullet is in.
+- Creating a `tallybook/docs` branch, a `docs/adr/` folder or a `CLAUDE.md`.
 
 ## Affected Areas
 
 | Area | Impact |
 |------|--------|
-| `.orpus/team/lead.md` | Three lines replaced by their 1.3.1 text, with five exception sentences inserted. Under a `full` grant the lead merges owner-review PRs without an owner Item, except PRs that change `.orpus/` or `.claude/` |
-| `.orpus/team/roles/reviewer.md` | One line replaced by its 1.3.1 text, and one bullet added: the verdict names a change under `.orpus/` or `.claude/` |
-| Lead and reviewer sessions | Read the new text from `main` after the merge |
+| `.orpus/team/lead.md` | 1.3.1 lines; under a `full` grant the lead merges owner-review PRs without asking, except `.orpus/` and `.claude/`, and only after an oracle critique and, for product changes, the owner's prior answer |
+| `.orpus/team/roles/reviewer.md` | 1.3.1 line; the two folders taken out of the full-grant rule; the verdict names such a change |
+| `.orpus/protocol/process-contract.md` | The protocol agrees with the exception |
+| `docs/context.md` | The decision is recorded |
 
-No digest of these files is pinned: `.orpus/config.toml` has no `[team]` table (no `rules_pin`, no `rules_repo`), `orpus team brief` hashes nothing, and a contract pins a hash only for the `ref` of a `test` criterion (`.orpus/protocol/criteria-standard.md:31-33`).
+No digest of these files is pinned: `.orpus/config.toml` has no `rules_pin` and no `rules_repo`, `orpus team brief` hashes nothing, and a contract pins a hash only for the `ref` of a `test` criterion (`.orpus/protocol/criteria-standard.md:31-33`).
 
 ## Dependencies
 
@@ -174,19 +188,21 @@ No digest of these files is pinned: `.orpus/config.toml` has no `[team]` table (
 
 | Risk | Mitigation |
 |------|------------|
-| A lead under a `full` grant merges a PR that changes `.orpus/` or `.claude/`, because the gate allows it | The exception sits at every place that lets the lead merge an owner-review PR without asking, and the reviewer's verdict names the change. Open Question 1 would let the gate refuse it as well |
-| The owner merges the wider rule without noticing it | The Summary states both the widening and the exception first; the PR body repeats them |
-| A later upgrade drops the exception | Upgrade steps above; the criterion and the spec requirement fail when one sentence is missing |
-| A copy loses a Tallybook edit or changes another byte | `tallybook-edits-kept` and the digest criteria |
+| Under a `full` grant the lead merges a PR that changes `.orpus/` or `.claude/`, because the gate allows it | The "May not" bullet says the rule comes before every other line and that no passing line or check makes the PR the lead's; the short sentence at each other place; the file-list command with old names; the reviewer's verdict. The grant patterns, asked outside this PR, would let the gate hold it too |
+| The lead merges a change to the CI that produces its own "green CI" | Stated to the owner in the Summary; the fresh oracle critique is required before every such merge |
+| A product decision lands without the owner | The second condition in step 6: the owner was asked before the work, and the PR body quotes the answer |
+| The `gh api` file list is refused by the hook for a lead session | Not tried from a lead session (oracle: not checked); the bullet says to merge nothing when the list cannot be read |
+| A later upgrade drops the exception | The upgrade text above; the upgrade's own contract carries the criterion |
+| A copy loses or changes a byte | Digest criteria |
 
 ## Decision Rationale (WHY)
 
-### Why the 1.3.1 lines verbatim, plus whole inserted sentences?
+### Why one full statement plus one identical short sentence?
 
-**Context:** the role files lag the tool by one template revision. The owner adopted the wider rule with an exception that the gate does not hold.
-**Decision:** take the four lines over byte for byte and insert the exception as whole sentences after fixed anchors, at each place that lets the lead merge an owner-review PR without asking. Pin each result by its SHA-256.
+**Context:** the first draft had five different wordings and missed the "May not" bullet, the one place that named both folders in a merge permission (oracle M1).
+**Decision:** one full statement in "May not", which says how to find the files and that it overrides every other line, and one identical short sentence at each other place that lets the lead merge.
 **Alternatives:**
-- (a) Reword the template sentences to carry the exception. Not chosen: each upgrade would have to merge wording by hand, and the diff against the template would no longer show the edit plainly.
-- (b) One exception sentence only, in step 6. Not chosen: a reader of step 4 or of the Reports line alone could miss it.
-- (c) Hold the exception in `.orpus/config.toml`. Not possible: no key binds a `full` grant by path.
-**Trade-offs:** the same rule appears six times in two files, and the files carry docs-branch and ADR text with no target today.
+- (a) Five wordings. Not chosen: they can drift apart, and they missed a place.
+- (b) A reference with no content ("see May not"). Not chosen: it fails a lead that reads one step; the short sentence carries the rule itself.
+- (c) Rely on `.orpus/config.toml`. Not possible: no key binds a `full` grant by path.
+**Trade-offs:** the rule appears six times in `lead.md`; the files carry docs-branch and ADR text with no target today.
