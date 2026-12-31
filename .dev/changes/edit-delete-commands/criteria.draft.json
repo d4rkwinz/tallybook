@@ -1,0 +1,148 @@
+{
+  "criteria": [
+    {
+      "id": "ci-typecheck-and-test",
+      "text": "The CI job typecheck-and-test is green on the head",
+      "verify": {
+        "kind": "ci-check",
+        "name": "typecheck-and-test"
+      }
+    },
+    {
+      "id": "ci-android-debug-build",
+      "text": "The CI job android-debug-build is green on the head",
+      "verify": {
+        "kind": "ci-check",
+        "name": "android-debug-build"
+      }
+    },
+    {
+      "id": "existing-tests-unchanged",
+      "text": "After git fetch origin main, every test file that exists at the merge base of the head and origin/main has on the head the same content; no exception. The command uses ${base} before a colon so that zsh runs it like sh and bash",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && n=$(git ls-tree -r --name-only \"$base\" | grep -cE '\\.test\\.tsx?$') && test \"$n\" -gt 0 && bad=$(git ls-tree -r --name-only \"$base\" | grep -E '\\.test\\.tsx?$' | while read -r f; do [ \"$(git rev-parse -q --verify \"HEAD:$f\")\" = \"$(git rev-parse -q --verify \"${base}:$f\")\" ] || echo \"$f\"; done) && test -z \"$bad\" && echo tests-unchanged",
+        "expect": {
+          "contains": "tests-unchanged"
+        }
+      }
+    },
+    {
+      "id": "test-integrity",
+      "text": "No line that this PR adds to a test file holds a skipped, focused, todo or failing test, and package.json and package-lock.json are unchanged; the added lines are searched without a file list, so sh, bash and zsh give the same result",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && added=$(git diff \"$base\" HEAD -- '*.test.ts' '*.test.tsx' | grep '^+') && test -n \"$added\" && { printf '%s\\n' \"$added\" | grep -qE '(^|[^A-Za-z0-9_$.])((it|test|describe)[.](skip|only|todo|failing)([^A-Za-z0-9_$]|$)|(xit|xtest|xdescribe|fit|fdescribe)[ ]*[(])'; test $? -eq 1; } && git diff --quiet \"$base\" HEAD -- package.json package-lock.json && echo test-integrity-ok",
+        "expect": {
+          "contains": "test-integrity-ok"
+        }
+      }
+    },
+    {
+      "id": "no-migration",
+      "text": "src/data/migrations.ts on the head equals its content at the merge base of the head and origin/main (no search for a version number, so a budget migration merged first does not fail it)",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && git diff --quiet \"$base\" HEAD -- src/data/migrations.ts && echo no-migration",
+        "expect": {
+          "contains": "no-migration"
+        }
+      }
+    },
+    {
+      "id": "update-move-month",
+      "text": "On node:sqlite with F1 stored, updating the 45,000 Food expense of 2027-05-19 (revision 1) to 2027-04-30 and shopping commits with revision 2 and the same seq and createdAt; monthTotals gives May expense 125,000 and April expense 45,000; listMonth lists the entry once, in April only; one update-entry receipt with resultId the entry ID; the driver log (faultDriver calls) of that write holds exactly one statement starting UPDATE entry, none starting DELETE FROM entry and none starting INSERT INTO entry",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/storageSuite.node.test.ts",
+        "name": "an update across months moves the entry once with one UPDATE"
+      }
+    },
+    {
+      "id": "update-stale-gone",
+      "text": "An update and a delete with an old revision answer not-committed stale, and with an entry ID not stored answer gone; in each case a full dump of the entry and mutation tables equals the dump before",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/storageSuite.node.test.ts",
+        "name": "stale and gone edits write nothing"
+      }
+    },
+    {
+      "id": "update-future-rule",
+      "text": "With clock() 2027-05-20 and a stored date 2027-05-21, an update that changes only the amount commits with 2027-05-21; an update that sets 2027-05-22 answers future and writes nothing; with clock() moved to 2027-05-19 the identical retry of the first update answers committed replayed (receipt before the date check)",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/storageSuite.node.test.ts",
+        "name": "the future check of an update applies only to a changed date"
+      }
+    },
+    {
+      "id": "update-overflow-self",
+      "text": "With rows seeded in SQL: an edit that stays in its month, where the month total plus the new amount passes 9,007,199,254,740,991 only if the entry's old amount is counted too, commits; a move into a month whose total plus the amount passes it answers overflow and writes nothing; an unreadable amount of the same kind in the target month answers stored-value-problem with its ID",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/storageSuite.node.test.ts",
+        "name": "the month total of an update leaves the entry itself out"
+      }
+    },
+    {
+      "id": "update-validation",
+      "text": "An update with an amount of 0, 10,000,000,000 or 1.5, a category of the other kind, an unknown category, a 101-code-point note or a lone surrogate is refused with the reason createEntry gives for it and writes nothing; a stored revision of 9007199254740991 answers stored-value-problem with the entry ID",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/storageSuite.node.test.ts",
+        "name": "invalid updates are refused and write nothing"
+      }
+    },
+    {
+      "id": "delete-once",
+      "text": "A delete commits with entry null and reason deleted, the May total drops by the amount, the same command again answers committed replayed with no further change, a delete with a new operation ID answers gone and writes no receipt, and the delete receipt stays after the row is gone",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/storageSuite.node.test.ts",
+        "name": "a delete removes the row once and its retry succeeds"
+      }
+    },
+    {
+      "id": "resolve-digest",
+      "text": "For a create, an update and a delete that committed, after the entry is changed (and in another run deleted) directly in SQL: resolveOperation with the create command and resolveCommand with the update or delete command answer committed with sameCommand true; with another command under the same ID sameCommand false; with a failing hash unknown; resolveOperation without a command answers as before; the type of the resolveCommand result has sameCommand as a required boolean (tsc fails when a committed answer omits it)",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/storageSuite.node.test.ts",
+        "name": "resolve compares the receipt digest with the command"
+      }
+    },
+    {
+      "id": "edit-faults",
+      "text": "For the update across months and for the delete: BEGIN, the UPDATE/DELETE and the receipt INSERT throwing before they run leave the state before (row dump, receipt count, May and April totals) with not-committed; COMMIT throwing before it runs leaves the state before with unknown and resolveCommand answers not-committed; COMMIT throwing after it ran leaves the state after with unknown and resolveCommand answers committed with sameCommand true; UPDATE entry or DELETE FROM entry resolving without running (faultDriver noop) gives not-committed storage-error, the entry unchanged and no receipt; never any other state",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/entryRepository.editFaults.node.test.ts",
+        "name": "edit commands under faults end before or after, never between"
+      }
+    },
+    {
+      "id": "edit-kills",
+      "text": "A child process killed with SIGKILL before COMMIT and after COMMIT of the update across months and of the delete leaves, after reopening the file, the state before and the state after respectively, with zero and one receipt of that operation",
+      "verify": {
+        "kind": "test",
+        "ref": "src/data/kill.edit.node.test.ts",
+        "name": "edit commands survive a kill before and after COMMIT"
+      }
+    },
+    {
+      "id": "money-mutants",
+      "text": "Each fault, put alone into a scratch copy of the head, makes at least one test named by the criteria above fail, and the unedited copy passes them: (1) the month total of an update counts the entry itself (no id <> ?); (2) no revision check (neither before the write nor in its WHERE); (3) the future check also on an unchanged date; (4) the receipt read after validation; (5) the update done as DELETE plus INSERT INTO entry keeping id, seq and createdAt; (6) a delete of a row already gone writes a receipt or answers committed",
+      "verify": {
+        "kind": "judged"
+      }
+    },
+    {
+      "id": "docs-commands",
+      "text": "DATA_MODEL.md names create-entry, update-entry and delete-entry receipts, the delete for good with the receipt kept, and the M3 linked refusal for update and delete checked before the write; docs/context.md records the future check on a changed date only as given by the coordinating agent, not as an owner decision, and the other rows of this change as lead defaults; README.md digest equals shasum -a 256 prototype/lam-dem.html; prototype/ and .github/pr-naming/ equal the merge base",
+      "verify": {
+        "kind": "judged"
+      }
+    }
+  ]
+}
