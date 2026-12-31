@@ -1,0 +1,182 @@
+{
+  "criteria": [
+    {
+      "id": "ci-typecheck-and-test",
+      "text": "The CI job typecheck-and-test is green on the head",
+      "verify": {
+        "kind": "ci-check",
+        "name": "typecheck-and-test"
+      }
+    },
+    {
+      "id": "ci-android-debug-build",
+      "text": "The CI job android-debug-build is green on the head",
+      "verify": {
+        "kind": "ci-check",
+        "name": "android-debug-build"
+      }
+    },
+    {
+      "id": "existing-tests-unchanged",
+      "text": "After git fetch origin main, every test file that exists at the merge base of the head and origin/main has on the head the same content; no exception. The command uses ${base} before a colon so that zsh runs it like sh and bash",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && n=$(git ls-tree -r --name-only \"$base\" | grep -cE '\\.test\\.tsx?$') && test \"$n\" -gt 0 && bad=$(git ls-tree -r --name-only \"$base\" | grep -E '\\.test\\.tsx?$' | while read -r f; do [ \"$(git rev-parse -q --verify \"HEAD:$f\")\" = \"$(git rev-parse -q --verify \"${base}:$f\")\" ] || echo \"$f\"; done) && test -z \"$bad\" && echo tests-unchanged",
+        "expect": {
+          "contains": "tests-unchanged"
+        }
+      }
+    },
+    {
+      "id": "test-integrity",
+      "text": "No line that this PR adds to a test file holds a skipped, focused, todo or failing test, and package.json and package-lock.json are unchanged; the added lines are searched without a file list, so sh, bash and zsh give the same result",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && added=$(git diff \"$base\" HEAD -- '*.test.ts' '*.test.tsx' | grep '^+') && test -n \"$added\" && { printf '%s\\n' \"$added\" | grep -qE '(^|[^A-Za-z0-9_$.])((it|test|describe)[.](skip|only|todo|failing)([^A-Za-z0-9_$]|$)|(xit|xtest|xdescribe|fit|fdescribe)[ ]*[(])'; test $? -eq 1; } && git diff --quiet \"$base\" HEAD -- package.json package-lock.json && echo test-integrity-ok",
+        "expect": {
+          "contains": "test-integrity-ok"
+        }
+      }
+    },
+    {
+      "id": "edit-phase-table",
+      "text": "Every event of TABLE_EVENTS and of EDIT_EVENTS has an expectation in every phase that a draft with a target can reach, once with an update and once with a delete as the stored editCommand; the test fails when either list grows without rows; PHASES, TABLE_EVENTS and REASON_MESSAGES are unchanged; tryAgain and reopened send the editCommand by its tag, and a committed delete ends with an outcome whose month and kind come from target.entry",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/draftPhases.edit.test.ts",
+        "name": "has an expectation for every event in every phase of a draft with a target"
+      }
+    },
+    {
+      "id": "edit-form",
+      "text": "A row tap opens the form titled Giao dịch / Entry with the stored amount, category, date line and note, no kind toggle, and Xóa giao dịch; an income shows no category and sends income; back on an unchanged form sends nothing; back on a changed form asks Bỏ các thay đổi? and Bỏ sends nothing; Lưu with nothing changed sends nothing and shows no notice",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.edit.test.tsx",
+        "name": "edits a stored entry and cancels without a write"
+      }
+    },
+    {
+      "id": "delete-confirm",
+      "text": "Xóa giao dịch opens the confirmation with the stored badge, note or category name and amount, also with 4.500 typed over a stored 45.000 (it shows 45.000 ₫); Hủy and the hardware back event return to the form with its typed values and send nothing; the Ledger tab and Ghi close it first; a remount closes it and sends nothing; Xóa sends one delete with a new operation ID and the target revision; in a locked phase neither button sends",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.edit.test.tsx",
+        "name": "confirms a delete with the stored values and cancels it"
+      }
+    },
+    {
+      "id": "ac03-whole-app",
+      "text": "Through the whole App on the real opener over a node:sqlite file with F1, from 2027-05-21, in both languages: the 45,000 row is moved to 2027-04-30 and Mua sắm; the Ledger shows April with Đã lưu. and Về tháng hiện tại; May shows 125,000 spent; in April Xóa giao dịch, Hủy keeps the row, Xóa removes it, April shows 0 spent and Đã xóa., and AccessibilityInfo.sendAccessibilityEvent is called with the node of Đã xóa. and focus",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.edit.test.tsx",
+        "name": "moves an entry to April and deletes it there"
+      }
+    },
+    {
+      "id": "edit-results",
+      "text": "Whole App, real opener: a double tap on Lưu and on Xóa sends one command each; a storage-error keeps the draft and Thử lại sends the stored editCommand unchanged; COMMIT failing after it ran gives Chưa chắc đã lưu. / Chưa chắc đã xóa., and Thử lại sends no command, resolves with resolveCommand and ends with one changed or removed row; a remount during each keeps the draft; an update ending unknown, the row changed in SQL, then Thử lại ends with Đã lưu.; stale shows Giao dịch này vừa thay đổi…, gone shows Giao dịch đã bị xóa., the fields, Lưu and Xóa giao dịch are disabled and stay so after a key press, listMonth runs again without a press, back asks nothing, the Ledger then shows the new amount, and opening the entry again and saving commits",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.editResults.test.tsx",
+        "name": "one result per intent for edit and delete, and a way back after stale"
+      }
+    },
+    {
+      "id": "two-drafts",
+      "text": "Whole App: (1) with the edit draft in saving, unknown or notSaved a row tap shows the edit form and opens no other entry; with only the Add draft locked a row tap shows the Add form; (2) with the edit draft locked or in notSaved, Ghi shows the edit form; (3) an edit outcome arriving while the Add form of a notSaved Add draft is shown keeps the Add form, and Đã lưu. shows on the Ledger afterwards; (4) both drafts left show two banners, the edit first, and with the edit locked the Add banner Mở lại shows the edit form; (5) a remount shows a locked draft first, the edit before Add; (6) Ghi on a changed edit form asks Bỏ các thay đổi?, and Bỏ opens Ghi",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.twoDrafts.test.tsx",
+        "name": "two drafts follow one rule each"
+      }
+    },
+    {
+      "id": "ways-out",
+      "text": "Whole App: for every phase that an edit draft can reach (editing, refused, refused with target.lost, retryable, notSaved, idError, saving, reopening, resolving, reused, unknown), with an update and with a delete stored, the test names the way out of design.md section 2 and finds it on the screen (Thử lại, back with Bỏ, the advice text after 15 s or after the second unknown); from notSaved, retryable and refused, Bỏ followed by Ghi opens a new Add draft and a save there commits",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.waysOut.test.tsx",
+        "name": "every state of an edit draft has a way out"
+      }
+    },
+    {
+      "id": "refresh-on-unknown",
+      "text": "Whole App: when a save, an edit or a delete enters unknown, and when an edit or a delete answers stale or gone, listMonth is called again for the shown month without any press, and the stored state shows",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.editResults.test.tsx",
+        "name": "reads the Ledger again on an unknown, stale or gone result"
+      }
+    },
+    {
+      "id": "edit-date-shown-is-stored",
+      "text": "Whole App on the real opener: at each press of Lưu or Thử lại on the edit form the date is read from the rendered date field (testID entry-date) and equals the localDate of the update sent and, when it commits, the stored row: the unchanged date; a chosen date; midnight passing with the form open; Thử lại after storage-error; a stored date after local today (kept); a chosen date made future by the clock moving back, which sends nothing and shows Ngày này chưa tới. Hãy chọn ngày khác.",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.editDate.test.tsx",
+        "name": "the date on the edit form is the date stored"
+      }
+    },
+    {
+      "id": "zone-keeps-date",
+      "text": "App.editZone.test.tsx uses the real readToday with Jest fake system time 2027-05-21T02:00Z, asserts that Intl resolves the time zone named in TZ, opens an entry dated 2027-05-21, changes only its amount and finds the update and the stored row with 2027-05-21; the command runs it in three processes with TZ Asia/Ho_Chi_Minh, America/Los_Angeles (local today 2027-05-20) and Pacific/Kiritimati, one Jest worker, and each passes",
+      "verify": {
+        "kind": "command",
+        "run": "cd \"$(git rev-parse --show-toplevel)\" && sh -c 'for z in Asia/Ho_Chi_Minh America/Los_Angeles Pacific/Kiritimati; do TZ=$z npx jest --ci --maxWorkers=1 src/app/App.editZone.test.tsx || exit 1; done' && echo zones-ok",
+        "expect": {
+          "contains": "zones-ok"
+        }
+      }
+    },
+    {
+      "id": "row-control",
+      "text": "Each Ledger row has accessibilityRole button and the accessible name accessibleRowName gives today, and a press calls onRowPress with the entry including its revision",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/ledger/LedgerScreen.rowPress.test.tsx",
+        "name": "rows are buttons that pass the entry"
+      }
+    },
+    {
+      "id": "copy-parity",
+      "text": "entryEditCopy holds every text of the Copy table of proposal.md in vi and en with the same non-empty keys, Hủy (not Huỷ), and the prototype texts Giao dịch, Xóa giao dịch, Xóa and Giao dịch đã bị xóa. exactly",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/i18n/entryEditCopy.test.ts",
+        "name": "holds the edit copy in both languages"
+      }
+    },
+    {
+      "id": "edit-visible-texts",
+      "text": "Whole App, both languages: each text of the Copy table shows where design.md section 6 puts it: Vẫn đang xóa… after 2 s, deleteStallAdvice on the form and in the banner after 15 s, editStallAdvice and editBannerAdvice for an edit, the month variant for an entry of an earlier month, Chưa xóa được. and notDeletedAgain, Chưa chắc đã xóa. and unknownDeleteAgain, editUnknownAgain, editNotSavedAgain, editIdError and deleteIdError, the three delete banners, and Giao dịch đã bị xóa. on the Ledger after a delete answered gone; no text of the Add flow that says trước khi nhập lại or Bản nháp này sẽ mất shows for an edit or a delete",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.editResults.test.tsx",
+        "name": "shows every edit and delete text where it belongs"
+      }
+    },
+    {
+      "id": "money-mutants",
+      "text": "Each fault, put alone into a scratch copy of the head, makes at least one test named by the criteria above fail, and the unedited copy passes them: (7) the resolve decides by entryMatchesCommand when sameCommand is given; (8) a row tap opens the tapped entry while the edit draft is in notSaved or a draft is unknown; (9) no read of the Ledger on unknown; (10) Lưu with no change sends an update; (11) stale does not bump the refresh; (12) the confirmation shows the typed amount; (13) a committed delete ends without an outcome; (14) Ghi opens a new entry while the edit draft is locked",
+      "verify": {
+        "kind": "judged"
+      }
+    },
+    {
+      "id": "docs-screens",
+      "text": "docs/context.md records as owner answers only answers quoted from the owner for questions 1, 3, 5, 9, 11, 12 and Q-A to Q-D; questions 2, 4, 6, 7, 8 and 10 and the ways-out condition as decisions of the coordinating agent of 2026-12-31, not owner decisions; D1 to D5 as lead defaults; question 13 as left out; docs/setup.md has the device steps; README.md digest equals shasum -a 256 prototype/lam-dem.html; prototype/ and .github/pr-naming/ equal the merge base",
+      "verify": {
+        "kind": "judged"
+      }
+    },
+    {
+      "id": "device-edit-delete",
+      "text": "One emulator session on Pixel_API_36 with the release-variant APK and its SHA-256, F1, controlled date 2027-05-21: in Vietnamese and English move the 45,000 row to April and Mua sắm (May 125,000); change the zone to America/Los_Angeles and see the April date unchanged; two quick taps on Xóa giao dịch, for an expense and for an income, delete nothing; cancel then confirm the deletion; with TalkBack, the row name with its button role, and focus on Đã xóa. after the delete; scripts/device-storage-suite.sh passes the cases of edit-delete-commands",
+      "verify": {
+        "kind": "judged"
+      }
+    }
+  ]
+}
