@@ -77,18 +77,3 @@ The system SHALL keep, in the two role files, every edit Tallybook made of the 1
 #### Scenario: A lost edit fails
 - WHEN a line is copied from the template with `orpus/docs` or `{{docs-branch}}` left in it, or the reviewer header is dropped
 - THEN the edit check fails
-
-### Requirement: Only the named files change
-The system SHALL change, in this PR, exactly `.orpus/protocol/process-contract.md`, `.orpus/team/lead.md`, `.orpus/team/roles/reviewer.md` and `docs/context.md`, apart from this change's own dev-workflow files (`.dev/changes/orpus-131-roles/`, its archive folder and `.dev/specs/team-rules/spec.md`). The system SHALL NOT change `.orpus/config.toml`, hooks, `.dev/config.yaml`, `AGENTS.md`, other docs or code.
-
-#### Scenario: The diff names only the four files
-- WHEN the files the PR changes against `origin/main` are listed without the change's own dev-workflow files
-- THEN the list is exactly the four files
-
-#### Scenario: The branch and title follow the naming standard
-- WHEN the PR is opened from `docs/orpus-131-roles`
-- THEN the `naming` job of `.github/workflows/pr-naming.yml` is green on the head
-
-#### Scenario: Another file or a missing file fails
-- WHEN the PR also changes any other file, such as `AGENTS.md` or `.orpus/config.toml`, or leaves one of the four files unchanged
-- THEN the scope check fails
