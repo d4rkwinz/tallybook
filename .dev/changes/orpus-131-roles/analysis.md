@@ -18,7 +18,16 @@ Scope: bring `.orpus/team/lead.md` and `.orpus/team/roles/reviewer.md` to the or
 - [Direct] `.orpus/team/lead.md` equals the v1.3.0 `templates/lead.md` with every `orpus/docs` replaced by `tallybook/docs` (8 places, all on lines 40 and 48), and nothing else — ran: `sed 's#orpus/docs#tallybook/docs#g' <v1.3.0 templates/lead.md> | cmp - .orpus/team/lead.md` (equal)
 - [Direct] `.orpus/team/roles/reviewer.md` equals the v1.3.0 `templates/roles/reviewer.md` with the header `# Role reviewer (kind reviewer)` and one blank line added at the top, and `{{docs-branch}}` filled as `tallybook/docs` (2 places, line 38), and nothing else — ran: `{ printf '# Role reviewer (kind reviewer)\n\n'; sed 's#{{docs-branch}}#tallybook/docs#g' <v1.3.0 templates/roles/reviewer.md>; } | cmp - .orpus/team/roles/reviewer.md` (equal)
 - [Direct] The v1.3.1 `templates/lead.md` names `orpus/docs` in 13 places (5 more than v1.3.0, all in the changed lines); `templates/roles/reviewer.md` keeps 2 `{{docs-branch}}` placeholders — ran: `grep -o` counts on the v1.3.0 and v1.3.1 files
-- [Direct] Rendered with the same edits, the expected files have SHA-256 `40a026abdfa20d37d90cccee920bc56ab262e8851a983467c59e7a9834ba5257` (lead.md, 14066 bytes, 13 × `tallybook/docs`) and `b2896d81e57f362548ccf62c084d2c3560f99fdbf0357a3b4476ad3d238dd8df` (reviewer.md, 5082 bytes, 2 × `tallybook/docs`). Today's files hash to `d7ab89ff…` and `cdb9a1a4…` — ran: `shasum -a 256` on the rendered files and on the repository files
+- [Direct] Rendered with the same edits only, the v1.3.1 files have SHA-256 `40a026abdfa20d37d90cccee920bc56ab262e8851a983467c59e7a9834ba5257` (lead.md, 14066 bytes) and `b2896d81e57f362548ccf62c084d2c3560f99fdbf0357a3b4476ad3d238dd8df` (reviewer.md, 5082 bytes). With the six exception insertions of proposal.md added, the expected files have SHA-256 `a2e161e4257b6a58424afa67b15c8906be23be77c948f5d7146bf74f53094177` (lead.md, 14917 bytes, 13 × `tallybook/docs`) and `c57d244e937ae2b8887b628ddc842733abb023f36b82539ebe819da6fa717058` (reviewer.md, 5298 bytes, 2 × `tallybook/docs`). Today's files hash to `d7ab89ff…` and `cdb9a1a4…` — ran: `shasum -a 256` on the rendered files and on the repository files
+
+### The owner's exception and the gate
+
+- [Direct] The Tallybook owner decided on 2026-12-31 (passed on by the coordinating agent) that under a full grant the lead merges owner-review PRs without asking, except any PR that changes a file under `.orpus/` or `.claude/`, which the owner merges — the task brief of this revision
+- [Direct] Under an owner-review opt-in, `merger_read` adds the trust-core refusals (`.orpus/`, `.github/`, `.claude/`, root agent files, symbolic links, `chain.trust_core`) only at level `Standard`; at level `Full` they are not added — ran: `git show v1.3.1:src/merge/delegate.rs` (lines 1647-1650, 1682-1691); `git show v1.3.1:src/gate/delegation.rs` (lines 494-512, 564-571)
+- [Direct] No key of `.orpus/config.toml` limits a full grant by path; `chain.trust_core` binds only a standard grant — ran: `git show v1.3.1:src/gate/config.rs` (lines 405-480), `src/merge/delegate.rs:1682-1688`
+- [Direct] A grant's `deny_paths` (flag `--deny-paths`) drops it from the owner-review opt-in and gives a merger failure when a changed file matches — ran: `git show v1.3.1:src/gate/delegation.rs` (lines 97, 694-707, 799, 840); `src/merge/delegate.rs:164`, `:249`
+- [Direct] The session hook refuses `orpus delegate grant`, `--help` included, for a dev session — ran: `orpus delegate grant --help` (refused by the orpus hook)
+- [Direct] No Tallybook file names an oracle or a handbook — searched: `grep -rni 'oracle\|handbook'` in `.orpus`, `AGENTS.md`, `docs`, `README.md`, `.dev/project.md` (none)
 - [Direct] Both files were last changed by `896e485` (#2, team setup) — ran: `git log --oneline -- .orpus/team/lead.md .orpus/team/roles/reviewer.md`
 
 ### Where the new text has an effect in Tallybook
@@ -47,7 +56,7 @@ Scope: bring `.orpus/team/lead.md` and `.orpus/team/roles/reviewer.md` to the or
 1. **Entry**: a lead session runs `orpus team brief lead`, which prints `.orpus/team/roles/lead.md` from the default branch; that file sends it to `git show origin/HEAD:.orpus/team/lead.md` (`.orpus/team/roles/lead.md:3`).
 2. **Step**: the lead follows steps 1 to 9 of `.orpus/team/lead.md`; steps 4 and 6 and the Reports bullets decide which PRs it merges and which go to the owner.
 3. **Step**: a reviewer session runs `orpus team brief reviewer`, which prints `.orpus/team/roles/reviewer.md` from the default branch; its Reports bullet decides what the verdict report must say about `docs/adr/`.
-4. **Exit**: `orpus merge <n>` and the gate decide what a merge may do; the text changes neither (#468 is text only).
+4. **Exit**: `orpus merge <n>` and the gate decide what a merge may do; the text changes neither (#468 is text only). Under a full grant the gate lets a PR that changes `.orpus/` or `.claude/` through, so the exception rests on the lead's reading of steps 4 and 6.
 
 The new text takes effect for both roles only after it merges into `main`.
 
@@ -55,8 +64,8 @@ The new text takes effect for both roles only after it merges into `main`.
 
 | File | Why |
 |------|-----|
-| `.orpus/team/lead.md` | Steps 4 and 6 and the second Reports bullet become the v1.3.1 lines, with `tallybook/docs` for `orpus/docs` |
-| `.orpus/team/roles/reviewer.md` | The first Reports bullet becomes the v1.3.1 line, with `tallybook/docs` for `{{docs-branch}}` |
+| `.orpus/team/lead.md` | Steps 4 and 6 and the second Reports bullet become the v1.3.1 lines, with `tallybook/docs` for `orpus/docs`, plus five exception sentences |
+| `.orpus/team/roles/reviewer.md` | The first Reports bullet becomes the v1.3.1 line, with `tallybook/docs` for `{{docs-branch}}`, plus one exception bullet |
 
 ## Conventions to Follow
 
