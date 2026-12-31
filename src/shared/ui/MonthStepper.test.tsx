@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 
 import { MonthStepper } from './MonthStepper';
-import { disabledOpacity, focusOutline } from './tokens';
+import { colors, disabledOpacity, focusOutline } from './tokens';
 
 type HostNode = { readonly type: unknown; readonly props: Record<string, unknown>; readonly children: readonly (HostNode | string)[] };
 
@@ -56,6 +56,22 @@ describe('MonthStepper', () => {
       expect(styleOf(button(name))).toMatchObject({ outlineColor: focusOutline.color, outlineWidth: focusOutline.width, outlineOffset: focusOutline.offset });
       await fireEvent(target(name), 'blur');
       expect(styleOf(button(name)).outlineWidth).toBeUndefined();
+    }
+  });
+
+  it("draws each button as the prototype's round button inside its touch target", async () => {
+    await render(<Stepper />);
+    for (const glyph of ['‹', '›']) {
+      const text = screen.getByText(glyph, { includeHiddenElements: true }) as unknown as HostNode & { parent: HostNode | null };
+      // The glyph sits in a 42 dp circle with the soft fill (the prototype's .round: 42 px, 50 %, --soft).
+      const circle = styleOf(text.parent!);
+      expect(circle).toMatchObject({ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.inset });
+      expect(styleOf(text).color).toBe(colors.mainText);
+    }
+    for (const name of NAMES) {
+      const style = styleOf(button(name));
+      expect(style.minWidth as number).toBeGreaterThanOrEqual(42);
+      expect(style.minHeight as number).toBeGreaterThanOrEqual(48);
     }
   });
 

@@ -31,9 +31,11 @@ function StepButton({ label, glyph, onPress, disabled }: { label: string; glyph:
       onBlur={() => setFocused(false)}
       style={[styles.button, focused && styles.focused, disabled && styles.disabled]}
     >
-      <Text importantForAccessibility="no" accessibilityElementsHidden style={styles.glyph}>
-        {glyph}
-      </Text>
+      <View style={styles.round}>
+        <Text importantForAccessibility="no" accessibilityElementsHidden style={styles.glyph}>
+          {glyph}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -64,6 +66,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: size.touchTarget / 2,
   },
+  // The prototype's round button (.round): a 42 px circle with the soft fill,
+  // centred in the 48 dp touch target. 42 is the kit's badge size.
+  round: {
+    width: size.badge,
+    height: size.badge,
+    borderRadius: size.badge / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.inset,
+  },
   focused: {
     outlineColor: focusOutline.color,
     outlineOffset: focusOutline.offset,
@@ -73,10 +85,11 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: disabledOpacity,
   },
+  // At font scale 2 the line box is 42, the height of the circle, so the glyph is never clipped.
   glyph: {
     color: colors.mainText,
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: '700',
-    lineHeight: 30,
+    lineHeight: 21,
   },
 });
