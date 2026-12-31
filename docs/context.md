@@ -52,7 +52,7 @@ The coordinating agent set these defaults so that M1 can proceed. None is an own
 
 ## Decision log · 2026-12-31 · Ledger refresh and kit
 
-The coordinating agent set these defaults for the Ledger changes of PR 11 and of ledger-refresh-and-kit. None is an owner decision; the owner can overrule each one.
+The coordinating agent set these defaults for the Ledger changes of PR 11 and of ledger-refresh-and-kit. None of these defaults was an owner decision when it was set; the last row records what the owner has since agreed to. The owner can overrule each of the others.
 
 | Status and source | Choice and consequence |
 | --- | --- |
@@ -75,7 +75,7 @@ The coordinating agent set these defaults for the Ledger changes of PR 11 and of
 
 ## Decision log · 2026-12-31 · record entry form
 
-The coordinating agent set these defaults for record-entry-form, the Add form for local today. None is an owner decision; the owner can overrule each one.
+The coordinating agent set these defaults for record-entry-form, the Add form for local today. None of these defaults was an owner decision when it was set; the last row records what the owner has since agreed to. The owner can overrule each of the others.
 
 | Status and source | Choice and consequence |
 | --- | --- |
@@ -95,6 +95,7 @@ The coordinating agent set these defaults for record-entry-form, the Add form fo
 | Lead default 14, not an owner decision | A process that ends during a save gives no message after the restart: the entry is stored once or not at all, the draft is lost, and the person must look at the Ledger. |
 | Lead answer a, not an owner decision | A resolve that finds another command's entry under the draft's operation ID (amount, kind, category, date or note differ; the note compared after NFC) ends the draft with the earlier-version notice, never with "Đã lưu.", and the Ledger shows that entry's month and kind. The notice gets a second sentence, draft copy added after the approval: "Giao dịch bạn vừa nhập chưa được lưu. Hãy xem Sổ và nhập lại nếu cần." / "The entry you just typed was not saved. Look at the Ledger and enter it again if you need it." |
 | Lead answer b, not an owner decision | In the ID error (no operation ID could be made), leaving a typed draft asks, and Discard ends the draft with no write; nothing is in flight. |
+| Owner's answers of 2026-12-31, relayed by the coordinating agent | The owner was asked about eleven departures from the prototype and wrote "Đồng ý tất cả". The points of this change: (2) a category is chosen with buttons in place of a select; (3) the amount field has no live grouping, and the formatted amount shows below it; (4) Save is always enabled, and a wrong amount is told on Save; (5) there are only two text tabs, Sổ and Ghi, and the tab bar hides while the keyboard is open; (6) leaving a typed form asks whether to discard it, "Đã lưu." shows after a save, and advice shows when a save takes over 15 s; (7) a note over 100 characters is told on Save and never cut; (8) "Về tháng hiện tại" shows while an earlier month is shown; (10) the Ledger shows banners with "Mở lại" while a save is slow, failed or unsure; (11) the first form records today only, with the date as text, an earlier day follows in the next step, still in M1, and the owner gets a trial build only when both are in. With these points the owner has agreed to lead defaults 1, 3, 4, 5, 8, 9 and 13, and to the banners through which lead default 2 shows an unsettled draft. The rows above stay as written, and every other default and answer in them stays the lead's. The wording of the Vietnamese copy stays a draft; the owner reviews it with a trial build. The owner agreed to the swipe-away advice, not to its effect: that the swipe ends the process is not proven on a device yet. |
 
 ## Pending decisions
 
