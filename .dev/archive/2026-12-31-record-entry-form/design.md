@@ -24,12 +24,12 @@ Phases: `none`, `editing`, `refused`, `retryable`, `reopening` (locked while `re
 |---|---|---|---|---|---|---|---|---|
 | `open()` (Add) | new draft, new ID; throw → idError | nothing | nothing | nothing | nothing (locked form) | nothing (locked form) | show draft | retry the ID |
 | Edit a field | – | change | change; renew; → editing | change; renew; → editing | ignored | ignored | change; renew | change (fields kept) |
-| Save | – | check; error → refused; `getState()` not ready → no call; else guard → saving with today at the press | as editing, with the renewed ID | as editing | nothing (guard) | – | as editing | disabled |
+| Save | – | check; error → refused; shown date after `readToday()` at the press → refused with the future message, shown date := today, no call; `getState()` not ready → no call; else guard → saving with the shown date | as editing, with the renewed ID | as editing | nothing (guard) | – | as editing | disabled |
 | Try again | – | – | – | guard → if opener `failed`: reopening, `retry()`, then ready → saving with the stored command, else → retryable (if left: → notSaved as retryable), no call; if ready → saving with the stored command | – | guard → if opener `failed`: `retry()` first; then resolving with the draft ID; never `createEntry` (M5) | as retryable | retry the ID |
 | `committed` with an entry | – | – | – | – | → none; outcome = entry's month and kind, "Đã lưu." | same, unless the next row applies | – | – |
 | resolve `committed` with an entry that differs from the stored command (amount, kind, category, date or note) | – | – | – | – | – | → none; outcome = the stored entry's month and kind, the earlier-version notice, never "Đã lưu." (answer a) | – | – |
 | `committed` without an entry (`deleted`, `stored-value-problem`) | – | – | – | – | → none; outcome = month of the stored command (M6) | same | – | – |
-| `not-committed` rule, overflow, stored problem | – | – | – | – | → refused, message; if left: → notSaved as refused (M6) | (not produced) | – | – |
+| `not-committed` rule, overflow, stored problem | – | – | – | – | → refused, message; for `future` the shown date := `readToday()` at the answer; if left: → notSaved as refused (M6) | (not produced) | – | – |
 | `not-committed` storage or device error | – | – | – | – | → retryable; count + 1; if left: → notSaved as retryable | – | – | – |
 | `not-committed` operation-reused | – | – | – | – | → reused, resolve with the draft ID | – | – | – |
 | resolve `not-committed` | – | – | – | – | – | → retryable (renew on edit or Save); if left: → notSaved as retryable | – | – |
@@ -65,7 +65,7 @@ On `committed` the store ends the draft and writes the outcome slot. A mounted s
 
 ## Data flow: save
 
-1. Save: the rules check the fields; the store reads `getState()` and `readToday()`; it builds `{ operationId, kind, amount, categoryCode, localDate: today, description }`, keeps it, sets the guard and calls `createEntry`, all before the first await.
+1. Save: the rules check the fields; the store reads `getState()` and `readToday()`; a shown date after today sends nothing (see the date of each phase); it builds `{ operationId, kind, amount, categoryCode, localDate: shown date, description }`, keeps it, sets the guard and calls `createEntry`, all before the first await.
 2. After 2 s "Still saving…"; after 15 s the advice.
 3. The result moves the phase by the table, only if its operation ID is the draft's.
 4. On `committed` the shell takes the outcome: `ledgerMonth` is `null` when the entry's month is local today's, else that month with "Về tháng hiện tại" (a retry after a month end); kind; "Đã lưu."; `refresh` + 1.
@@ -76,7 +76,25 @@ The shell's notice "Đã lưu." / "Saved." has no timer. The shell clears it whe
 
 ## The date of an open form (should-fix 3)
 
-The form shows local today from `useLocalToday` as text until the person edits any field; from then the shown date stays as it was at the first edit. The command takes `readToday()` at the press of Save; when that differs from the shown date, the shown date changes to it before the call. A retry sends the stored command with its stored date.
+The form shows local today from `useLocalToday` as text until the person edits any field; from then the shown date stays as it was at the first edit. Save sends the shown date: a form typed on 31 May and saved on 1 June stores 31 May, and the Ledger shows May with the row, "Đã lưu." and "Về tháng hiện tại". A retry sends the stored command with its stored date. This is the owner's answer of 2026-12-31 to point 10 of PR 15 ("Ngày đang hiện trên form, đồng ý đổi hai tiêu chí", contract rev 4); it replaces "the command takes `readToday()` at the press" of the approved design.
+
+When the shown date is after local today (the clock moved back), nothing is stored: at the press, Save sends nothing; when the storage answers `not-committed` with `future` (today moved between the press and the write job, or a retry of a stored command after the clock went back), the draft is refused as for any refusal. Either way the form shows "Ngày này chưa tới. Hãy lưu lại để dùng ngày hôm nay." / "This date has not come yet. Save again to use today." and from then shows local today, read at the press or at the answer; the next Save sends it, with the draft's ID after a refusal at the press and a new ID after the storage's refusal (renew).
+
+### The date of each phase
+
+The date on the screen is the date of the command that is sent or stored, in every phase. "Shown" is `shownDate`, or local today while it is null.
+
+| Phase | Date on the form | Date that the next call sends |
+|---|---|---|
+| none | no form | – |
+| editing, untouched | local today from `useLocalToday`, following it | Save: the empty amount is refused; nothing is sent |
+| editing, typed; idError | the date of the first edit (idError before any edit: local today) | Save: the shown date; after today → nothing, shown := today |
+| refused | the shown date; after a `future` refusal, today at the press or at the answer | Save: the shown date, with a new ID when renew is set |
+| retryable | the date of the stored command | Try again: the stored command; Save after an edit: the shown date with a new ID |
+| reopening, saving | the date of the command in flight | – (locked) |
+| unknown, resolving, reused | the date of the stored command | Try again resolves the ID; no `createEntry` |
+| notSaved | no form; Add opens it as refused or retryable with the date above | as that phase |
+
 
 ## The Ledger meanwhile
 

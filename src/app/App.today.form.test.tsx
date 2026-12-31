@@ -206,7 +206,8 @@ describe('App today on the form', () => {
         await view.unmount();
       }
 
-      // Typed before midnight: still 2027-05-31; Save sends readToday(), 2027-06-01, and shows it.
+      // Typed before midnight: still 2027-05-31; Save sends 2027-05-31, the date the form shows,
+      // and shows May 2027 with the row, Saved and Back to the current month.
       await freshWorld();
       mockClock.today = '2027-05-31' as LocalDate;
       {
@@ -220,12 +221,41 @@ describe('App today on the form', () => {
         mockDb.commitGate = gate();
         await fireEvent.press(saveButton());
         await settle(10);
-        expect(create.mock.calls[0]![0].localDate).toBe('2027-06-01');
-        expect(shownDate()).toHaveTextContent('Ngày: Hôm nay, 1 tháng 6');
+        expect(create.mock.calls.map(([command]) => command.localDate)).toEqual(['2027-05-31']);
+        expect(shownDate()).toHaveTextContent('Ngày: Hôm qua, 31 tháng 5');
         mockDb.commitGate.release();
         mockDb.commitGate = null;
         await settle();
-        expect(storedRows()).toEqual([{ kind: 'expense', amount: 45000, localDate: '2027-06-01', description: '' }]);
+        expect(storedRows()).toEqual([{ kind: 'expense', amount: 45000, localDate: '2027-05-31', description: '' }]);
+        expect(screen.getByText('Tháng 5, 2027')).toBeOnTheScreen();
+        expect(ledgerRows()).toEqual(['Ăn uống, Chi 45.000 ₫']);
+        expect(screen.getByTestId('shell-notice')).toHaveTextContent('Đã lưu.');
+        expect(screen.getByRole('button', { name: 'Về tháng hiện tại' })).toBeOnTheScreen();
+        await view.unmount();
+      }
+
+      // Typed on 2027-06-01, then local today moves back to 2027-05-31 before Save: nothing is
+      // stored, the form says the date has not come yet and shows 2027-05-31; the next Save sends it.
+      await freshWorld();
+      mockClock.today = '2027-06-01' as LocalDate;
+      {
+        const view = await render(<App />);
+        await settle();
+        const create = jest.spyOn(mockDb.opener!.repository, 'createEntry');
+        await pressAdd();
+        await fireEvent.changeText(amountField(), '45.000');
+        await midnight('2027-05-31');
+        expect(shownDate()).toHaveTextContent('Ngày: 1 tháng 6');
+        await fireEvent.press(saveButton());
+        await settle();
+        expect(create).not.toHaveBeenCalled();
+        expect(storedRows()).toEqual([]);
+        expect(screen.getByText('Ngày này chưa tới. Hãy lưu lại để dùng ngày hôm nay.')).toBeOnTheScreen();
+        expect(shownDate()).toHaveTextContent('Ngày: Hôm nay, 31 tháng 5');
+        await fireEvent.press(saveButton());
+        await settle();
+        expect(create.mock.calls.map(([command]) => command.localDate)).toEqual(['2027-05-31']);
+        expect(storedRows()).toEqual([{ kind: 'expense', amount: 45000, localDate: '2027-05-31', description: '' }]);
         await view.unmount();
       }
 
