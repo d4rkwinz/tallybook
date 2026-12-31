@@ -41,12 +41,12 @@ The Ledger SHALL show `opening` as a loading message that is not a zero amount, 
 - THEN no row, amount or empty-history message stays on screen, the state's message is shown, and a read that settles afterwards shows nothing
 
 ### Requirement: One month snapshot
-In `ready` the Ledger SHALL call `listMonth` and `monthTotals` of the shown month in the same tick, so that they sit next to each other in the storage queue, and SHALL publish their results together as one snapshot `{ month, rows, totals }`. Whenever the snapshot is not of the shown month, after `ready` and after a month change, the Ledger SHALL show the reading message "Đang đọc tháng…" / "Reading this month…" with no amount, no empty-history message and no row; this also holds while one read has settled and the other is held. During a new read of the same month the previous snapshot MAY stay. A result for a month that is no longer shown SHALL be dropped. The Ledger SHALL read a problem only by its `reason` and its `ids`, never by other details of the result, so that the storage-guards change can change how a bad row is found. The reasons SHALL be mapped by one exhaustive map, checked by the type checker, with a safe default at run time:
+In `ready` the Ledger SHALL call `listMonth` and `monthTotals` of the shown month in the same tick, so that they sit next to each other in the storage queue, and SHALL publish their results together as one snapshot `{ month, rows, totals }`. Whenever the snapshot is not of the shown month, after `ready` and after a month change, the Ledger SHALL show the reading message "Đang đọc tháng…" / "Reading this month…" with no amount, no empty-history message and no row; this also holds while one read has settled and the other is held. `LedgerScreen` SHALL take a `refresh` value, 0 when not given; when it changes in `ready`, the Ledger SHALL read both again in one tick and SHALL keep what it shows for the same month (a snapshot, a stored value problem, an overflow or the read error) until the new reads settle, never the reading message. The outcome of a refresh SHALL then replace what was kept, as the outcome of a first read does: a refresh that settles with any problem shows that problem with no old total and no old row. A read that rejects or throws SHALL count as `storage-error`. While one of the new reads has settled and the other is held, the kept snapshot SHALL stay whole, never the rows of one read with the totals of the other. When the opener leaves `ready` during a held refresh, that state SHALL show; when it is `ready` again the Ledger SHALL show the reading message, never the old snapshot, and the late result of the held refresh SHALL be dropped. A result of a read that started before a newer read of the same month SHALL be dropped. During a new read of the same month the previous snapshot MAY stay. A result for a month that is no longer shown SHALL be dropped. The Ledger SHALL read a problem only by its `reason` and its `ids`, never by other details of the result, so that the storage-guards change can change how a bad row is found. The reasons SHALL be mapped by one exhaustive map, checked by the type checker, with a safe default at run time:
 - `stored-value-problem` from either read: an error that names the entry IDs, with no total and no row;
 - `overflow` of the totals: an error with no total under either kind and no row, never 0 ₫ and never the empty-history message;
-- `storage-error`, and any reason the map does not know: the month read error with a retry, never an empty month.
+- `storage-error`, and any reason the map does not know: the month read error "Không đọc được tháng này. Nếu vẫn lỗi, hãy vuốt Sổ Kỳ khỏi danh sách ứng dụng gần đây, rồi mở lại." / "This month could not be read. If this continues, swipe Tallybook away from recent apps, then open it again." with a retry, never an empty month.
 
-The retry SHALL repeat both reads and send no write, and while they run the Ledger SHALL show the reading message.
+The retry SHALL repeat both reads and send no write, and while they run the Ledger SHALL show the reading message. When a read of the shown month, the first one or a refresh, has not settled 15 s after it started, the Ledger SHALL show "Việc đọc vẫn chưa xong. Hãy vuốt Sổ Kỳ khỏi danh sách ứng dụng gần đây, rồi mở lại." / "Reading has not finished. Swipe Tallybook away from recent apps, then open it again.", below the reading message or above what a refresh keeps, until that read settles or is dropped; the line is then gone. The 15 s count from the start of the reads, not from the first render, and apply to reads started by a retry too. A refresh that replaces a held read starts its own 15 s; a month change removes the line at once and starts a new 15 s. When the Ledger unmounts or the opener leaves `ready`, the stall timer SHALL be cleared, so that no stall line and no state update comes later.
 
 #### Scenario: Reading is not zero
 - WHEN the opener is `ready` and both reads are held, and again after the month moves from April to May with May's reads held
@@ -72,8 +72,52 @@ The retry SHALL repeat both reads and send no write, and while they run the Ledg
 - WHEN the snapshot of April resolves after the shown month moved to May
 - THEN the Ledger never shows April's rows or total under the May label
 
+#### Scenario: Refresh in place
+- WHEN May shows 0 ₫, a row of 45,000 dated in May is stored, and `refresh` changes while the new reads are held
+- THEN the Ledger keeps showing 0 ₫ and never the reading message, then shows 45.000 ₫ and the row when the reads settle
+
+#### Scenario: Refresh ends with a problem
+- WHEN May shows 45.000 ₫ and a row, `refresh` changes, and the new reads return `storage-error`, then on another refresh `stored-value-problem` with the ID `e-7`, then on another `overflow`
+- THEN each shows its problem (the read error with a retry, the error naming `e-7`, the overflow error) with no old total and no old row
+
+#### Scenario: Refresh while a problem shows
+- WHEN the Ledger shows the read error, a stored value problem or an overflow, and `refresh` changes while the new reads are held
+- THEN the problem stays and the reading message never shows, then the new outcome shows when the reads settle
+
+#### Scenario: Older refresh dropped
+- WHEN `refresh` changes twice and the first pair of reads settles after the second
+- THEN only the second snapshot is shown
+
+#### Scenario: Month change still reads
+- WHEN `refresh` and the month change together
+- THEN the Ledger shows the reading message of the new month
+
+#### Scenario: Read advice
+- WHEN a read returns `storage-error`; when the first reads are held for 15 s (fake timers); and when a refresh is held for 15 s while the old snapshot shows
+- THEN the first shows the read error with the swipe-away advice, the second the reading message with the stall line, and the third the old snapshot with the stall line above it, each in both languages; at 14.9 s no stall line shows
+
+#### Scenario: Stall line above every kept outcome
+- WHEN a refresh is held while the Ledger shows a snapshot, the read error, a stored value problem or an overflow
+- THEN no stall line shows at 14.9 s and the line shows above the kept outcome at 15 s
+
+#### Scenario: The 15 s count from the start of the reads
+- WHEN the opener is `opening` for 10 s and then `ready` with the reads held; when reads started by a retry are held; and when the month changes while reads have been held for 10 s
+- THEN the first shows no line until 15 s after the reads started, the second shows the reading message with the stall line after 15 s, and the third removes the line at once and shows none until 15 s after the change
+
+#### Scenario: Stall timer cleared
+- WHEN the Ledger unmounts, or the opener leaves `ready`, while reads are held
+- THEN no stall line and no state update comes however far the fake clock runs, and no stall timer is left pending
+
+#### Scenario: Refresh, half settled or interrupted
+- WHEN one of the two reads of a refresh settles and the other is held; and when the opener leaves `ready` during a held refresh and is `ready` again
+- THEN the first keeps the old snapshot whole; the second shows the opener's state, then the reading message and never the old snapshot, and drops the held refresh's late result
+
+#### Scenario: Stall line goes away
+- WHEN held first reads and, separately, a held refresh show the stall line and then settle; and when a refresh held for 10 s is replaced by a second refresh
+- THEN after each settles the stall line is gone; after the second refresh no stall line shows until 15 s after it started
+
 ### Requirement: Rows by day under the kind toggle
-In the navy summary the Ledger SHALL show a two-option kind toggle "Đã chi / Đã thu" ("Spent / Income"). The selected kind SHALL show its total from the snapshot, and the list SHALL show only the rows of that kind, in the stored order: newest local date first, then newest `seq`. Rows SHALL be filtered by kind before they are grouped by day as the approved prototype does (`prototype/lam-dem.html:144`): a day header with the label "Hôm nay" / "Today" for local today, "Hôm qua" / "Yesterday" for the day before, and otherwise "19 tháng 5" / "May 19", and beside it the sum of that day's shown rows, computed with `checkedSum` from the rows of the same snapshot. The labels SHALL be computed at render time from the current local today, compared by the whole date, and SHALL NOT be stored in the snapshot, so that they change at midnight without a new read; a date after today (as after a zone change) gets the plain label. A day whose sum is not a safe integer SHALL show its label alone. TalkBack SHALL read a day header as one item, its label then its sum (for example "Hôm qua, 125.000 ₫"). A month with no row of the selected kind SHALL show 0 ₫ and the empty-history message. Each stored entry SHALL be mapped to the row's fields in the view model (`categoryCode` to `category`). The only controls of the Ledger SHALL be the toggle's two radios and, in a failed opener or a month read error, the retry button.
+In the navy summary the Ledger SHALL show a two-option kind toggle "Đã chi / Đã thu" ("Spent / Income"). The selected kind SHALL show its total from the snapshot, and the list SHALL show only the rows of that kind, in the stored order: newest local date first, then newest `seq`. Rows SHALL be filtered by kind before they are grouped by day as the approved prototype does (`prototype/lam-dem.html:144`): a day header with the label "Hôm nay" / "Today" for local today, "Hôm qua" / "Yesterday" for the day before, and otherwise "19 tháng 5" / "May 19", and beside it the sum of that day's shown rows, computed with `checkedSum` from the rows of the same snapshot. The labels SHALL be computed at render time from the current local today, compared by the whole date, and SHALL NOT be stored in the snapshot, so that they change at midnight without a new read; a date after today (as after a zone change) gets the plain label. A day whose sum is not a safe integer SHALL show its label alone. TalkBack SHALL read a day header as one item, its label then its sum (for example "Hôm qua, 125.000 ₫"). A month with no row of the selected kind SHALL show 0 ₫ and the empty-history message. Each stored entry SHALL be mapped to the row's fields where `LedgerScreen` renders the row (`categoryCode` to `category`). The only controls of `LedgerScreen` SHALL be the toggle's two radios and, in a failed opener or a month read error, the retry button.
 
 The month label, the navy summary and the day groups SHALL sit in one `SectionList`, one section per day, with the month label and the summary as its list header, so that they scroll away with the rows as the single scrolling frame of the prototype does (`prototype/lam-dem.html:15`); day headers do not stick (`stickySectionHeadersEnabled={false}`). A `SectionList` is chosen over a `ScrollView` because a month has no row limit and the list renders only the rows near the screen, and over a `FlatList` because the day groups are its sections. No amount SHALL be cut: the total, the day sums and the row amounts set no `numberOfLines` or `ellipsizeMode`.
 
@@ -119,3 +163,14 @@ The app SHALL hold the shown month as `ledgerMonth`, where `null` means "the mon
 #### Scenario: Kind not stored
 - WHEN the App is unmounted and rendered again in a fresh context after "Đã thu" was chosen
 - THEN "Đã chi" is selected
+
+### Requirement: Ledger announces changes
+The Ledger's state messages (opening, reading, the stall line, failed, too new, closed, read error, stored value problem and overflow) and the selected total SHALL each sit in a polite live region (`accessibilityLiveRegion="polite"`), so that TalkBack hears a state change and a new total. The stall line SHALL sit in its own polite live region both below the reading message and above a kept snapshot, so that it is announced when it appears in either place. Each message SHALL sit in the nearest polite region above it, and that region SHALL hold no other state message, no row and no kind toggle; the total's region SHALL hold the total and not the toggle. Jest shows the regions, not what TalkBack says; the TalkBack check belongs to record-entry-form. After a press on a retry, the reading message that replaces the button SHALL be announced by its live region.
+
+#### Scenario: State change and new total
+- WHEN the opener goes from `opening` to `ready`, the month shows 0 ₫, and a refresh shows 45.000 ₫
+- THEN the opening message, the reading message and the total are each rendered with `accessibilityLiveRegion` "polite", and the total's region holds "45.000 ₫" after the refresh
+
+#### Scenario: Every state message is live
+- WHEN the Ledger renders each of the states opening, reading, stalled below the reading message, stalled above a kept snapshot of a held refresh, failed, too new, closed, read error, stored value problem and overflow
+- THEN the message text of each is inside an element with `accessibilityLiveRegion` "polite"
