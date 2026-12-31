@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { ledgerCopy, ledgerStalledCopy } from '../../shared/i18n/ledgerCopy';
+import { monthNavigationCopy } from '../../shared/i18n/monthNavigationCopy';
 import { strings } from '../../shared/i18n/strings';
 import type { EntryKind } from '../../shared/rules/entry';
 import { formatAmountDigits } from '../../shared/rules/formatAmount';
@@ -10,6 +12,7 @@ import type { Language } from '../../shared/rules/language';
 import type { LocalDate, LocalMonth } from '../../shared/rules/localDate';
 import { Button } from '../../shared/ui/Button';
 import { KindToggle } from '../../shared/ui/KindToggle';
+import { MonthStepper } from '../../shared/ui/MonthStepper';
 import { colors, fontSize, fontWeight, radius, spacing } from '../../shared/ui/tokens';
 import { TransactionRow } from '../../shared/ui/TransactionRow';
 import { groupByDay, type DayGroup } from './dayGroups';
@@ -26,7 +29,19 @@ export type LedgerScreenProps = {
   readonly onKindChange: (kind: EntryKind) => void;
   /** A new value reads the shown month again and keeps what it shows until the reads settle. */
   readonly refresh?: number;
+  /** The month buttons; without it the screen renders no month control. */
+  readonly navigation?: LedgerNavigation;
 };
+
+/** What the app decides for the month buttons; the screen passes it through unchanged. */
+export type LedgerNavigation = {
+  readonly onPrevious: () => void;
+  readonly onNext: () => void;
+  readonly previousDisabled: boolean;
+  readonly nextDisabled: boolean;
+};
+
+type Section = { key: string; group: DayGroup; data: readonly LedgerEntry[] };
 
 const UNIT = '₫';
 
@@ -164,8 +179,17 @@ function StalledLine({ language }: { language: Language }) {
   );
 }
 
-export function LedgerScreen({ port, month, today, language, kind, onKindChange, refresh = 0 }: LedgerScreenProps) {
+export function LedgerScreen({ port, month, today, language, kind, onKindChange, refresh = 0, navigation }: LedgerScreenProps) {
   const { view, stalled } = useLedgerMonth(port, month, refresh);
+  const list = useRef<SectionList<LedgerEntry, Section>>(null);
+  // A month change takes the list to its top; scrollToLocation is not used,
+  // because an empty month has no section to scroll to.
+  const shownMonth = useRef(month);
+  useEffect(() => {
+    if (shownMonth.current === month) return;
+    shownMonth.current = month;
+    list.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+  }, [month]);
   // Below the reading message, or above what a refresh keeps (a snapshot or a problem).
   const stallBelow = stalled && view.status === 'reading';
   const stallAbove = stalled && view.status !== 'reading';
@@ -178,9 +202,29 @@ export function LedgerScreen({ port, month, today, language, kind, onKindChange,
     <View>
       <View style={styles.top}>
         <FoldedMark />
-        <Text style={styles.month} accessibilityRole="header">
-          {formatMonth(month, language)}
-        </Text>
+        {navigation ? (
+          <>
+            <MonthStepper
+              previousLabel={monthNavigationCopy[language].previous}
+              nextLabel={monthNavigationCopy[language].next}
+              onPrevious={navigation.onPrevious}
+              onNext={navigation.onNext}
+              previousDisabled={navigation.previousDisabled}
+              nextDisabled={navigation.nextDisabled}
+            >
+              {/* Live, so that TalkBack reads the new month; it wraps and is never cut. */}
+              <Text style={styles.month} accessibilityRole="header" accessibilityLiveRegion={LIVE}>
+                {formatMonth(month, language)}
+              </Text>
+            </MonthStepper>
+            {/* The space the prototype gives to search, which is not built. */}
+            <View style={styles.searchSpace} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          </>
+        ) : (
+          <Text style={styles.month} accessibilityRole="header">
+            {formatMonth(month, language)}
+          </Text>
+        )}
       </View>
       {stallAbove ? <StalledLine language={language} /> : null}
       {view.status === 'month' || view.status === 'overflow' ? (
@@ -193,7 +237,8 @@ export function LedgerScreen({ port, month, today, language, kind, onKindChange,
   );
 
   return (
-    <SectionList<LedgerEntry, { key: string; group: DayGroup; data: readonly LedgerEntry[] }>
+    <SectionList<LedgerEntry, Section>
+      ref={list}
       testID="ledger-list"
       style={styles.screen}
       contentContainerStyle={styles.content}
@@ -255,6 +300,9 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderTopLeftRadius: 0,
     backgroundColor: colors.action,
+  },
+  searchSpace: {
+    width: 42,
   },
   month: {
     flexShrink: 1,
