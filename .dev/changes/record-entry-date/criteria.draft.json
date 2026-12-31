@@ -3,12 +3,18 @@
     {
       "id": "ci-typecheck-and-test",
       "text": "The CI job typecheck-and-test is green on the head",
-      "verify": { "kind": "ci-check", "name": "typecheck-and-test" }
+      "verify": {
+        "kind": "ci-check",
+        "name": "typecheck-and-test"
+      }
     },
     {
       "id": "ci-android-debug-build",
       "text": "The CI job android-debug-build is green on the head",
-      "verify": { "kind": "ci-check", "name": "android-debug-build" }
+      "verify": {
+        "kind": "ci-check",
+        "name": "android-debug-build"
+      }
     },
     {
       "id": "existing-tests-unchanged",
@@ -16,7 +22,9 @@
       "verify": {
         "kind": "command",
         "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && n=$(git ls-tree -r --name-only \"$base\" | grep -cE '\\.test\\.tsx?$') && test \"$n\" -gt 0 && git cat-file -e \"${base}:src/app/App.today.test.tsx\" && git cat-file -e \"${base}:src/app/App.leave.test.tsx\" && git cat-file -e \"${base}:src/app/App.navigation.test.tsx\" && bad=$(git ls-tree -r --name-only \"$base\" | grep -E '\\.test\\.tsx?$' | while read -r f; do [ \"$(git rev-parse -q --verify \"HEAD:$f\")\" = \"$(git rev-parse -q --verify \"${base}:$f\")\" ] || echo \"$f\"; done) && test -z \"$bad\" && echo tests-unchanged",
-        "expect": { "contains": "tests-unchanged" }
+        "expect": {
+          "contains": "tests-unchanged"
+        }
       }
     },
     {
@@ -25,170 +33,319 @@
       "verify": {
         "kind": "command",
         "run": "cd \"$(git rev-parse --show-toplevel)\" && git fetch -q origin main && base=$(git merge-base origin/main HEAD) && added=$(git diff \"$base\" HEAD -- '*.test.ts' '*.test.tsx' | grep '^+') && test -n \"$added\" && { printf '%s\\n' \"$added\" | grep -qE '(^|[^A-Za-z0-9_$.])((it|test|describe)[.](skip|only|todo|failing)([^A-Za-z0-9_$]|$)|(xit|xtest|xdescribe|fit|fdescribe)[ ]*[(])'; test $? -eq 1; } && git diff --quiet \"$base\" HEAD -- package.json package-lock.json && echo test-integrity-ok",
-        "expect": { "contains": "test-integrity-ok" }
+        "expect": {
+          "contains": "test-integrity-ok"
+        }
       }
     },
     {
       "id": "copy-parity",
       "text": "entryDateCopy holds every new text of the proposal in vi and en with the same non-empty keys, and Hủy (not Huỷ) as the Vietnamese close label",
-      "verify": { "kind": "test", "ref": "src/shared/i18n/entryDateCopy.test.ts", "name": "holds the date copy in both languages" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/i18n/entryDateCopy.test.ts",
+        "name": "holds the date copy in both languages"
+      }
     },
     {
       "id": "calendar-rules",
       "text": "weekdayOf gives Monday, Thursday, Tuesday, Saturday and Friday for 0001-01-01, 1900-03-01, 2000-02-29, 2027-05-01 and 9999-12-31; calendarMonth gives 28, 29, 28 and 30 days for 1900-02, 2000-02, 2027-02 and 2027-04; for every month from 1900-01 to 2100-12 the first weekday of the next month equals (first weekday + days) mod 7; 2027-13 and 2027-02-30 throw RangeError",
-      "verify": { "kind": "test", "ref": "src/shared/rules/calendar.test.ts", "name": "gives weekdays and month lengths by integer arithmetic" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/calendar.test.ts",
+        "name": "gives weekdays and month lengths by integer arithmetic"
+      }
     },
     {
       "id": "entry-date-text",
       "text": "formatEntryDate gives Hôm nay, 21 tháng 5 and Today, May 21 for 2027-05-21 on 2027-05-21, and 30 tháng 12, 2026 and December 30, 2026 for 2026-12-30 on 2027-05-21",
-      "verify": { "kind": "test", "ref": "src/shared/rules/formatEntryDate.test.ts", "name": "keeps the accepted date text and adds another year" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/rules/formatEntryDate.test.ts",
+        "name": "keeps the accepted date text and adds another year"
+      }
     },
     {
       "id": "field-button-text",
       "text": "FieldButton with the text Ngày: Hôm nay, 21 tháng 5 renders one text node with exactly that text, has the role button and that text as its accessible name, has a touch target of at least 48 dp, and runs its handler once per press",
-      "verify": { "kind": "test", "ref": "src/shared/ui/FieldButton.test.tsx", "name": "shows one text that is also its name" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/FieldButton.test.tsx",
+        "name": "shows one text that is also its name"
+      }
     },
     {
       "id": "field-button-disabled",
       "text": "A disabled FieldButton ignores a press and reports disabled: true",
-      "verify": { "kind": "test", "ref": "src/shared/ui/FieldButton.test.tsx", "name": "ignores presses when disabled" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/FieldButton.test.tsx",
+        "name": "ignores presses when disabled"
+      }
     },
     {
       "id": "field-button-error-region",
       "text": "FieldButton keeps the same polite live region node mounted with and without an error, and that node holds the message when there is one",
-      "verify": { "kind": "test", "ref": "src/shared/ui/FieldButton.test.tsx", "name": "keeps its error region mounted" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/FieldButton.test.tsx",
+        "name": "keeps its error region mounted"
+      }
     },
     {
       "id": "field-button-ref",
       "text": "A ref passed to FieldButton points to the node with the role button",
-      "verify": { "kind": "test", "ref": "src/shared/ui/FieldButton.test.tsx", "name": "forwards its ref to the pressable node" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/FieldButton.test.tsx",
+        "name": "forwards its ref to the pressable node"
+      }
     },
     {
       "id": "calendar-grid",
       "text": "CalendarDialog for May 2027 in Vietnamese places 1 May in the sixth column under T7, holds 31 day cells, each with the role button, a height of 48 dp and one seventh of the grid's width; April 2027 places 1 April under T5 with 30 cells; the content sits in a ScrollView",
-      "verify": { "kind": "test", "ref": "src/shared/ui/CalendarDialog.test.tsx", "name": "places the days of a month in a week grid" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/CalendarDialog.test.tsx",
+        "name": "places the days of a month in a week grid"
+      }
     },
     {
       "id": "calendar-states",
-      "text": "With the value 2027-05-19 and the latest day 2027-05-21: 19 May reports selected: true, 22 May is named Thứ Bảy, 22 tháng 5, 2027 (Saturday, May 22, 2027 in English), reports disabled: true and ignores a tap, and next is disabled",
-      "verify": { "kind": "test", "ref": "src/shared/ui/CalendarDialog.test.tsx", "name": "names each day and disables the days after the latest one" }
+      "text": "With the value 2027-05-19 and the latest day 2027-05-21: 19 May reports selected: true, 22 May is named Thứ Bảy, 22 tháng 5, 2027 (Saturday, May 22, 2027 in English), reports disabled: true and ignores a tap, and next is disabled, and the cell of 22 May has the style opacity disabledOpacity of tokens while the cells of 19 May and 21 May have no opacity below 1 (their flattened style has opacity 1 or none)",
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/CalendarDialog.test.tsx",
+        "name": "names each day and disables the days after the latest one"
+      }
     },
     {
       "id": "calendar-choose-close",
       "text": "A tap on 18 May calls onChoose once with 2027-05-18; Hủy and the request-close event each call onClose and never onChoose",
-      "verify": { "kind": "test", "ref": "src/shared/ui/CalendarDialog.test.tsx", "name": "chooses with one tap and closes without a choice" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/CalendarDialog.test.tsx",
+        "name": "chooses with one tap and closes without a choice"
+      }
     },
     {
       "id": "calendar-open-month",
       "text": "With the value 2027-05-01 and the latest day 2027-04-30 the dialog opens on April 2027 with next disabled; opened on May, moved to March, closed with Hủy and opened again, it shows May",
-      "verify": { "kind": "test", "ref": "src/shared/ui/CalendarDialog.test.tsx", "name": "opens on the earlier of the value and the latest month" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/CalendarDialog.test.tsx",
+        "name": "opens on the earlier of the value and the latest month"
+      }
     },
     {
       "id": "kit-no-date",
       "text": "The sources of src/shared/ui/CalendarDialog.tsx, FieldButton.tsx and MonthStepper.tsx, read from disk, do not match \\bDate\\b",
-      "verify": { "kind": "test", "ref": "src/shared/ui/CalendarDialog.test.tsx", "name": "uses no Date in the calendar kit" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/shared/ui/CalendarDialog.test.tsx",
+        "name": "uses no Date in the calendar kit"
+      }
     },
     {
       "id": "date-field-text",
       "text": "Through the form on a fake port opened on 2027-05-21, one text node reads Ngày: Hôm nay, 21 tháng 5 (Date: Today, May 21 in English) and is the date field's accessible name",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "shows the accepted date text in the field" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "shows the accepted date text in the field"
+      }
     },
     {
       "id": "date-chosen-sent",
       "text": "Through the form on a fake port with local today 2027-05-21: opening the calendar, moving to April and tapping 30 shows Ngày: 30 tháng 4 and Save sends localDate 2027-04-30; back and Hủy leave the draft unchanged; a day chosen at 23:59 is sent unchanged after midnight",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "sends the chosen day" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "sends the chosen day"
+      }
     },
     {
       "id": "date-keyboard-closed",
       "text": "Through the form on a fake port: with the amount field focused, a press on the date field calls Keyboard.dismiss() once, before the calendar is in the tree, and the calendar then shows",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "closes the keyboard before the calendar opens" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "closes the keyboard before the calendar opens"
+      }
     },
     {
       "id": "date-untouched-after-midnight",
       "text": "Through the form: an amount typed at 23:59 on 2027-05-31, the calendar opened at 00:01 on 2027-06-01 shows June 2027 with 1 June selected and the field reads today's date; a tap on 31 May then Save sends 2027-05-31; in another run, with no day chosen and the calendar not opened, the field reads Ngày: Hôm qua, 31 tháng 5 at 00:01 and Save sends 2027-05-31, the shown date of record-entry-form rev 4",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "opens on today when no day is chosen" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "opens on today when no day is chosen"
+      }
     },
     {
       "id": "date-future-refused",
-      "text": "Through the form: a chosen 2027-05-21 when readToday() at the press is 2027-05-20 shows Ngày này chưa tới. Hãy chọn ngày khác. (and the English copy) under the date field, calls AccessibilityInfo.sendAccessibilityEvent on the field's node with focus, and sends no createEntry; the field still reads Ngày: 21 tháng 5, and a second Save is refused the same way with no createEntry; with an empty amount as well, the focus event goes to the amount field",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "refuses a chosen day after today and focuses the first error" }
+      "text": "Through the form: a chosen 2027-05-21 when readToday() at the press is 2027-05-20 shows Ngày này chưa tới. Hãy chọn ngày khác. (and the English copy) under the date field, calls AccessibilityInfo.sendAccessibilityEvent once, with the date field's node (testID entry-date) and 'focus', calls focus() on no TextInput, and sends no createEntry; the field still reads Ngày: 21 tháng 5, and a second Save is refused the same way with no createEntry; with an empty amount as well, focus() is called once on the amount TextInput (a spy on TextInput.prototype.focus that records the accessibility label), AccessibilityInfo.sendAccessibilityEvent is not called, and the date field still shows its message; then, with the amount typed again, a tap on 20 May and Save sends localDate 2027-05-20 and the message is gone",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "refuses a chosen day after today and focuses the first error"
+      }
     },
     {
       "id": "date-future-shown",
       "text": "Through the form on a fake port: 45000 typed with readToday() 2027-05-21 (the shown date is pinned), no day chosen, readToday() at the press 2027-05-20: no createEntry, Ngày này chưa tới. Hãy lưu lại để dùng ngày hôm nay. (and the English copy) is shown, Ngày này chưa tới. Hãy chọn ngày khác. is not in the tree, the field reads Ngày: Hôm nay, 20 tháng 5, and the next Save sends localDate 2027-05-20; in another run a save of the pinned 2027-05-21 gets storage-error, readToday() moves to 2027-05-20 and Try again gets future from the port: the same message shows, the field reads Ngày: Hôm nay, 20 tháng 5, and the next Save sends localDate 2027-05-20 with a new operation ID (the rule that the dev of rev 4 builds)",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "refuses a future shown date as record-entry-form does and moves it to today" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "refuses a future shown date as record-entry-form does and moves it to today"
+      }
     },
     {
       "id": "date-future-after-retry",
       "text": "Through the form: a save of the chosen day 2027-05-21 gets storage-error, readToday() moves to 2027-05-20, and Try again gets future from the port: the date field shows Ngày này chưa tới. Hãy chọn ngày khác. and still reads Ngày: 21 tháng 5, and Hãy lưu lại để dùng ngày hôm nay. is not in the tree",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "shows the chosen-day message for a future answer after a retry" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "shows the chosen-day message for a future answer after a retry"
+      }
     },
     {
       "id": "date-locked-draft",
       "text": "Through the form: in saving and in unknown the date field reports disabled: true, a press opens no calendar and the stored command keeps its date; an open calendar closes when a Save through the store moves the draft to saving; a day chosen after a refusal sends a command with a new operation ID",
-      "verify": { "kind": "test", "ref": "src/features/entry/EntryForm.date.test.tsx", "name": "keeps a locked draft and renews the ID after a refusal" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "keeps a locked draft and renews the ID after a refusal"
+      }
+    },
+    {
+      "id": "date-calendar-after-failed-save",
+      "text": "Through the form on a fake port opened on 2027-05-31: 45000 typed, a save gets storage-error, local today moves to 2027-06-01; the field reads Ngày: Hôm qua, 31 tháng 5; one press on the date field opens a calendar on May 2027 with 31 May selected: true and 1 June not selected; Hủy leaves the field and the draft as they were; then Save (not Try again) sends localDate 2027-05-31; in another run a tap on 30 May then Save sends 2027-05-30 with a new operation ID; in a third run the same as the first, for a save that ends not-committed with storage-error after the person left (the draft is notSaved) and is opened again (the draft is retryable again) (C6)",
+      "verify": {
+        "kind": "test",
+        "ref": "src/features/entry/EntryForm.date.test.tsx",
+        "name": "keeps the stored command's day in the calendar after midnight"
+      }
     },
     {
       "id": "calendar-remount",
       "text": "Through the whole App: with the calendar open, unmounting the whole App and rendering it again in the same JavaScript context shows the Add tab with the same draft and no Chọn ngày; one press on the date field opens the calendar again",
-      "verify": { "kind": "test", "ref": "src/app/App.calendar.test.tsx", "name": "closes the calendar on a remount and opens it again" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.calendar.test.tsx",
+        "name": "closes the calendar on a remount and opens it again"
+      }
     },
     {
       "id": "calendar-discard-question",
       "text": "Through the whole App: on a clean form a day is chosen and the back event fires: Bỏ giao dịch đang nhập? shows",
-      "verify": { "kind": "test", "ref": "src/app/App.calendar.test.tsx", "name": "a chosen day makes back ask" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.calendar.test.tsx",
+        "name": "a chosen day makes back ask"
+      }
     },
     {
       "id": "date-chosen-after-leave",
       "text": "Through the whole App with local today 2027-05-21: 45000 typed and 2027-04-30 chosen; (a) the back event, then Tiếp tục nhập, and (b) a press on the Ledger tab, then Tiếp tục nhập, each leave the form showing Ngày: 30 tháng 4; Save then sends one command with localDate 2027-04-30; (c) in another run that save is held, the person leaves to the Ledger, local today moves to 2027-05-22, and Add opens the locked form showing Ngày: 30 tháng 4 while the held command carries 2027-04-30, and in a fourth run Mở lại of the saving banner opens the same locked form showing Ngày: 30 tháng 4; (d) in another run a held save ends not-committed with storage-error after leaving, Mở lại opens the retryable draft showing Ngày: 30 tháng 4, and the next Save sends a command with localDate 2027-04-30 and a new operation ID",
-      "verify": { "kind": "test", "ref": "src/app/App.calendar.test.tsx", "name": "keeps the chosen day across leaving and coming back" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.calendar.test.tsx",
+        "name": "keeps the chosen day across leaving and coming back"
+      }
+    },
+    {
+      "id": "date-next-draft-today",
+      "text": "Through the whole App with local today 2027-05-21: 45000 dated 2027-04-30 is saved and committed, and in another run a draft with 2027-04-30 chosen is discarded with Bỏ; in both the Add tab then shows Ngày: Hôm nay, 21 tháng 5 and a Save of 45000 sends one command with localDate 2027-05-21",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.calendar.test.tsx",
+        "name": "starts the next draft on today"
+      }
+    },
+    {
+      "id": "date-shown-is-stored",
+      "text": "Through the whole App on the real opener and repository over a node:sqlite file, at every press of Lưu or Thử lại the date is read from the rendered date field (testID entry-date), not from the store, and every createEntry of that press carries that localDate; a row added by that press has that localDate, at most one row is added, and when the draft ends with Đã lưu. the last stored row has that localDate. After an unknown result the press is Thử lại, which resolves the receipt: no createEntry is sent at that press, and when the receipt settles as committed the stored row has the date the field showed at that press, which is the stored command's date. A date after local today because the clock moved back is refused and stores nothing. A table of named cases runs first, each without a chosen day and with 2027-05-20 chosen, from local today 2027-05-31: a save that fails (storage-error), midnight, Thử lại; a save that ends unknown (COMMIT fails after it ran), midnight, Thử lại; a save that fails, midnight, the calendar opened and closed with Hủy, Lưu (not Thử lại); midnight, the calendar opened and closed with Hủy, Lưu; leaving by the back event and by the Ledger tab with Tiếp tục nhập each time, midnight, Lưu; a day made future by the clock moving back to 2027-05-19, Lưu stores nothing. Then a seeded random run, seed 20270521 and 60 steps, of these events: local today moved among 2027-05-29 to 2027-06-01, the amount typed, a day chosen among 2027-05-20, 2027-05-29 and 2027-05-30 when not after today, the calendar opened and closed with Hủy, leaving to the Ledger and coming back, and a press of Lưu or Thử lại with no fault, a storage-error or a COMMIT that fails after it ran. The test ends inside the project's 30 s Jest limit and sets no limit of its own",
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.dateShown.test.tsx",
+        "name": "sends and stores the date that the form shows at every press"
+      }
     },
     {
       "id": "past-month-save",
       "text": "Through the whole App on a real opener over node:sqlite with local today 2027-05-21: saving an expense of 45.000 dated 2027-04-30 shows Tháng 4, 2027 with the row, 45.000 ₫, Đã lưu. and Về tháng hiện tại, which shows Tháng 5, 2027 with 0 ₫; one row is stored",
-      "verify": { "kind": "test", "ref": "src/app/App.pastMonth.test.tsx", "name": "saves into a past month and shows it with the saved notice" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.pastMonth.test.tsx",
+        "name": "saves into a past month and shows it with the saved notice"
+      }
     },
     {
       "id": "past-month-restart",
       "text": "Through the whole App on a node:sqlite file: after the save of 45.000 dated 2027-04-30, rendering the App again on a new opener over the same file shows Tháng 5, 2027 with 0 ₫, no banner, no Đã lưu. and no text Tháng 4, 2027 (the known limit L8); one press on Tháng trước shows Tháng 4, 2027 with exactly one row of 45.000",
-      "verify": { "kind": "test", "ref": "src/app/App.pastMonth.test.tsx", "name": "finds the previous month's entry after a restart with one press" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.pastMonth.test.tsx",
+        "name": "finds the previous month's entry after a restart with one press"
+      }
     },
     {
       "id": "past-month-older",
       "text": "Through the whole App on a node:sqlite file holding one entry dated 2027-01-15, a start on 2027-05-21 and four presses on Tháng trước show Tháng 1, 2027 with exactly one row; the three months between show 0 ₫",
-      "verify": { "kind": "test", "ref": "src/app/App.pastMonth.test.tsx", "name": "finds an older entry with one press per month" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.pastMonth.test.tsx",
+        "name": "finds an older entry with one press per month"
+      }
     },
     {
       "id": "past-month-unknown-midnight",
       "text": "Through the whole App on a real opener: a save of the chosen day 2027-04-30 whose COMMIT fails after it ran gives unknown; local today moves to the next day; Try again resolves: one row dated 2027-04-30 is stored and Đã lưu. shows",
-      "verify": { "kind": "test", "ref": "src/app/App.pastMonth.test.tsx", "name": "resolves an unknown save of a chosen day after midnight" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.pastMonth.test.tsx",
+        "name": "resolves an unknown save of a chosen day after midnight"
+      }
     },
     {
       "id": "advice-month-held",
       "text": "Through the whole App with local today 2027-05-21: a save dated 2027-04-30 held for 15 s (fake timers) shows on the form the stall advice naming Tháng 4, 2027, and the same held save left to the Ledger shows at 15 s the banner advice naming Tháng 4, 2027 (April 2027 in English for both)",
-      "verify": { "kind": "test", "ref": "src/app/App.advice.test.tsx", "name": "the form's stall advice names the month of a past save" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.advice.test.tsx",
+        "name": "the form's stall advice names the month of a past save"
+      }
     },
     {
       "id": "advice-month-unknown",
       "text": "Through the whole App: a save dated 2027-04-30 that ends unknown twice in a row shows the restart advice naming Tháng 4, 2027",
-      "verify": { "kind": "test", "ref": "src/app/App.advice.test.tsx", "name": "the second unknown names the month of a past save" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.advice.test.tsx",
+        "name": "the second unknown names the month of a past save"
+      }
     },
     {
       "id": "advice-current-month",
       "text": "Through the whole App: a save dated 2027-05-21 held for 15 s with local today 2027-05-21 shows the stall advice text of record-entry-form exactly",
-      "verify": { "kind": "test", "ref": "src/app/App.advice.test.tsx", "name": "keeps the accepted advice for the current month" }
+      "verify": {
+        "kind": "test",
+        "ref": "src/app/App.advice.test.tsx",
+        "name": "keeps the accepted advice for the current month"
+      }
     },
     {
       "id": "money-mutants",
-      "text": "Each of these faults, put alone into a scratch copy of the head, makes at least one of the named tests fail, and the unedited copy passes them: (1) the command takes the shown date although a day was chosen; (2) a chosen day after today at the press is sent; (3) a choice in a locked phase changes the draft or the stored command; (4) the weekday is computed with a Date (in the rules or in the kit); (5) a day after the latest day can be chosen; (6) a future answer after a retry of a chosen day shows the message that says to save again; (7) opening the calendar with no chosen day after midnight keeps the old shown date selected; (8) without a chosen day the command takes readToday() at the press in place of the shown date; (9) a future chosen day is moved to local today like a future shown date",
+      "text": "Each of these faults, put alone into a scratch copy of the head, makes at least one of the named tests fail, and the unedited copy passes them: (1) the command takes the shown date although a day was chosen; (2) a chosen day after today at the press is sent; (3) a choice in a locked phase changes the draft or the stored command; (4) the weekday is computed with a Date (in the rules or in the kit); (5) a day after the latest day can be chosen; (6) a future answer after a retry of a chosen day shows the message that says to save again; (7) opening the calendar with no chosen day after midnight keeps the old shown date selected; (8) without a chosen day the command takes readToday() at the press in place of the shown date; (9) a future chosen day is moved to local today like a future shown date; (10) opening the calendar in retryable or notSaved moves the shown date to today; (11) the chosen day stays in the draft after it ended",
       "verify": {
         "kind": "judged",
-        "how": "Copy the files of the head to a new empty scratch directory, under .orpus/reports/ or outside the repository (without .dev/config.yaml; the hook refuses a copy that holds it) and run npm ci there. Run npx jest --maxWorkers=1 (with --rootDir set to the copy when it lies under .orpus/reports/) on the named files once unedited: they must pass. For each fault write the smallest edit that makes it true (up to 30 lines in at most two files), run the named files, record that at least one test fails, and revert. Tests: (1), (7) and (8) EntryForm.date.test.tsx (date-chosen-sent, date-untouched-after-midnight); (9) EntryForm.date.test.tsx (date-future-refused); (2) and (6) EntryForm.date.test.tsx; (3) EntryForm.date.test.tsx; (4) calendar.test.ts, src/shared/rules/boundary.test.ts and CalendarDialog.test.tsx; (5) CalendarDialog.test.tsx. A fault that needs more than the smallest edit is recorded and fails the criterion"
+        "how": "Copy the files of the head to a new empty scratch directory, under .orpus/reports/ or outside the repository (without .dev/config.yaml; the hook refuses a copy that holds it) and run npm ci there. Run npx jest --maxWorkers=1 (with --rootDir set to the copy when it lies under .orpus/reports/) on the named files once unedited: they must pass. For each fault write the smallest edit that makes it true (up to 30 lines in at most two files), run the named files, record that at least one test fails, and revert. Tests: (1), (7) and (8) EntryForm.date.test.tsx (date-chosen-sent, date-untouched-after-midnight); (9) EntryForm.date.test.tsx (date-future-refused); (2) and (6) EntryForm.date.test.tsx; (3) EntryForm.date.test.tsx; (4) calendar.test.ts, src/shared/rules/boundary.test.ts and CalendarDialog.test.tsx; (5) CalendarDialog.test.tsx; (8) also App.dateShown.test.tsx (date-shown-is-stored); (10) EntryForm.date.test.tsx (date-calendar-after-failed-save) and App.dateShown.test.tsx (date-shown-is-stored), each of the two must fail; (11) App.calendar.test.tsx (date-next-draft-today). A fault that needs more than the smallest edit is recorded and fails the criterion"
       }
     },
     {
       "id": "docs-digest",
-      "text": "docs/context.md records as owner decisions of 2026-12-31, passed on by the coordinating agent, only these: the date is chosen in the app's own calendar, every past day can be chosen and a future day cannot; Save stores the day shown on the form (\"Ngày đang hiện trên form, đồng ý đổi hai tiêu chí\"), which in this change is the chosen day when one is chosen; from the answer \"Đồng ý tất cả\" on the departures from the prototype, D8 (while an earlier month is shown there is also a button \"Về tháng hiện tại\"), D9 (a day in another year shows the year too), D10 (the Ledger banners with \"Mở lại\" while a save is unsettled) and D11 (the first form records today only, picking an earlier day follows in the next step, still in M1, and the owner gets a trial build only when both are in); from the answer \"Đồng ý tất cả\" on the ten points of the step 3 list, L4 (the date line opens the calendar \"Chọn ngày\": weeks start on Monday, future days dimmed, one tap chooses and closes, a \"Hủy\" button), L5 (a chosen day stays across midnight; with none chosen, opening the calendar moves the date to the new today; with a day chosen, leaving asks \"Bỏ giao dịch đang nhập?\"), L6 (if the clock moves back and makes the chosen day a future day, Save says \"Ngày này chưa tới. Hãy chọn ngày khác.\" and stores nothing), L7 (for a save into an earlier month that takes over 15 s or is unknown, the advice names the month) and L8 (known limit of the first version: after a kill during a save into an earlier month the app opens on the current month and says nothing; the person must go to that month to look), with the note that the wording stays a draft for the owner's trial build; records in a group of its own, headed as decided by the coordinating agent and not an owner answer, dated 2026-12-31 and grounded on what the owner had approved (the app's own calendar; the ten details of moving between months and choosing a day), only these: C1 the calendar's own ‹ ›, stopping at the current month, opening on the month of the chosen day, Android back closing it without a change; C2 pressing the date line closes the keyboard; C3 a chosen day made future by the clock keeps its message under the date line, the day stays and Save refuses until another day is chosen, while a date that the app filled in moves to today; C4 while a save runs the date line is dimmed and cannot be pressed and an open calendar closes; C5 at very large text the calendar scrolls and on a very narrow screen the day cells get narrower so that all seven days show; and records as lead defaults, neither owner answers nor decisions of the coordinating agent: building the calendar in the kit with no native package, 0001-01-01 as the first day, the latest day read when the calendar opens, the month of today when the chosen day is after today, showToday() as a store method, the message for a future answer after a retry of a chosen day, the focus event and the order amount, date, note, keeping \"Đã lưu.\", the advice variant in all three places compared with the rendered today, API 24 at the M1 exit check, tests under the project's 30 s Jest limit with no limit of their own (lead default 12, corrected), the English drafts, and the weekday row and the spoken day names; lead defaults 3, 5, 11 and 13 are marked retired and 2, 4, 6 and 9 narrowed, with their numbers kept; the departures from the prototype name, for each departure, which of the three groups decided what; docs/setup.md holds the device steps of this change and names the copy as draft, says that a font size or density change recreates the activity (the events buffer may write wm_relaunch_resume_activity) while a locale change does not, gives the density for a width of 360 dp, and keeps the rehearsal notes on Telex input, stale dumps and the clock in the foreground; README.md and .dev/project.md describe the state; the prototype's SHA-256 equals README.md; no personal path, serial or email address other than noreply is added",
+      "text": "docs/context.md records as owner decisions of 2026-12-31, passed on by the coordinating agent, only these: the date is chosen in the app's own calendar, every past day can be chosen and a future day cannot; Save stores the day shown on the form (\"Ngày đang hiện trên form, đồng ý đổi hai tiêu chí\"), which in this change is the chosen day when one is chosen; from the answer \"Đồng ý tất cả\" on the departures from the prototype, D8 (while an earlier month is shown there is also a button \"Về tháng hiện tại\"), D9 (a day in another year shows the year too), D10 (the Ledger banners with \"Mở lại\" while a save is unsettled) and D11 (the first form records today only, picking an earlier day follows in the next step, still in M1, and the owner gets a trial build only when both are in); from the answer \"Đồng ý tất cả\" on the ten points of the step 3 list, L4 (the date line opens the calendar \"Chọn ngày\": weeks start on Monday, future days dimmed, one tap chooses and closes, a \"Hủy\" button), L5 (a chosen day stays across midnight; with none chosen, opening the calendar moves the date to the new today; with a day chosen, leaving asks \"Bỏ giao dịch đang nhập?\"), L6 (if the clock moves back and makes the chosen day a future day, Save says \"Ngày này chưa tới. Hãy chọn ngày khác.\" and stores nothing), L7 (for a save into an earlier month that takes over 15 s or is unknown, the advice names the month) and L8 (known limit of the first version: after a kill during a save into an earlier month the app opens on the current month and says nothing; the person must go to that month to look), with the note that the wording stays a draft for the owner's trial build; records in a group of its own, headed as decided by the coordinating agent and not an owner answer, dated 2026-12-31 and grounded on what the owner had approved (the app's own calendar; the ten details of moving between months and choosing a day), only these: C1 the calendar's own ‹ ›, stopping at the current month, opening on the month of the chosen day, Android back closing it without a change; C2 pressing the date line closes the keyboard; C3 a chosen day made future by the clock keeps its message under the date line, the day stays and Save refuses until another day is chosen, while a date that the app filled in moves to today; C4 while a save runs the date line is dimmed and cannot be pressed and an open calendar closes; C5 at very large text the calendar scrolls and on a very narrow screen the day cells get narrower so that all seven days show; C6 after a save that failed, opening the calendar does not change the date, grounded on the owner's later answer \"Ngày đang hiện trên form, đồng ý đổi hai tiêu chí\" (where the two answers disagree, the day stored is the day shown), which narrows L5 for a draft whose save failed; and records as lead defaults, neither owner answers nor decisions of the coordinating agent: building the calendar in the kit with no native package, 0001-01-01 as the first day, the latest day read when the calendar opens, the month of today when the chosen day is after today, showToday() as a store method, the message for a future answer after a retry of a chosen day, the focus event and the order amount, date, note, keeping \"Đã lưu.\", the advice variant in all three places compared with the rendered today, API 24 at the M1 exit check, tests under the project's 30 s Jest limit with no limit of their own (lead default 12, corrected), the English drafts, and the weekday row and the spoken day names; lead defaults 3, 5, 11 and 13 are marked retired and 2, 4, 6 and 9 narrowed, with their numbers kept; the departures from the prototype name, for each departure, which of the three groups decided what; docs/setup.md holds the device steps of this change and names the copy as draft, says that a font size or density change recreates the activity (the events buffer may write wm_relaunch_resume_activity) while a locale change does not, gives the density for a width of 360 dp, and keeps the rehearsal notes on Telex input, stale dumps and the clock in the foreground; README.md and .dev/project.md describe the state; the prototype's SHA-256 equals README.md; no personal path, serial or email address other than noreply is added",
       "verify": {
         "kind": "judged",
         "how": "Read the diffs of docs/context.md, docs/setup.md, README.md and .dev/project.md against the proposal and design.md of this change (at .dev/archive/<date>-record-entry-date/ after the archive); run shasum -a 256 prototype/lam-dem.html and compare with README.md; run git diff origin/main...HEAD | grep '^+' | grep -nE '/Users/|/home/|[A-Za-z0-9._-]+@[A-Za-z0-9-]+[.]' and judge each hit (an address with noreply is allowed; a serial of the form emulator-<digits> is not personal)"
