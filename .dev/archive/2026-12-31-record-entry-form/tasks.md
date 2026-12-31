@@ -41,3 +41,5 @@
 - Node 24.24.0; Jest with one worker. No existing test's limit is raised.
 - No existing test file changes: a stand-in shell ran every existing suite unchanged (`design.md`, "Existing tests with the shell"); criterion `existing-tests-unchanged`. If the real shell makes one fail, stop and propose a new rev that names the test and the reason; do not edit the test.
 - If the swipe step finds that the process survives, change the advice in this change and in ledger-refresh-and-kit's copy to name "Force stop".
+
+Verified: on 0402415 (after the merge of main with PR 13 squashed) with Node 24.24.0: `npm ci`; `npm run typecheck` exit 0; `npm test -- --maxWorkers=1` 103 suites, 328 tests passed, the three zone runs passed; `dev-spec validate record-entry-form` 1 spec passed; the command criteria `existing-tests-unchanged` and `test-integrity` (with /bin/sh) and the 28 test criteria by name pass; the prototype digest equals README.md. Task 5.2 stays open: the tester's device session runs on the PR head. The emulator rehearsals ran on earlier heads and are no test of this PR.
