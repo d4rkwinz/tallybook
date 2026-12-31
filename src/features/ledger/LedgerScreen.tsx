@@ -190,9 +190,9 @@ export function LedgerScreen({ port, month, today, language, kind, onKindChange,
     shownMonth.current = month;
     list.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
   }, [month]);
-  // Below the reading message, or above what a refresh keeps (a snapshot or a problem).
-  const stallBelow = stalled && view.status === 'reading';
-  const stallAbove = stalled && view.status !== 'reading';
+  // Below the reading or opening message, or above what a refresh keeps (a snapshot or a problem).
+  const stallBelow = stalled && (view.status === 'reading' || view.status === 'opening');
+  const stallAbove = stalled && !stallBelow;
   const showsMonth = view.status === 'month';
   const sections = showsMonth
     ? groupByDay(view.entries, kind).map((group) => ({ key: group.date, group, data: group.rows }))
